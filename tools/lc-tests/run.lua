@@ -6,14 +6,14 @@ wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
 CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end, UnregisterAllEvents = function() end } end
 C_Timer = { After = function() end, NewTimer = function() return { Cancel = function() end } end }
 GetServerTime = function() return 1000 end
-local LC = { PROTOCOL = 1, Frames = {}, UI = {}, RegisterShutdown = function() end, Fire = function() end,
+local LC = { PROTOCOL = 1, Frames = {}, UI = {}, RegisterShutdown = function() end, Fire = function() end, On = function() end,
     Loc = function(k) return k end, Debug = function() end, Print = function() end,
     SafeCall = function(f, ...) return pcall(f, ...) end }
 local ROOT = "NorthernSkyRaidTools_LootCouncil/"
 local function load(path) local f = assert(loadfile(ROOT .. path)); f("NSLC", LC) end
 LC.Roster = { Key = function(n) return (n:find("-", 1, true)) and n or (n .. "-R") end, IsAssistant = function(k) return k == "Asst-R" end,
     GuildRank = function(k) return ({ ["Officer-R"] = 1, ["Raider-R"] = 4 })[k] end, MyKey = function() return "Lead-R" end }
-for _, p in ipairs({ "Core/DB.lua", "Data/ItemRules.lua", "Core/Items.lua", "Core/Strings.lua", "Core/Session.lua", "Core/Queue.lua", "Core/Ruleset.lua", "Core/History.lua", "Core/BonusRoll.lua" }) do load(p) end
+for _, p in ipairs({ "Core/DB.lua", "Data/Season.lua", "Core/Items.lua", "Core/Strings.lua", "Core/Session.lua", "Core/Queue.lua", "Core/Ruleset.lua", "Core/History.lua", "Core/BonusRoll.lua" }) do load(p) end
 
 local pass, fail = 0, 0
 local function eq(a, b, name)
@@ -61,91 +61,151 @@ eq(LC.Items.BonusScore("item:1:0:0:0:0:0:0:0:0:0:0:5:4:100:200:300:999", drop) <
 eq(LC.Items.BonusScore("item:1:0:0:0:0:0:0:0:0:0:0:5:2:100:200", drop) > LC.Items.BonusScore("item:1:0:0:0:0:0:0:0:0:0:0:5:1:777", drop), true, "closer copy scores higher")
 eq(LC.Items.BonusScore("item:1:0:0:0:0:0:0:0:0:0:0:5:0", "item:1:0:0:0:0:0:0:0:0:0:0:5:0"), 1, "nothing to compare scores 1")
 
--- Armor eligibility (used for the auto-pass on unusable drops)
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_CHEST", 4, 4), false, "mage cannot use plate")
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_CHEST", 4, 1), true, "mage uses cloth")
-eq(LC.Items.ArmorEligible("WARRIOR", "INVTYPE_HEAD", 4, 4), true, "warrior uses plate")
-eq(LC.Items.ArmorEligible("WARRIOR", "INVTYPE_HEAD", 4, 3), false, "warrior passes mail")
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_CLOAK", 4, 1), true, "cloak is anyone's")
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_FINGER", 4, 0), true, "ring is anyone's")
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_WEAPON", 2, 7), nil, "weapons are not judged")
-eq(LC.Items.ArmorEligible("EVOKER", "INVTYPE_HAND", 4, 3), true, "evoker uses mail")
-eq(LC.Items.ArmorEligible("MAGE", "INVTYPE_SHIELD", 4, 6), false, "mage has no shield")
-eq(LC.Items.ArmorEligible("WARRIOR", "INVTYPE_SHIELD", 4, 6), true, "warrior carries a shield")
-eq(LC.Items.ArmorEligible("DEATHKNIGHT", "INVTYPE_SHIELD", 4, 6), false, "death knight has no shield")
+-- Class restrictions and eligibility from game data
+local byName = { Mage = "MAGE", Priest = "PRIEST", Hunter = "HUNTER", ["Demon Hunter"] = "DEMONHUNTER" }
+eq(LC.Items.MatchClassLine("Classes: Mage, Priest", "Classes: %s"), "Mage, Priest", "class line list")
+eq(LC.Items.MatchClassLine("Requires Level 90", "Classes: %s"), nil, "other tooltip lines ignored")
+eq(LC.Items.MatchClassLine("|cffffffffClasses: Mage|r", "Classes: %s"), "Mage", "class line ignores colors")
+eq(LC.Items.MatchClassLine("Klassen: Magier", "Klassen: %s"), "Magier", "localized template")
+local set = LC.Items.ParseClassList("Demon Hunter, Mage", byName, ", ")
+eq(set.DEMONHUNTER, true, "whole class names parsed"); eq(set.HUNTER, nil, "hunter is not demon hunter")
+eq(LC.Items.ParseClassList("Mage, Unknown", byName, ", "), nil, "partial class list cannot exclude anyone")
+eq(LC.Items.ParseClassList("Mage", byName, ""), nil, "invalid separator cannot exclude anyone")
+eq(LC.Items.ParseClassList("Mage, ", byName, ", "), nil, "incomplete class list cannot exclude anyone")
 
--- Weapon eligibility: weapon type first, then main stat (subclasses: 0 1h axe, 1 2h axe, 9 warglaive, 10 staff, 15 dagger, 16 thrown)
-local STR, AGI, INT = { ITEM_MOD_STRENGTH_SHORT = 1 }, { ITEM_MOD_AGILITY_SHORT = 1 }, { ITEM_MOD_INTELLECT_SHORT = 1 }
-eq(LC.Items.WeaponEligible("MAGE", 15, INT), true, "mage uses an int dagger")
-eq(LC.Items.WeaponEligible("MAGE", 1, INT), false, "mage cannot wield a 2h axe")
-eq(LC.Items.WeaponEligible("MAGE", 1, nil), false, "weapon type needs no item data")
-eq(LC.Items.WeaponEligible("WARRIOR", 9, STR), false, "warrior cannot wield a warglaive")
-eq(LC.Items.WeaponEligible("DEMONHUNTER", 9, AGI), true, "demon hunter uses an agi warglaive")
-eq(LC.Items.WeaponEligible("PRIEST", 15, AGI), false, "priest does not want an agi dagger")
-eq(LC.Items.WeaponEligible("PALADIN", 4, INT), true, "paladin takes int")
-eq(LC.Items.WeaponEligible("PALADIN", 4, STR), true, "paladin takes str")
-eq(LC.Items.WeaponEligible("PALADIN", 4, AGI), false, "paladin does not take agi")
-eq(LC.Items.WeaponEligible("ROGUE", 7, {}), true, "no main stat is never judged by stat")
-eq(LC.Items.WeaponEligible("WARRIOR", 10, nil), nil, "stats not loaded: cannot tell")
-eq(LC.Items.WeaponEligible("WARRIOR", 16, STR), nil, "unlisted weapon type is not judged")
-eq(LC.Items.WeaponEligible("NOTACLASS", 15, INT), nil, "unknown class is not judged")
-LC.Season = { weaponStatOverrides = { [99] = { "ITEM_MOD_INTELLECT_SHORT" } } }
-eq(LC.Items.WeaponEligible("PRIEST", 15, AGI, 99), true, "season override adds a main stat")
-eq(LC.Items.WeaponEligible("PRIEST", 15, AGI, 98), false, "override is per item")
-LC.Season = nil
-
--- "Classes:" tooltip line
-local byName = { Mage = "MAGE", Warlock = "WARLOCK", Hunter = "HUNTER", ["Demon Hunter"] = "DEMONHUNTER" }
-eq(LC.Items.MatchClassLine("Classes: Mage, Warlock", "Classes: %s"), "Mage, Warlock", "class line list")
-eq(LC.Items.MatchClassLine("Requires Level 80", "Classes: %s"), nil, "other lines are not the class line")
-eq(LC.Items.MatchClassLine("|cffffffffClasses: Mage|r", "Classes: %s"), "Mage", "colour codes are ignored")
-eq(LC.Items.MatchClassLine("Klassen: Magier", "Klassen: %s"), "Magier", "template comes from the client")
-local set = LC.Items.ParseClassList("Demon Hunter, Mage", byName)
-eq(set.DEMONHUNTER, true, "demon hunter read"); eq(set.MAGE, true, "mage read"); eq(set.HUNTER, nil, "hunter is not demon hunter")
-eq(LC.Items.ParseClassList("Hunter", byName).DEMONHUNTER, nil, "hunter alone is not demon hunter")
-eq(LC.Items.ParseClassList("Nonsense", byName), nil, "unreadable line locks nobody out")
-
--- The rules combined
-local lock = { MAGE = true }
-eq(LC.Items.Judge("MAGE", { classID = 15, allowed = lock }), true, "class-locked token: listed class")
-eq(LC.Items.Judge("WARRIOR", { classID = 15, allowed = lock }), false, "class-locked token: other class")
-eq(LC.Items.Judge("MAGE", { classID = 15 }), nil, "nothing to judge")
-eq(LC.Items.Judge("MAGE", { classID = 4, equipLoc = "INVTYPE_CHEST", subClassID = 4, allowed = lock }), false, "listed class still cannot wear plate")
-eq(LC.Items.Judge("MAGE", { classID = 4, equipLoc = "INVTYPE_CHEST", subClassID = 1 }), true, "cloth for a mage")
-eq(LC.Items.Judge("MAGE", { classID = 2, subClassID = 15, stats = AGI }), false, "mage and an agi dagger")
-eq(LC.Items.Judge("MAGE", { classID = 2, subClassID = 15, stats = INT }), true, "mage and an int dagger")
-
--- Trinkets: asked of the game (C_Item.DoesItemContainSpec). Stubbed here; the real answers were checked in-game:
--- a Priest-usable Intellect trinket is true for class 5 and false for class 1, an all-class trinket is true for both.
-local calls, loaded, requested = {}, true, {}
-local answer = function(item, classID)
-    local id = tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
-    return id == 270169 and classID == 5 or id == 270164
+do
+    local cases = {
+        { "Klassen: %s", "Magier, Priester", ", ", { Magier = "MAGE", Priester = "PRIEST" } },
+        { "Classes : %s", "Mage, Prêtresse", ", ", { Mage = "MAGE", ["Prêtresse"] = "PRIEST" } },
+        { "Классы: %s", "Маг, Жрица", ", ", { ["Маг"] = "MAGE", ["Жрица"] = "PRIEST" } },
+        { "职业：%s", "法师，牧师", "，", { ["法师"] = "MAGE", ["牧师"] = "PRIEST" } },
+        { "職業：%s", "法師、牧師", "、", { ["法師"] = "MAGE", ["牧師"] = "PRIEST" } },
+        { "직업: %s", "마법사, 사제", ", ", { ["마법사"] = "MAGE", ["사제"] = "PRIEST" } },
+        { "Class(es): [%s]", "Mage.*Priest", ".*", { Mage = "MAGE", Priest = "PRIEST" } },
+    }
+    for index, case in ipairs(cases) do
+        local text = string.format(case[1], case[2])
+        local list = LC.Items.MatchClassLine(text, case[1])
+        local classes = LC.Items.ParseClassList(list, case[4], case[3])
+        eq(classes and classes.MAGE, true, "localized class list mage " .. index)
+        eq(classes and classes.PRIEST, true, "localized class list priest " .. index)
+        eq(classes and classes.WARRIOR, nil, "localized class list excludes warrior " .. index)
+    end
 end
-C_Item = {
-    DoesItemContainSpec = function(item, classID) calls[#calls + 1] = classID; return answer(item, classID) end,
-    IsItemDataCachedByID = function() return loaded end,
-    RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end,
-}
-eq(LC.Items.TrinketUsable("PRIEST", 270169), true, "priest uses the int trinket")
-eq(LC.Items.TrinketUsable("WARRIOR", 270169), false, "warrior does not")
-eq(LC.Items.TrinketUsable("WARRIOR", 270164), true, "all-class trinket: warrior")
-eq(LC.Items.TrinketUsable("EVOKER", 270164), true, "all-class trinket: evoker")
-eq(calls[1], 5, "priest is class id 5"); eq(LC.Items.TrinketUsable("WARRIOR", "|cff1eff00|Hitem:270164::::::::80:::::|h[x]|h|r"), true, "link accepted")
-eq(LC.Items.TrinketUsable("NOTACLASS", 270169), nil, "unknown class is not judged")
-loaded = false
-eq(LC.Items.TrinketUsable("WARRIOR", 270169), nil, "item data not loaded: cannot tell"); eq(requested[1], 270169, "...and its data is requested")
-loaded = true
-answer = function() return nil end
-eq(LC.Items.TrinketUsable("WARRIOR", 270169), nil, "non-boolean answer is not trusted")
-answer = function() error("boom") end
-eq(LC.Items.TrinketUsable("WARRIOR", 270169), nil, "an erroring call is not trusted")
-C_Item.DoesItemContainSpec = nil
-eq(LC.Items.TrinketUsable("WARRIOR", 270169), nil, "missing call is not judged")
-C_Item = nil
-eq(LC.Items.Judge("WARRIOR", { classID = 4, equipLoc = "INVTYPE_TRINKET", subClassID = 0, trinketUsable = false }), false, "judge: unusable trinket")
-eq(LC.Items.Judge("MAGE", { classID = 4, equipLoc = "INVTYPE_TRINKET", subClassID = 0, trinketUsable = true }), true, "judge: usable trinket")
-eq(LC.Items.Judge("MAGE", { classID = 4, equipLoc = "INVTYPE_TRINKET", subClassID = 0 }), nil, "judge: unknown trinket is not judged")
+
+do
+    local I = LC.Items
+    local secret = {}
+    local originalFire = LC.Fire
+    local ready, requests, callbacks, calls = {}, {}, {}, {}
+    local loaded, result = true, true
+    local classReads = 0
+    local classes = { [1] = "WARRIOR", [5] = "PRIEST", [8] = "MAGE", [13] = "EVOKER" }
+    local gear = {
+        [101] = { "INVTYPE_CHEST", 4, 4 },
+        [102] = { "INVTYPE_WEAPON", 2, 15 },
+        [103] = { "INVTYPE_TRINKET", 4, 0 },
+        [104] = { "INVTYPE_CLOAK", 4, 1 },
+        [105] = { "INVTYPE_HEAD", 4, 5 },
+        [201] = { "", 15, 0, "Classes: Mage, Priest" },
+        [202] = { "", 15, 0 },
+        [203] = { "INVTYPE_CHEST", 4, 1, "Classes: Priest" },
+        [204] = { "", 15, 0, "Classes: Mage" },
+    }
+    issecretvalue = function(value) return value == secret end
+    LC.Restrict = { IsSecret = issecretvalue }
+    LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Mage", PRIEST = "Priest" }
+    LOCALIZED_CLASS_NAMES_FEMALE = {}
+    ITEM_CLASSES_ALLOWED = "Classes: %s"
+    LIST_DELIMITER = ", "
+    Enum = { ItemClass = { Weapon = 2, Armor = 4 }, ItemArmorSubclass = { Cosmetic = 5 } }
+    GetNumClasses = function() return 13 end
+    C_CreatureInfo = { GetClassInfo = function(id)
+        classReads = classReads + 1
+        if classes[id] then return { classID = id, classFile = classes[id] } end
+    end }
+    UnitClass = function() return "Mage", "MAGE" end
+    C_Item = {
+        GetItemInfoInstant = function(item)
+            local id = tonumber(item) or I.IDFromLink(item)
+            local data = gear[id]
+            if data then return id, "", "", data[1], 0, data[2], data[3] end
+        end,
+        IsItemDataCachedByID = function() return loaded end,
+        DoesItemContainSpec = function(item, classID, specID)
+            calls[#calls + 1] = { item = item, classID = classID, specID = specID }
+            return result
+        end,
+    }
+    C_TooltipInfo = { GetHyperlink = function(item)
+        local data = gear[I.IDFromLink(item)]
+        return { lines = { { leftText = data[4] or "Test item" } } }
+    end }
+    Item = { CreateFromItemID = function(self, id)
+        requests[#requests + 1] = id
+        return { ContinueOnItemLoad = function(self, callback) callbacks[id] = callback end }
+    end }
+    LC.Fire = function(event, id) ready[#ready + 1] = { event, id } end
+
+    result = false
+    eq(I.UsableBy("MAGE", 101), false, "game rejects armor for the class")
+    eq(I.CanUse(101), false, "unusable armor is auto-passed")
+    result = true
+    eq(I.UsableBy("WARRIOR", 101), true, "game accepts armor for the class")
+    eq(I.UsableBy("PRIEST", 102), true, "any specialization of a class may use the weapon")
+    eq(calls[#calls].classID, 5, "class ID comes from the game")
+    eq(calls[#calls].specID, 0, "query covers the whole class")
+    result = false
+    eq(I.UsableBy("WARRIOR", 102), false, "game rejects unsuitable weapon")
+    eq(I.UsableBy("WARRIOR", 103), false, "game rejects unsuitable trinket")
+    result = true
+    eq(I.UsableBy("EVOKER", 103), true, "game accepts suitable trinket")
+    eq(I.UsableBy("MAGE", 104), true, "game accepts shared armor slots")
+    local link = "|cff0070dd|Hitem:102::::::::90:::::|h[Test]|h|r"
+    eq(I.UsableBy("MAGE", link), true, "hyperlinks are accepted")
+    eq(calls[#calls].item, link, "full link is passed through to the game")
+    eq(classReads, 13, "class IDs only looked up once")
+    eq(I.UsableBy("UNKNOWN", 101), nil, "unknown class has no verdict")
+    eq(I.UsableBy("MAGE", 999), nil, "unknown item has no verdict")
+    eq(I.UsableBy("MAGE", secret), nil, "secret input is not sent to item APIs")
+    result = secret
+    eq(I.UsableBy("MAGE", 102), nil, "secret verdict cannot trigger auto-pass")
+    result = nil
+    eq(I.UsableBy("MAGE", 102), nil, "missing verdict cannot trigger auto-pass")
+    eq(I.CanUse(102), true, "unknown verdict keeps the response open")
+    result = false
+    local before = #calls
+    eq(I.UsableBy("MAGE", 105), nil, "cosmetic armor has no loot verdict")
+    eq(I.UsableBy("MAGE", 201), true, "listed class can use a token")
+    eq(I.UsableBy("WARRIOR", 201), false, "unlisted class cannot use a token")
+    eq(I.UsableBy("MAGE", 202), nil, "unrestricted non-equipment is not rejected")
+    eq(I.UsableBy("MAGE", 203), false, "printed class restriction takes precedence")
+    eq(#calls, before, "tokens and class restrictions need no spec query")
+
+    loaded = false
+    eq(I.UsableBy("MAGE", 101), nil, "unloaded armor cannot trigger auto-pass")
+    eq(I.UsableBy("PRIEST", 101), nil, "another class waits for the same data")
+    eq(#requests, 1, "pending item load is shared")
+    eq(requests[1], 101, "correct item requested")
+    loaded = true
+    callbacks[101]()
+    eq(ready[1][1], "NSRT_LC_ITEM_READY", "loaded data triggers retry notification")
+    eq(ready[1][2], 101, "notification identifies the item")
+    eq(I.UsableBy("MAGE", 101), false, "loaded item is judged on retry")
+
+    loaded = false
+    I.UsableBy("MAGE", 102)
+    LC.dead = true
+    callbacks[102]()
+    eq(#ready, 1, "shutdown prevents load callbacks from refreshing frames")
+    LC.dead, loaded = false, true
+    C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = secret } } } end
+    eq(I.AllowedClasses(204), nil, "secret tooltip line is not parsed or cached")
+    C_TooltipInfo.GetHyperlink = function() return { lines = { { leftText = "Classes: Mage" } } } end
+    eq(I.AllowedClasses(204).MAGE, true, "readable tooltip can be retried")
+    LC.Fire = originalFire
+    C_Item, C_TooltipInfo, Item = nil, nil, nil
+end
 
 -- Session reducer
 local S = LC.Session
@@ -183,7 +243,7 @@ do
         { id = "f", winner = "P-R", time = now - 8 * DAY, itemID = 6, source = "bonus" },
     }
     local got = H.ForPlayer(list, "P-R", now, 30)
-    eq(#got, 3, "lookback count"); eq(got[1].id, "a", "newest first"); eq(got[2].id, "b", "then 9 days ago"); eq(got[3].id, "f", "then 8 days ago")
+    eq(#got, 3, "lookback count"); eq(got[1].id, "a", "newest first"); eq(got[2].id, "f", "then 8 days ago"); eq(got[3].id, "b", "then 9 days ago")
     -- ties on time: stable by id, newest first otherwise
     got = H.ForPlayer({ { id = "x1", winner = "P-R", time = now - DAY }, { id = "x2", winner = "P-R", time = now - DAY } }, "P-R", now)
     eq(#got, 2, "same-time entries kept")
@@ -206,15 +266,37 @@ do
     eq(table.concat(I.ExtrasOf({ ITEM_MOD_CR_AVOIDANCE_SHORT = 3 }), ","), "Avoidance", "avoidance alone")
 end
 
--- Tier tokens are judged by the armor type they stand for (Season.tokenArmor)
+-- Token slot lookup, equipped tier pieces and encounter fallback
 do
-    local I = LC.Items
-    local saved = LC.Season
-    LC.Season = { tokenArmor = { [1] = 1, [2] = 2 } }
-    eq(I.TokenArmorType(1), 1, "token armor type from season data"); eq(I.TokenArmorType(99), nil, "unlisted item has none")
-    eq(I.Judge("PRIEST", { classID = 4, subClassID = 2, equipLoc = "" }), false, "priest cannot use a leather token")
-    eq(I.Judge("ROGUE", { classID = 4, subClassID = 2, equipLoc = "" }), true, "rogue can use a leather token")
-    LC.Season = saved
+    local I, saved = LC.Items, LC.Season
+    C_Item = {
+        GetItemInfoInstant = function(item)
+            local id = tonumber(item) or I.IDFromLink(item)
+            if id == 301 or id == 302 then return id, "", "", "INVTYPE_HEAD", 0, 4, 1 end
+            if id == 303 then return id, "", "", "", 0, 7, 0 end
+            return id, "", "", "", 0, 15, 0
+        end,
+        GetItemInfo = function(item)
+            local info = {}
+            info[16] = item == 301 and 2055 or 999
+            return table.unpack(info, 1, 16)
+        end,
+    }
+    eq(I.TierSlotOfDrop(nil, nil, 270916), "HEAD", "token identified without encounter or link")
+    eq(I.TierSlotOfDrop(nil, nil, 270909), "ANY", "omni token identified without encounter")
+    eq(I.TierSlotOfDrop(nil, 270911), "HANDS", "numeric item argument identifies token")
+    eq(I.TierSlotOfDrop(nil, "item:270923::::::::::::"), "SHOULDER", "bare item string identifies token")
+    eq(I.TierSlotOfDrop("3445:1:270914:1", nil, 270914), "HEAD", "exact token wins over boss fallback")
+    eq(I.TierSlotOfDrop(nil, 301), "HEAD", "equipped tier piece uses its inventory slot")
+    eq(I.TierSlotOfDrop(nil, 302), nil, "non-tier gear has no tier slot")
+    eq(I.TierSlotOfDrop("3445:1:303:1", nil, 303), nil, "non-token item class ignores boss fallback")
+    eq(I.TierSlotOfDrop("3445:1:999:1", nil, 999), "HANDS", "unknown miscellaneous drop retains boss fallback")
+    eq(I.TierSlotOfDrop("3492:1:999:1", nil, 999), "ANY", "omni boss fallback")
+    eq(I.TierSlotOfDrop(nil, nil, 999), nil, "unknown drop without encounter has no slot")
+    LC.Season = { tokensBySlot = { LEGS = { 500 } } }
+    eq(I.TierSlotOfDrop(nil, nil, 500), "LEGS", "changing season rebuilds token lookup")
+    eq(I.TierSlotOfDrop(nil, nil, 270914), nil, "old season token lookup discarded")
+    LC.Season, C_Item = saved, nil
 end
 
 -- Bonus roll entries

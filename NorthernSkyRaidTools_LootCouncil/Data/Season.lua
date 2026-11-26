@@ -62,71 +62,21 @@ LC.Season = {
     omniTokenBosses = {
         [3492] = true,          -- Ula'tek
     },
-    -- Exact tokens by item ID (checked before the boss rules above): [itemID] = "HEAD" | "SHOULDER" |
-    -- "CHEST" | "HANDS" | "LEGS" | "ANY".
-    tierTokens      = {
-        -- Source: RCLootCouncil Utils/tokenData.lua (Midnight S2 tokens, 4 per slot: woven/cured/cast/forged).
-        [270910] = "HANDS",    -- Venomwoven Idol
-        [270911] = "HANDS",    -- Venomcured Idol
-        [270912] = "HANDS",    -- Venomcast Idol
-        [270913] = "HANDS",    -- Venomforged Idol
-        [270914] = "HEAD",     -- Venomwoven Effigy
-        [270915] = "HEAD",     -- Venomcured Effigy
-        [270916] = "HEAD",     -- Venomcast Effigy
-        [270917] = "HEAD",     -- Venomforged Effigy
-        [270918] = "LEGS",     -- Venomwoven Relic
-        [270919] = "LEGS",     -- Venomcured Relic
-        [270920] = "LEGS",     -- Venomcast Relic
-        [270921] = "LEGS",     -- Venomforged Relic
-        [270922] = "SHOULDER", -- Venomwoven Remnant
-        [270923] = "SHOULDER", -- Venomcured Remnant
-        [270924] = "SHOULDER", -- Venomcast Remnant
-        [270925] = "SHOULDER", -- Venomforged Remnant
-        [270926] = "CHEST",    -- Venomwoven Icon
-        [270927] = "CHEST",    -- Venomcured Icon
-        [270928] = "CHEST",    -- Venomcast Icon
-        [270929] = "CHEST",    -- Venomforged Icon
+    -- Tokens grouped by the tier slot they create. Class restrictions come from the item tooltip.
+    tokensBySlot = {
+        HEAD = { 270914, 270915, 270916, 270917 },
+        SHOULDER = { 270922, 270923, 270924, 270925 },
+        CHEST = { 270926, 270927, 270928, 270929 },
+        HANDS = { 270910, 270911, 270912, 270913 },
+        LEGS = { 270918, 270919, 270920, 270921 },
+        ANY = { 270909 },
     },
 
-    -- Armor type of each tier token (Enum.ItemArmorSubclass: 1 cloth, 2 leather, 3 mail, 4 plate). A token has no armor
-    -- type of its own in the game data (it is a Miscellaneous item), so this is what lets a class that cannot wear that
-    -- armor auto-pass it. Same 4 tokens per slot as above: woven = cloth, cured = leather, cast = mail, forged = plate.
-    -- An omni token (Ula'tek's curio) or a token not listed here is never judged, so it stays usable by everyone.
-    -- Add the new tokens here every season.
-    tokenArmor = {
-        [270910] = 1, -- Venomwoven Idol (cloth)
-        [270911] = 2, -- Venomcured Idol (leather)
-        [270912] = 3, -- Venomcast Idol (mail)
-        [270913] = 4, -- Venomforged Idol (plate)
-        [270914] = 1, -- Venomwoven Effigy (cloth)
-        [270915] = 2, -- Venomcured Effigy (leather)
-        [270916] = 3, -- Venomcast Effigy (mail)
-        [270917] = 4, -- Venomforged Effigy (plate)
-        [270918] = 1, -- Venomwoven Relic (cloth)
-        [270919] = 2, -- Venomcured Relic (leather)
-        [270920] = 3, -- Venomcast Relic (mail)
-        [270921] = 4, -- Venomforged Relic (plate)
-        [270922] = 1, -- Venomwoven Remnant (cloth)
-        [270923] = 2, -- Venomcured Remnant (leather)
-        [270924] = 3, -- Venomcast Remnant (mail)
-        [270925] = 4, -- Venomforged Remnant (plate)
-        [270926] = 1, -- Venomwoven Icon (cloth)
-        [270927] = 2, -- Venomcured Icon (leather)
-        [270928] = 3, -- Venomcast Icon (mail)
-        [270929] = 4, -- Venomforged Icon (plate)
-    },
-
-    -- ---- 3. Weapons convertible to another main stat ------------------------------------------------------
-    -- Only needed for the odd weapon that can be turned into a different main stat after it drops, which the stats on
-    -- the dropped item cannot show: [itemID] = { "ITEM_MOD_INTELLECT_SHORT", ... } = the stat(s) it can become.
-    -- Without an entry such a weapon is judged by the stats it drops with (Core/Items.lua, Items.WeaponEligible).
-    weaponStatOverrides = {},
-
-    -- ---- 4. Upgrade tracks (optional) -------------------------------------------------------------------
+    -- ---- 3. Upgrade tracks (optional) -------------------------------------------------------------------
     -- Not used yet: the council window shows plain item level differences.
     tracks = {},
 
-    -- ---- 5. Difficulty of items whose item string has no raid context ------------------------------------
+    -- ---- 4. Difficulty of items whose item string has no raid context ------------------------------------
     -- Catalyst, upgraded and crafted pieces carry another item context, so the difficulty letter in the tier
     -- column is read from their bonus IDs instead: first the upgrade track, then the Heroic/Mythic tag.
     -- Source: Raidbots bonuses.json, upgrade groups 614-618 (Midnight Season 2, 6 ranks per track).

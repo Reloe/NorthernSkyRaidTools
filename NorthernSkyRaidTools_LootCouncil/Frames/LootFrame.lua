@@ -448,7 +448,7 @@ LC.On("NSRT_LC_SESSION_OPENED", function()
     LootFrame.AutoPass()
     LootFrame.Refresh()
 end)
-for _, ev in ipairs({ "NSRT_LC_SESSION_UPDATED", "NSRT_LC_SESSION_CLOSED", "NSRT_LC_RULESET_CHANGED" }) do
+for _, ev in ipairs({ "NSRT_LC_SESSION_UPDATED", "NSRT_LC_SESSION_CLOSED", "NSRT_LC_RULESET_CHANGED", "NSRT_LC_ITEM_READY" }) do
     LC.On(ev, function() LootFrame.AutoPass(); LootFrame.Refresh() end)
 end
 LC.On("NSRT_LC_ENCOUNTER", function(starting)

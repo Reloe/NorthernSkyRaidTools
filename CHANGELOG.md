@@ -21,3 +21,4 @@
 - Encounter Alerts, Aura Sounds, Aura Tracking, Aura Glows and Pace Comparison now use the shared dialogs, rows, tooltips and fades (import/export windows, reset confirmation); header search also finds settings in the Aura Tracking and Aura Glows detail panels
 - Aura Tracking and Aura Glows detail panels now group their settings into cards like the General tab; Aura Sounds and Pace Comparison use card surfaces too; wheel scrolling is eased on every list
 - Add an optional Loot Council module: turn it on or off in the AddOns list or on the new Loot Council tab; includes response and voting windows, awards, trade helper and award history, organised by day, difficulty and boss with the exact item, who it was awarded to and why, and who it was traded to by whom
+- Loot Council: determine gear eligibility from Blizzard's class loot rules and token class restrictions; recognize Slumbering Coil Curios without needing an encounter ID
