@@ -76,6 +76,7 @@ end
 local function ShowText(title, text)
     textBox = textBox or C.CreateTextBoxDialog("NSLCHistoryText", LC.Loc("Loot Council history"), { width = 700, height = 320 })
     textBox:Open(text or "", title)
+    LC.Frames.Shell.RaisePopup(textBox)
 end
 
 -- ---- audit text ----------------------------------------------------------------------------------
@@ -218,10 +219,11 @@ local function ItemMenu(e)
         end },
         { type = "button", label = LC.Loc("Delete entry"), fnc = function()
             deleteTarget = e.id
-            C.CreateDialog("NSLCHistoryDelete", LC.Loc("Delete history entry"),
+            local dlg = C.CreateDialog("NSLCHistoryDelete", LC.Loc("Delete history entry"),
                 LC.Loc("Delete this entry from the history? This cannot be undone."), LC.Loc("Delete"),
                 function() if deleteTarget then LC.History.Remove(deleteTarget); deleteTarget = nil; HF.Refresh() end end,
                 LC.Loc("Cancel"), nil)
+            LC.Frames.Shell.RaisePopup(dlg)
         end },
     })
 end
@@ -599,6 +601,7 @@ local function ClearHistory()
             LC.Print(string.format(LC.Loc("Cleared %d history entries."), removed))
             HF.Refresh()
         end, LC.Loc("Cancel"), nil)
+    LC.Frames.Shell.RaisePopup(dlg)
     if dlg and dlg.bodyFS then
         dlg.bodyFS:SetText(Paint(string.format(LC.Loc("This permanently deletes all %d awards, with their trade records and audit trails."), n), STYLE.text_danger)
             .. "\n\n" .. LC.Loc("It cannot be undone. Other council members keep their own copy. Use Export first if you may need this record."))
@@ -703,6 +706,7 @@ function HF.Build()
                 HF.Refresh()
             end })
         box:Open("", LC.Loc("Paste a history string."))
+        LC.Frames.Shell.RaisePopup(box)
     end)
     button("Expand all", 96, function() SetAllOpen(true) end)
     button("Collapse all", 96, function() SetAllOpen(false) end)

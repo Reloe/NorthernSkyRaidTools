@@ -204,8 +204,6 @@ function Setup.OpenPicker()
     if not picker then
         local w = PICK_COLS * (PICK_BTN + PICK_GAP) - PICK_GAP + 16 + 18 + 4
         picker = C.CreateFrame(UIParent, w, 120)
-        picker:SetFrameStrata("DIALOG")
-        picker:SetFrameLevel(50)
         picker:SetClampedToScreen(true)
         picker:Hide()
         local title = picker:CreateFontString(nil, "OVERLAY")
@@ -223,8 +221,7 @@ function Setup.OpenPicker()
         -- a click anywhere else closes the picker
         catcher = CreateFrame("Button", nil, UIParent)
         catcher:SetAllPoints(UIParent)
-        catcher:SetFrameStrata("DIALOG")
-        catcher:SetFrameLevel(40)
+        catcher:SetFrameStrata("FULLSCREEN")
         catcher:RegisterForClicks("AnyUp")
         catcher:SetScript("OnClick", Setup.ClosePicker)
         catcher:Hide()
@@ -236,6 +233,7 @@ function Setup.OpenPicker()
     picker:SetPoint("TOPLEFT", addBtn.frame, "TOPRIGHT", 8, 0)
     catcher:Show()
     picker:Show()
+    LC.Frames.Shell.RaisePopup(picker)
     RefreshPicker()
 end
 

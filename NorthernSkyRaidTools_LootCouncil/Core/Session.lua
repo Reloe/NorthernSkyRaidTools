@@ -517,6 +517,7 @@ function Session.RequestClose()
         local dlg = C.CreateDialog("NSLCEndSession", LC.Loc("End session"),
             LC.Loc("End the session for everyone? Items not yet awarded stay with their holders."),
             LC.Loc("End session"), ConfirmedEnd, LC.Loc("Cancel"), nil)
+        LC.Frames.Shell.RaisePopup(dlg)
         if dlg and dlg.bodyFS then
             dlg.bodyFS:SetText(FakeRunning() and LC.Loc("End the test session? The test items and setup are cleared.")
                 or LC.Loc("End the session for everyone? Items not yet awarded stay with their holders."))

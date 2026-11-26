@@ -118,7 +118,6 @@ local function BuildFlyout()
     if flyout then return flyout end
     local C = NSI.UI.Components
     flyout = C.CreateFrame(UIParent, 300, 92)
-    flyout:SetFrameStrata("DIALOG")
     flyout:Hide()
     flyout.title = flyout:CreateFontString(nil, "OVERLAY")
     NSI:SetUIFont(flyout.title, 12)
@@ -162,6 +161,7 @@ local function OpenNote(row, dropID, pending)
         end
     end
     f:Show()
+    Shell().RaisePopup(f)
     f.edit:SetFocus()
 end
 
@@ -192,7 +192,7 @@ function LootFrame.Build()
     chip = NSI.UI.Components.CreateButton(UIParent, "", function() LootFrame.Reopen() end, 150, 24, "NSLCLootChip")
     chipFrame = chip.frame
     chipFrame:SetPoint("TOP", UIParent, "TOP", 0, -110)
-    chipFrame:SetFrameStrata("HIGH")
+    chipFrame:SetFrameStrata("DIALOG")
     chipFrame:SetClampedToScreen(true)
     chipFrame:RegisterForDrag("RightButton")
     chipFrame:SetMovable(true)

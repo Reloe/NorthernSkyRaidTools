@@ -13,6 +13,7 @@ function Prompt.Show(onYes, onNo)
     local f = C.CreateDialog("NSLCLeadPrompt", LC.Loc("Loot Council"),
         LC.Loc("You are now the raid leader. Use the loot council for this raid?"),
         LC.Loc("Yes"), onYes, LC.Loc("No"), onNo)
+    LC.Frames.Shell.RaisePopup(f)
     -- The dialog caches its buttons' callbacks on first creation; keep the latest ones.
     Prompt.onYes, Prompt.onNo = onYes, onNo
     return f

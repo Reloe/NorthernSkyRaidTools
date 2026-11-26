@@ -29,7 +29,9 @@ function PE.Open()
                     end
                     LC.Priority.SetList(itemID, {}, out)
                 end)
+            LC.Frames.Shell.RaisePopup(box)
         end,
     })
+    LC.Frames.Shell.RaisePopup(ask)
     return ask
 end

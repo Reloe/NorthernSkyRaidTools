@@ -141,6 +141,7 @@ function TF.Build()
                 end
             end })
         importBox:Open("", LC.Loc("Paste a trade string: itemID/difficulty:Player;"))
+        LC.Frames.Shell.RaisePopup(importBox)
     end, 90, 24)
     imp:SetPoint("LEFT", actions.content, "LEFT", 0, 0)
 

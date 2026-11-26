@@ -1,5 +1,6 @@
 ## Changelog
 
+- Keep Loot Council windows above the main settings window and their popups above the Loot Council windows
 - Add Bar, Text and Circle display types alongside Icon in Aura Tracking
 - Add aura name text and two customizable text fields to Aura Tracking
 - Add option to "attach" one aura tracking to another. This means the new one will belong to the same "dynamic group" but can use different settings.

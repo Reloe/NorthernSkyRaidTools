@@ -30,10 +30,12 @@ function Shell.Create(opts)
     local f = Window.Create({
         name = opts.name, width = opts.width, height = opts.height, title = opts.title,
         minWidth = opts.minWidth, minHeight = opts.minHeight,
-        strata = opts.strata or "HIGH", headerHeight = 28, footerHeight = 1, closeOnEscape = false,
+        strata = opts.strata or "DIALOG", headerHeight = 28, footerHeight = 1, closeOnEscape = false,
         userScale = function() return LC.DB.Settings().scale or 1 end,
     })
     if f.Footer then f.Footer:Hide() end
+    f:SetToplevel(true)
+    f:HookScript("OnShow", function(self) self:Raise() end)
     f:SetClampedToScreen(true)
     f.contentTop = TOP
     f.defaultPoint = opts.point or { "CENTER", 0, 0 }
@@ -85,6 +87,13 @@ function Shell.Reopen(f)
     if not f then return end
     f.dismissed = false
     f:Show()
+    f:Raise()
+end
+
+function Shell.RaisePopup(f)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetToplevel(true)
+    f:Raise()
 end
 
 -- A section card like the ones in the main window: dark inset, subtle border, and (with a title) an
