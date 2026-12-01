@@ -44,6 +44,15 @@ function Modules:Load(key)
     return ok and true or false
 end
 
+-- Tick the module in the AddOns list for this character and reload so it loads. Only called from an
+-- explicit user click (the greyed-out Loot Council tab).
+function Modules:EnableAndReload(key)
+    local m = registry[key]
+    if not m then return end
+    C_AddOns.EnableAddOn(m.addon, Guid())
+    ReloadUI()
+end
+
 -- Loaded and not paused: the module is taking part.
 function Modules:IsActive(key)
     if not self:IsLoaded(key) then return false end

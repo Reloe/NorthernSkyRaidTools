@@ -296,7 +296,43 @@ local function BuildOptions()
     return O
 end
 
+-- Covers the built tab with a grey panel and an enable button while the module is not loaded.
+local function BuildDisabledOverlay(tab)
+    local overlay = CreateFrame("Frame", nil, tab, "BackdropTemplate")
+    overlay:SetAllPoints(tab)
+    overlay:SetFrameLevel(tab:GetFrameLevel() + 100)
+    overlay:EnableMouse(true)
+    overlay:EnableMouseWheel(true)                      -- swallow the wheel so the tab's scrollbox behind it can't scroll
+    overlay:SetScript("OnMouseWheel", function() end)
+    overlay:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    overlay:SetBackdropColor(0.05, 0.05, 0.08, 0.92)
+
+    local text = overlay:CreateFontString(nil, "OVERLAY")
+    NSI:SetUIFont(text, "body")
+    text:SetPoint("CENTER", overlay, "CENTER", 0, 30)
+    text:SetTextColor(0.55, 0.55, 0.55)
+    text:SetText(NSI:Loc("The Loot Council module is disabled."))
+
+    local button = NSI.UI.Components.CreateButton(overlay, NSI:Loc("Enable Addon"), function()
+        NSI.Modules:EnableAndReload("LootCouncil")
+    end, 180, 30)
+    button:SetPoint("CENTER", overlay, "CENTER", 0, -5)
+
+    local hint = overlay:CreateFontString(nil, "OVERLAY")
+    NSI:SetUIFont(hint, "small")
+    hint:SetPoint("TOP", button.frame or button, "BOTTOM", 0, -8)
+    hint:SetTextColor(0.55, 0.55, 0.55)
+    hint:SetText(NSI:Loc("This enables the addon and reloads your UI."))
+
+    overlay:SetScript("OnShow", function(self)
+        if NSI.Modules:IsLoaded("LootCouncil") then self:Hide() end
+    end)
+    if NSI.Modules:IsLoaded("LootCouncil") then overlay:Hide() end
+    return overlay
+end
+
 NSI.UI.Options.LootCouncil = {
+    BuildDisabledOverlay = BuildDisabledOverlay,
     BuildOptions = BuildOptions,
     BuildCallback = function() return function() end end,
 }

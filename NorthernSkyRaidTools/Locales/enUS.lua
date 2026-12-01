@@ -1849,3 +1849,10 @@ L["Encounter: %s (locked)"] = "Encounter: %s (locked)"
 L["Enable All Built-in Boss Trackings"] = "Enable All Built-in Boss Trackings"
 L["Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."] = "Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."
 L["This built-in display uses encounter-specific aura tracking. Its trigger is controlled by the addon and cannot be edited or copied."] = "This built-in display uses encounter-specific aura tracking. Its trigger is controlled by the addon and cannot be edited or copied."
+
+-- ============================================================================
+-- UI/Options/LootCouncil.lua - disabled overlay
+-- ============================================================================
+L["The Loot Council module is disabled."] = "The Loot Council module is disabled."
+L["Enable Addon"] = "Enable Addon"
+L["This enables the addon and reloads your UI."] = "This enables the addon and reloads your UI."

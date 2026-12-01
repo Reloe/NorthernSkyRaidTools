@@ -526,6 +526,7 @@ function NSUI:Init()
     end
     if LootCouncil_options1_table then
         BuildMenu(LootCouncil_tab, LootCouncil_options1_table, BuildLootCouncilCallback())
+        NSI.UI.Options.LootCouncil.BuildDisabledOverlay(LootCouncil_tab)
         coroutine.yield()
     end
     C_Timer.After(0.1, function()
