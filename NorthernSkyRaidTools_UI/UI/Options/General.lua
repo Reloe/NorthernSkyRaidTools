@@ -7,16 +7,42 @@ local LDBIcon = Core.LDBIcon
 local build_media_options = Core.build_media_options
 local build_fontflag_options = Core.build_fontflag_options
 
-local function BuildLanguageSelector(parent)
-    local onLanguageChangedCallback = function(languageId)
-        NSRT.Settings.Language = languageId
-        NSI:ApplySelectedLanguage(true)
-    end
+-- Languages the addon ships locales for. CJK fonts only exist on a client running that
+-- locale, so the native name (and its font) is used only when the client can draw it;
+-- every other client sees a plain Latin name that always renders.
+local LATIN_FONT = "Fonts\\FRIZQT__.TTF"
+local LANGUAGE_CHOICES = {
+    { id = "enUS", text = "English (US)", font = LATIN_FONT },
+    { id = "deDE", text = "Deutsch",      font = LATIN_FONT },
+    { id = "ruRU", text = "Русский",      font = "Fonts\\FRIZQT___CYR.TTF", latin = "Russian" },
+    { id = "koKR", native = "한국어",      latin = "Korean" },
+    { id = "zhCN", native = "简体中文",    latin = "Chinese (Simplified)" },
+    { id = "zhTW", native = "繁體中文",    latin = "Chinese (Traditional)" },
+}
 
-    local selector = DF.Language.CreateLanguageSelector(addonId, parent, onLanguageChangedCallback, NSI:GetSelectedLanguage())
-    selector:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -20, -12)
-    parent.NSRTLanguageSelector = selector
-    return selector
+local function BuildLanguageValues()
+    local clientLocale = GetLocale()
+    local values = {}
+    for _, lang in ipairs(LANGUAGE_CHOICES) do
+        local label, font = lang.text, lang.font
+        if lang.native then
+            if clientLocale == lang.id then
+                label, font = lang.native, STANDARD_TEXT_FONT
+            else
+                label, font = lang.latin, LATIN_FONT
+            end
+        end
+        values[#values + 1] = {
+            label = label,
+            value = lang.id,
+            font = font,
+            onclick = function()
+                NSRT.Settings.Language = lang.id
+                NSI:ApplySelectedLanguage()
+            end,
+        }
+    end
+    return values
 end
 
 local function BuildGeneralOptions()
@@ -24,6 +50,36 @@ local function BuildGeneralOptions()
 
     return {
         { type = "label", get = function() return "General Options" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") },
+        {
+            type = "select",
+            name = "Language",
+            desc = "Language used by the addon's interface and alerts.",
+            get = function() return NSI:GetSelectedLanguage() end,
+            values = BuildLanguageValues,
+        },
+        {
+            type = "color",
+            name = "Accent Color",
+            desc = "The colour used across the addon's interface for highlights, borders, hover and selection. The whole interface updates as you pick.",
+            get = function()
+                local r, g, b = NSI.UI.Style.Accent(1)
+                return r, g, b, 1
+            end,
+            set = function(_, r, g, b)
+                NSRT.Settings.AccentColor = { r, g, b }
+                NSI.UI.Style.SetAccent(r, g, b)
+            end,
+        },
+        {
+            type = "button",
+            name = "Reset Accent Color",
+            desc = "Go back to the default cyan accent.",
+            func = function()
+                local d = NSI.UI.Style.DEFAULT_ACCENT
+                NSRT.Settings.AccentColor = nil
+                NSI.UI.Style.SetAccent(d[1], d[2], d[3])
+            end,
+        },
         {
             type = "toggle",
             boxfirst = true,
@@ -187,7 +243,7 @@ local function BuildGeneralOptions()
             type = "breakline",
         },
         { type = "label", get = function() return "Profile Management" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") },
-        { type = "label", id = "current_profile_label", get = function() return format(NSI:Loc("Current Profile: |cFF00FFFF%s|r"), NSRT.CurrentProfile or "default") end },
+        { type = "label", id = "current_profile_label", get = function() return format(NSI.UI.Style.Tint(NSI:Loc("Current Profile: |cFF00FFFF%s|r")), NSRT.CurrentProfile or "default") end },
 
         {
             type = "textentry",
@@ -200,7 +256,7 @@ local function BuildGeneralOptions()
                     local name = self:GetText()
                     if name and name ~= "" then
                         NSI:CreateProfile(name)
-                        print("|cFF00FFFFNSRT:|r " .. format(NSI:Loc("Created and switched to profile '|cFFFFFFFF%s|r'."), name))
+                        print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Created and switched to profile '|cFFFFFFFF%s|r'."), name))
                     end
                 end,
             },
@@ -218,7 +274,7 @@ local function BuildGeneralOptions()
                         value = name,
                         onclick = function()
                             NSI:LoadProfile(name)
-                            print("|cFF00FFFFNSRT:|r " .. format(NSI:Loc("Loaded profile '|cFFFFFFFF%s|r'."), name))
+                            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Loaded profile '|cFFFFFFFF%s|r'."), name))
                         end,
                     })
                 end
@@ -240,7 +296,7 @@ local function BuildGeneralOptions()
                             value = name,
                             onclick = function()
                                 NSI:CopyFromProfile(name)
-                                print("|cFF00FFFFNSRT:|r " .. format(NSI:Loc("Copied profile '|cFFFFFFFF%s|r' into '|cFFFFFFFF%s|r'."), name, NSRT.CurrentProfile))
+                                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Copied profile '|cFFFFFFFF%s|r' into '|cFFFFFFFF%s|r'."), name, NSRT.CurrentProfile))
                             end,
                         })
                     end
@@ -262,7 +318,7 @@ local function BuildGeneralOptions()
                         value = name,
                         onclick = function()
                             NSI:ResetProfile(name)
-                            print("|cFF00FFFFNSRT:|r " .. format(NSI:Loc("Reset profile '|cFFFFFFFF%s|r'."), name))
+                            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Reset profile '|cFFFFFFFF%s|r'."), name))
                         end,
                     })
                 end
@@ -284,7 +340,7 @@ local function BuildGeneralOptions()
                             value = name,
                             onclick = function()
                                 NSI:DeleteProfile(name)
-                                print("|cFF00FFFFNSRT:|r " .. format(NSI:Loc("Deleted profile '|cFFFFFFFF%s|r'."), name))
+                                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Deleted profile '|cFFFFFFFF%s|r'."), name))
                             end,
                         })
                     end
@@ -372,6 +428,5 @@ NSI.UI.Options = NSI.UI.Options or {}
 NSI.UI.Options.General = {
     BuildOptions = BuildGeneralOptions,
     BuildCallback = BuildGeneralCallback,
-    BuildLanguageSelector = BuildLanguageSelector,
     GetSelectedLanguage = function() return NSI:GetSelectedLanguage() end,
 }

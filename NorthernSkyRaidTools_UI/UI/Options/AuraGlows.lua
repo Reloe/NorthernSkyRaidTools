@@ -1,6 +1,7 @@
 local NSI = _G.NorthernSkyRaidTools
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 
-local DF = _G["DetailsFramework"]
 
 local Core = NSI.UI.Core
 local contentWidth = Core.content_width
@@ -17,66 +18,21 @@ local BossData = NSI.UI.BossData
 local ChevronDown = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\chevron-down.png]]
 local ChevronUp = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\chevron-up.png]]
 
-local auraGlowExportPopup
-local auraGlowImportPopup
-
 local function ShowAuraGlowExportPopup(text)
-    if not auraGlowExportPopup then
-        auraGlowExportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. NSI:Loc("Export Aura Glows") .. "|r", "NSRTAuraGlowExportPopup", { UseScaleBar = false })
-        auraGlowExportPopup:SetPoint("CENTER")
-        auraGlowExportPopup:SetFrameLevel(100)
-        auraGlowExportPopup.infoLabel = auraGlowExportPopup:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(auraGlowExportPopup.infoLabel, 13, "")
-        auraGlowExportPopup.infoLabel:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraGlowExportPopup.infoLabel:SetPoint("TOPLEFT", auraGlowExportPopup, "TOPLEFT", 10, -30)
-        auraGlowExportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraGlowExportPopup, 280, 80, nil, "NSRTAuraGlowExportTextBox", "$parentTextBox")
-        auraGlowExportPopup.textbox:SetPoint("TOPLEFT", auraGlowExportPopup, "TOPLEFT", 10, -50)
-        auraGlowExportPopup.textbox:SetPoint("BOTTOMRIGHT", auraGlowExportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraGlowExportPopup.textbox)
-        DF:ReskinSlider(auraGlowExportPopup.textbox.scroll)
-        auraGlowExportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraGlowExportPopup.textbox.editbox, 13, "OUTLINE")
-        local done = CreateLocalizedButton(auraGlowExportPopup, "Done", function() auraGlowExportPopup:Hide() end, 280, 20)
-        done:SetPoint("BOTTOM", auraGlowExportPopup, "BOTTOM", 0, 10)
-    end
-    auraGlowExportPopup.infoLabel:SetText("")
-    auraGlowExportPopup.textbox:SetText(text)
-    auraGlowExportPopup.textbox:SetFocus()
-    auraGlowExportPopup:Show()
+    NSI.UI.Components.CreateTextBoxDialog("AuraGlowExport", NSI.UI.Style.AccentCode() .. NSI:Loc("Export Aura Glows") .. "|r", { readOnly = true }):Open(text or "")
 end
 
 local function ShowAuraGlowImportPopup(onImport)
-    if not auraGlowImportPopup then
-        auraGlowImportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. NSI:Loc("Import Aura Glows") .. "|r", "NSRTAuraGlowImportPopup", { UseScaleBar = false })
-        auraGlowImportPopup:SetPoint("CENTER")
-        auraGlowImportPopup:SetFrameLevel(100)
-        auraGlowImportPopup.status = auraGlowImportPopup:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(auraGlowImportPopup.status, 13, "")
-        auraGlowImportPopup.status:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraGlowImportPopup.status:SetPoint("TOPLEFT", auraGlowImportPopup, "TOPLEFT", 10, -30)
-        auraGlowImportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraGlowImportPopup, 280, 80, nil, "NSRTAuraGlowImportTextBox", "$parentTextBox")
-        auraGlowImportPopup.textbox:SetPoint("TOPLEFT", auraGlowImportPopup, "TOPLEFT", 10, -50)
-        auraGlowImportPopup.textbox:SetPoint("BOTTOMRIGHT", auraGlowImportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraGlowImportPopup.textbox)
-        DF:ReskinSlider(auraGlowImportPopup.textbox.scroll)
-        auraGlowImportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraGlowImportPopup.textbox.editbox, 13, "OUTLINE")
-        local import = CreateLocalizedButton(auraGlowImportPopup, "Import", function()
-            local success = NSI:ImportAuraGlowString(auraGlowImportPopup.textbox:GetText())
-            if success then
-                auraGlowImportPopup:Hide()
-                if auraGlowImportPopup.onImport then auraGlowImportPopup.onImport() end
-            else
-                auraGlowImportPopup.status:SetText("|cFFFF0000" .. NSI:Loc("Invalid Aura Glow import string.") .. "|r")
-            end
-        end, 280, 20)
-        import:SetPoint("BOTTOM", auraGlowImportPopup, "BOTTOM", 0, 10)
-    end
-    auraGlowImportPopup.onImport = onImport
-    auraGlowImportPopup.status:SetText(NSI:Loc("Paste an Aura Glow export string below and click Import."))
-    auraGlowImportPopup.textbox:SetText("")
-    auraGlowImportPopup.textbox:SetFocus()
-    auraGlowImportPopup:Show()
+    local dialog = NSI.UI.Components.CreateTextBoxDialog("AuraGlowImport", NSI.UI.Style.AccentCode() .. NSI:Loc("Import Aura Glows") .. "|r",
+        { okText = NSI:Loc("Import"), cancelText = NSI:Loc("Cancel") })
+    dialog:Open("", NSI:Loc("Paste an Aura Glow export string below and click Import."), function(text, d)
+        if NSI:ImportAuraGlowString(text) then
+            if onImport then onImport() end
+            return true
+        end
+        d:SetStatus(NSI:Loc("Invalid Aura Glow import string."), true)
+        return false
+    end)
 end
 
 local FilterStates = {
@@ -161,13 +117,16 @@ local function BuildAuraGlowsUI(screen)
     local activeTab = "Display"
     local listRows, headerRows = {}, {}
     local tabScroll = {}
+    local tabHost = {}   -- tab -> WidgetHost (cached widget layouts, see Components)
+    local tabScrollKey = {}   -- tab -> glow key the scroll position belongs to
     local RebuildList, RebuildTab, RebuildLoadTab, SelectEntry
     local auraGlowRefreshTimer
 
     local title = screen:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(title, 16, "OUTLINE")
+    NSI:SetUIFont(title, "title")
     title:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, -10)
-    title:SetText(NSI:Loc("|cFF00FFFFAura|r Glows"))
+    title:SetText(NSI.UI.Style.Tint(NSI:Loc("|cFF00FFFFAura|r Glows")))
+    NSI.UI.Style.TrackAccentText(title)
 
     local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Enable All Built-in Aura Glows"), function()
         return NSRT.AuraGlows.UseBuiltinAuraGlows
@@ -175,14 +134,14 @@ local function BuildAuraGlowsUI(screen)
         NSI:SetUseBuiltinAuraGlows(enabled)
     end, leftWidth - pad * 2, 22, "NSUIAuraGlowUseBuiltins", NSI:Loc("Automatically enables all current and future built-in Aura Glows. Manual enabled-state changes are kept."))
     useBuiltinsCheckbox:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, -60)
-    NSI:SetUIFont(useBuiltinsCheckbox.label, 11, "")
+    NSI:SetUIFont(useBuiltinsCheckbox.label, "tiny", "")
 
-    local searchEntry = CreateTextEntry(screen, nil, nil, nil, leftWidth - pad * 2, 22, nil, nil, nil, "NSUIAuraGlowSearch")
+    -- list filter: narrows the entries you can select from
+    local searchEntry = NSI.UI.Components.CreateSearchBox(screen, leftWidth - pad * 2, 22, "NSUIAuraGlowSearch", function(text)
+        searchText = text
+        RebuildList()
+    end)
     searchEntry:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, -34)
-    local searchHint = searchEntry.editBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    searchHint:SetPoint("LEFT", searchEntry.editBox, "LEFT", 2, 0)
-    searchHint:SetText("|TInterface\\Common\\UI-Searchbox-Icon:16:16:0:-2|t  " .. NSI:Loc("Search..."))
-    searchEntry.editBox:SetScript("OnTextChanged", function(editBox) searchText = editBox:GetText(); searchHint:SetShown(searchText == ""); RebuildList() end)
 
     local createButton = CreateLocalizedButton(screen, "Create Aura Glow", function()
         local key = NSI:AddCustomAuraGlow()
@@ -196,18 +155,19 @@ local function BuildAuraGlowsUI(screen)
     importButton:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, pad)
 
     local listScroll = CreateFrame("ScrollFrame", "NSUIAuraGlowListScroll", screen, "UIPanelScrollFrameTemplate")
+    NSI.UI.Components.EnableSmoothScroll(listScroll)
     listScroll:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, -86)
     listScroll:SetPoint("BOTTOMRIGHT", createButton.frame, "TOPRIGHT", 0, 6)
     ReskinScrollbar(listScroll)
-    local listChild = CreateFrame("Frame", nil, listScroll, "BackdropTemplate")
+    local listChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, listScroll)
     listChild:SetSize(leftWidth - pad * 2, 1)
     listChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    listChild:SetBackdropColor(0.04, 0.04, 0.04, 0.6)
+    listChild:SetBackdropColor(unpack(STYLE.surface_inset_soft))
     listScroll:SetScrollChild(listChild)
 
     local rightPanel = CreateFrame("Frame", nil, screen)
     rightPanel:SetPoint("TOPLEFT", screen, "TOPLEFT", rightX, -10)
-    rightPanel:SetSize(rightWidth, tabContentHeight - 10)
+    rightPanel:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -pad, 0)   -- follows the window
 
     local nameEntry = CreateTextEntry(rightPanel, nil, nil, nil, rightWidth - 180, 22, nil, nil, nil, "NSUIAuraGlowName")
     nameEntry:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, 0)
@@ -228,7 +188,7 @@ local function BuildAuraGlowsUI(screen)
     for index, name in ipairs({"Display", "Trigger", "Load"}) do
         local frame = CreateFrame("Frame", nil, rightPanel)
         frame:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, -52)
-        frame:SetSize(rightWidth, tabContentH)
+        frame:SetPoint("BOTTOMRIGHT", rightPanel, "BOTTOMRIGHT", 0, 0)
         tabFrames[name] = frame
         local tabName = name
         tabButtons[name] = CreateLocalizedSubButton(rightPanel, name, function()
@@ -267,14 +227,11 @@ local function BuildAuraGlowsUI(screen)
     end
 
     local function PromptNewGroup(onCreate)
-        StaticPopupDialogs["NSRT_AURA_GLOW_NEW_GROUP"] = {
-            text = NSI:Loc("Enter new group name:"), button1 = NSI:Loc("OK"), button2 = NSI:Loc("Cancel"), hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true,
-            OnAccept = function(dialog)
-                local name = strtrim(dialog.EditBox:GetText())
+        NSI.UI.Components.CreateInputDialog("AuraGlowNewGroup", NSI:Loc("New Group"), NSI:Loc("Enter new group name:"), {
+            onAccept = function(name)
                 if name ~= "" and onCreate then onCreate(name) end
             end,
-        }
-        StaticPopup_Show("NSRT_AURA_GLOW_NEW_GROUP")
+        })
     end
 
     local function EntryContextMenu(entry)
@@ -294,7 +251,7 @@ local function BuildAuraGlowsUI(screen)
                 RebuildList()
                 if newKey then SelectEntry(newKey) end
             end }
-            local groups = { { type = "button", label = NSI:Loc("— No Group —"), fnc = function() NSI:SetAuraGlowEntryGroup(key, ""); RebuildList() end } }
+            local groups = { { type = "button", label = NSI:Loc("\226\128\148 No Group \226\128\148"), fnc = function() NSI:SetAuraGlowEntryGroup(key, ""); RebuildList() end } }
             for _, group in ipairs(NSI:GetAuraGlowGroups()) do
                 local groupName = group
                 groups[#groups + 1] = { type = "button", label = groupName, fnc = function() NSI:SetAuraGlowEntryGroup(key, groupName); RebuildList() end }
@@ -367,21 +324,19 @@ local function BuildAuraGlowsUI(screen)
                 headerIndex = headerIndex + 1
                 local header = headerRows[headerIndex]
                 if not header then
-                    header = CreateFrame("Button", nil, listChild, "BackdropTemplate")
+                    header = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
                     header:SetSize(listChild:GetWidth(), 22)
-                    DF:ApplyStandardBackdrop(header)
-                    header.__background:SetVertexColor(0.05, 0.30, 0.40)
-                    header.__background:SetAlpha(0.90)
+                    NSI.UI.Components.StyleRow(header, STYLE.selected_fill)
                     header.arrow = header:CreateTexture(nil, "OVERLAY")
                     header.arrow:SetSize(12, 12)
                     header.arrow:SetPoint("LEFT", header, "LEFT", 4, 0)
-                    header.arrow:SetVertexColor(0.4, 0.85, 1, 1)
+                    NSI.UI.Style.PaintAccent(header.arrow, "SetVertexColor", 1)
                     header.label = header:CreateFontString(nil, "OVERLAY")
-                    NSI:SetUIFont(header.label, 12, "OUTLINE")
-                    header.label:SetTextColor(0.2, 0.85, 1, 1)
+                    NSI:SetUIFont(header.label, "small")
+                    NSI.UI.Style.PaintAccent(header.label, "SetTextColor", 1)
                     header.label:SetPoint("LEFT", header, "LEFT", 20, 0)
                     header.count = header:CreateFontString(nil, "OVERLAY")
-                    NSI:SetUIFont(header.count, 12, "")
+                    NSI:SetUIFont(header.count, "small", "")
                     header.count:SetPoint("RIGHT", header, "RIGHT", -4, 0)
                     headerRows[headerIndex] = header
                 end
@@ -401,18 +356,16 @@ local function BuildAuraGlowsUI(screen)
                 rowIndex = rowIndex + 1
                 local row = listRows[rowIndex]
             if not row then
-                row = CreateFrame("Button", nil, listChild, "BackdropTemplate")
+                row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
                 row:SetSize(listChild:GetWidth(), 22)
-                DF:ApplyStandardBackdrop(row)
-                row.__background:SetVertexColor(0.4, 0.4, 0.4)
-                row.__background:SetAlpha(0.5)
+                NSI.UI.Components.StyleRow(row)
                 row.check = CreateCheckButton(row, "", nil, nil, 14, 14)
                 row.check:SetPoint("LEFT", row, "LEFT", 3, 0)
                 row.icon = row:CreateTexture(nil, "ARTWORK")
                 row.icon:SetSize(16, 16)
                 row.icon:SetPoint("LEFT", row.check.frame, "RIGHT", 5, 0)
                 row.label = row:CreateFontString(nil, "OVERLAY")
-                NSI:SetUIFont(row.label, 12, "")
+                NSI:SetUIFont(row.label, "small", "")
                 row.label:SetPoint("LEFT", row.check.frame, "RIGHT", 5, 0)
                 row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
                 row.label:SetJustifyH("LEFT")
@@ -426,7 +379,7 @@ local function BuildAuraGlowsUI(screen)
                 row.trash:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
                 row.trash:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
                 row.trash:GetNormalTexture():SetDesaturated(true)
-                row.trash:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
+                row.trash:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
                 listRows[rowIndex] = row
             end
             row:ClearAllPoints()
@@ -469,8 +422,13 @@ local function BuildAuraGlowsUI(screen)
             row.label:SetTextColor(1, 1, 1, entry.defaultSettings and 1 or willLoad and (entry.settings.enabled and 1 or 0.45) or 0.35)
             row.lock:SetAlpha(willLoad and 1 or 0.35)
             row.trash:SetAlpha(willLoad and 1 or 0.35)
-            row.__background:SetVertexColor(selectedKey == entry.key and 0 or 0.4, selectedKey == entry.key and 1 or 0.4, selectedKey == entry.key and 1 or 0.4)
-            row.__background:SetAlpha(selectedKey == entry.key and 1 or willLoad and 0.5 or 0.2)
+            if selectedKey == entry.key then
+                row.__background:SetVertexColor(Accent())
+                row.__background:SetAlpha(STYLE.selected_row_alpha)
+            else
+                row.__background:SetVertexColor(0.4, 0.4, 0.4)
+                row.__background:SetAlpha(willLoad and 0.5 or 0.2)
+            end
             row:SetScript("OnMouseDown", function(_, button)
                 if row.check.frame:IsMouseOver() or row.trash:IsMouseOver() then return end
                 if button == "RightButton" then EntryContextMenu(row.entry) else SelectEntry(row.entry.key) end
@@ -583,84 +541,22 @@ local function BuildAuraGlowsUI(screen)
         return defs
     end
 
+    -- Cached, pooled spell-ID picker (Components.CreateSpellIDList). Switching glows
+    -- re-points it at the new key through `refresh`; add/remove just refresh the tab.
     local function BuildAuraGlowSpellIDListWidget(key)
-        return { Type = "Custom", build = function(parent, width, widgetName)
-            local frame = CreateFrame("Frame", widgetName, parent)
-            frame:SetWidth(width)
-
-            local input = CreateTextEntry(frame, nil, nil, nil, width - 70, 22, nil, nil, nil, widgetName and (widgetName .. "Input") or nil)
-            input:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-
-            local function AddFromInput()
-                local value = strtrim(input.editBox:GetText() or "")
-                if value == "" then return end
-                NSI:AddAuraGlowSpellIDs(key, value)
-                input.editBox:SetText("")
-                RebuildList()
-                RebuildTab()
-            end
-            input.editBox:SetScript("OnEnterPressed", function(self) AddFromInput(); self:ClearFocus() end)
-
-            local addButton = CreateLocalizedSubButton(frame, "Add", AddFromInput, 54, widgetName and (widgetName .. "Add") or nil)
-            addButton:SetPoint("LEFT", input.frame, "RIGHT", 6, 0)
-
-            local spellIDs = NSI:GetAuraGlowSpellIDList(key)
-            local y = 30
-            for _, spellID in ipairs(spellIDs) do
-                local row = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-                row:SetSize(width, 20)
-                row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
-                row:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-                row:SetBackdropColor(0.04, 0.04, 0.04, 0.6)
-
-                local icon = row:CreateTexture(nil, "ARTWORK")
-                icon:SetSize(16, 16)
-                icon:SetPoint("LEFT", row, "LEFT", 3, 0)
-                icon:SetTexCoord(0.09, 0.91, 0.09, 0.91)
-
-                local label = row:CreateFontString(nil, "OVERLAY")
-                NSI:SetUIFont(label, 12, "")
-                label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-                label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
-                label:SetJustifyH("LEFT")
-                label:SetWordWrap(false)
-
-                local spell = C_Spell.GetSpellInfo(spellID)
-                if spell then
-                    icon:SetTexture(spell.iconID or DefaultIcon)
-                    label:SetText(spell.name .. "  |cFF808080(" .. spellID .. ")|r")
-                else
-                    icon:SetTexture(DefaultIcon)
-                    label:SetText(NSI:Loc("|cFFFF4040Unknown spell|r") .. "  |cFF808080(" .. spellID .. ")|r")
-                end
-
-                local removeButton = CreateFrame("Button", nil, row)
-                removeButton:SetSize(14, 14)
-                removeButton:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-                removeButton:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-                removeButton:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-                removeButton:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
-                removeButton:SetScript("OnClick", function()
-                    NSI:RemoveAuraGlowSpellID(key, spellID)
-                    RebuildList()
-                    RebuildTab()
-                end)
-
-                y = y + 20
-            end
-
-            if #spellIDs == 0 then
-                local empty = frame:CreateFontString(nil, "OVERLAY")
-                NSI:SetUIFont(empty, 12, "")
-                empty:SetTextColor(0.5, 0.5, 0.5, 1)
-                empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -y - 2)
-                empty:SetText(NSI:Loc("No spell IDs added yet."))
-                y = y + 20
-            end
-
-            frame:SetHeight(y)
-            return frame, y
-        end }
+        return { Type = "Custom", cacheId = "SpellIDList",
+            build = function(parent, width)
+                local list = NSI.UI.Components.CreateSpellIDList(parent, width, {
+                    getList     = function(listKey) return NSI:GetAuraGlowSpellIDList(listKey) end,
+                    add         = function(listKey, text) NSI:AddAuraGlowSpellIDs(listKey, text) end,
+                    remove      = function(listKey, spellID) NSI:RemoveAuraGlowSpellID(listKey, spellID) end,
+                    onChange    = function() RebuildList(); RebuildTab() end,
+                    defaultIcon = DefaultIcon,
+                })
+                list.frame.spellList = list
+                return list.frame, list:Refresh(key)
+            end,
+            refresh = function(frame) return frame.spellList:Refresh(key) end }
     end
 
     local function BuildTriggerDefs(settings, builtin, key)
@@ -762,43 +658,78 @@ local function BuildAuraGlowsUI(screen)
     end
 
     local loadF = tabFrames["Load"]
-    local namesSectionHeight = 180
-    local namesListHeight = 112
-    local loadScrollHeight = tabContentH - namesSectionHeight - 4
-    local loadScroll = CreateFrame("ScrollFrame", "NSUIAuraGlowLoadScroll", loadF, "UIPanelScrollFrameTemplate")
-    loadScroll:SetPoint("TOPLEFT", loadF, "TOPLEFT", 0, 0)
-    loadScroll:SetSize(tabScrollW, loadScrollHeight)
+    -- Same look as the Encounter Alerts Load tab: a "load conditions" card filling the tab
+    -- and a "Character Names" card at the bottom, each list in a bordered scroll box.
+    local Components = NSI.UI.Components
+    local CARD_PAD, CARD_GAP = Components.CardPad, Components.CardGap
+    local namesListHeight = 90
+    local namesContentH = 22 + 8 + namesListHeight
+
+    local namesCard = Components.CreateSectionCard(loadF, rightWidth, true)
+    namesCard.title:SetText(NSI:Loc("Character Names (no server name)"))
+    namesCard.content:SetHeight(namesContentH)
+    namesCard:SetHeight(namesCard.headerH + CARD_PAD * 2 + namesContentH)
+    namesCard:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, 0)
+    namesCard:SetPoint("BOTTOMRIGHT", loadF, "BOTTOMRIGHT", 0, 0)
+    namesCard.content:SetPoint("TOPRIGHT", namesCard, "TOPRIGHT", -CARD_PAD, -(namesCard.headerH + CARD_PAD))
+    local namesSectionHeight = namesCard:GetHeight() + CARD_GAP
+
+    local loadCard = Components.CreateSectionCard(loadF, rightWidth, true)
+    loadCard.title:SetText(NSI:Loc("Roles, Classes & Specs"))
+    loadCard:SetPoint("TOPLEFT", loadF, "TOPLEFT", 0, 0)
+    loadCard:SetPoint("BOTTOMRIGHT", loadF, "BOTTOMRIGHT", 0, namesSectionHeight)
+    loadCard.content:SetPoint("BOTTOMRIGHT", loadCard, "BOTTOMRIGHT", -CARD_PAD, CARD_PAD)
+
+    -- keep a list's scrollbar inside its box and draw a border, so it is clear the wheel
+    -- scrolls the list and not the window
+    local function StyleListBox(scrollFrame)
+        local bar = _G[scrollFrame:GetName() .. "ScrollBar"]
+        if bar then
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPRIGHT", scrollFrame, "TOPRIGHT", 0, -16)
+            bar:SetPoint("BOTTOMRIGHT", scrollFrame, "BOTTOMRIGHT", 0, 16)
+        end
+        local borderFrame = CreateFrame("Frame", nil, scrollFrame)
+        borderFrame:SetAllPoints(scrollFrame)
+        borderFrame:SetFrameLevel(scrollFrame:GetFrameLevel() + 5)
+        borderFrame:EnableMouse(false)
+        NSI.UI.Style.PaintAccent(NSI.UI.Pixel.Border(borderFrame, { NSI.UI.Style.Accent(0.55) }), "SetBorderColor", 0.55)
+    end
+
+    local innerW = rightWidth - CARD_PAD * 2
+    local loadScroll = CreateFrame("ScrollFrame", "NSUIAuraGlowLoadScroll", loadCard.content, "UIPanelScrollFrameTemplate")
+    NSI.UI.Components.EnableSmoothScroll(loadScroll)
+    loadScroll:SetPoint("TOPLEFT", loadCard.content, "TOPLEFT", 0, 0)
+    loadScroll:SetPoint("BOTTOMRIGHT", loadCard.content, "BOTTOMRIGHT", 0, 0)
     loadScroll:EnableMouseWheel(true)
-    loadScroll:SetScript("OnMouseWheel", function(_, delta)
-        local bar = _G["NSUIAuraGlowLoadScrollScrollBar"]
-        if bar then local cur = bar:GetValue(); local mn, mx = bar:GetMinMaxValues(); bar:SetValue(math.max(mn, math.min(mx, cur - delta * 24))) end
-    end)
     ReskinScrollbar(loadScroll)
-    local loadChild = CreateFrame("Frame", nil, loadScroll, "BackdropTemplate")
-    loadChild:SetSize(tabScrollW - 18, 1)
+    StyleListBox(loadScroll)
+    local loadChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, loadScroll)
+    loadChild:SetSize(innerW - 18, 1)
     loadChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    loadChild:SetBackdropColor(0.04, 0.04, 0.04, 0.85)
+    loadChild:SetBackdropColor(unpack(STYLE.surface_inset))
     loadScroll:SetScrollChild(loadChild)
 
     local loadCollapsed = { Roles = true, Classes = true, Specs = true, Encounters = true, Difficulties = true }
-    local loadRowWidth = tabScrollW - 22
+    local loadRowWidth = innerW - 22
+    local namesRowW = innerW - 18   -- names list rows / child (the list has no inner indent)
     local headerPool, checkPool = {}, {}
 
     local function MakeLoadHeader()
-        local button = CreateFrame("Button", nil, loadChild, "BackdropTemplate")
+        local button = NSI.UI.Pixel.CreateBoxFrame("Button", nil, loadChild)
         button:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-        button:SetBackdropColor(0.05, 0.30, 0.40, 0.9)
+        button:SetBackdropColor(unpack(STYLE.selected_fill))
         button:SetSize(loadRowWidth, 18)
         button.arrow = button:CreateTexture(nil, "OVERLAY")
         button.arrow:SetSize(10, 10)
         button.arrow:SetPoint("LEFT", button, "LEFT", 2, 0)
-        button.arrow:SetVertexColor(0.6, 0.6, 0.6, 1)
+        button.arrow:SetVertexColor(unpack(STYLE.text_muted))
         button.text = button:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(button.text, 11, "")
-        button.text:SetTextColor(0.55, 0.55, 0.55, 1)
+        NSI:SetUIFont(button.text, "tiny", "")
+        button.text:SetTextColor(unpack(STYLE.text_muted))
         button.text:SetPoint("LEFT", button, "LEFT", 16, 0)
-        button:SetScript("OnEnter", function() button.text:SetTextColor(0.85, 0.85, 0.85, 1) end)
-        button:SetScript("OnLeave", function() button.text:SetTextColor(0.55, 0.55, 0.55, 1) end)
+        button:SetScript("OnEnter", function() button.text:SetTextColor(unpack(STYLE.text_soft)) end)
+        button:SetScript("OnLeave", function() button.text:SetTextColor(unpack(STYLE.text_muted)) end)
         button:Hide()
         return button
     end
@@ -813,19 +744,19 @@ local function BuildAuraGlowsUI(screen)
         hoverBackground:EnableMouse(false)
         local hoverTexture = hoverBackground:CreateTexture(nil, "BACKGROUND")
         hoverTexture:SetAllPoints()
-        hoverTexture:SetColorTexture(0, 1, 1, 0.13)
+        NSI.UI.Style.PaintAccent(hoverTexture, "SetColorTexture", 0.13)
         hoverBackground:SetAlpha(0)
         row.hoverBackground = hoverBackground
-        row.box = CreateFrame("Frame", nil, row, "BackdropTemplate")
+        row.box = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, row)
         row.box:SetSize(12, 12)
         row.box:SetPoint("LEFT", row, "LEFT", 4, 0)
         row.box:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]], edgeFile = [[Interface\Buttons\WHITE8x8]], edgeSize = 1 })
-        row.box:SetBackdropColor(0.10, 0.10, 0.10, 0.9)
-        row.box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+        row.box:SetBackdropColor(unpack(STYLE.input_bg_color))
+        row.box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
         row.fill = row.box:CreateTexture(nil, "ARTWORK")
         row.fill:SetPoint("TOPLEFT", row.box, "TOPLEFT", 2, -2)
         row.fill:SetPoint("BOTTOMRIGHT", row.box, "BOTTOMRIGHT", -2, 2)
-        row.fill:SetColorTexture(0, 1, 1, 0.85)
+        NSI.UI.Style.PaintAccent(row.fill, "SetColorTexture", 0.85)
         row.fill:Hide()
         local labelFrame = CreateFrame("Frame", nil, row)
         row.labelFrame = labelFrame
@@ -834,7 +765,7 @@ local function BuildAuraGlowsUI(screen)
         labelFrame:SetPoint("RIGHT", row, "RIGHT", 0, 0)
         labelFrame:SetHeight(20)
         row.label = labelFrame:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.label, 12, "")
+        NSI:SetUIFont(row.label, "small", "")
         row.label:SetAllPoints(labelFrame)
         row.label:SetJustifyH("LEFT")
         row.label:SetJustifyV("MIDDLE")
@@ -843,10 +774,10 @@ local function BuildAuraGlowsUI(screen)
         row.icon:SetPoint("LEFT", row, "LEFT", 22, 0)
         row.icon:Hide()
         row:SetScript("OnEnter", function()
-            UIFrameFadeIn(hoverBackground, 0.12, hoverBackground:GetAlpha(), 1)
+            NSI.UI.Components.FadeTo(hoverBackground, 1, 0.12)
         end)
         row:SetScript("OnLeave", function()
-            UIFrameFadeOut(hoverBackground, 0.20, hoverBackground:GetAlpha(), 0)
+            NSI.UI.Components.FadeTo(hoverBackground, 0, 0.2)
         end)
         row:Hide()
         return row
@@ -867,61 +798,50 @@ local function BuildAuraGlowsUI(screen)
         return y + 20
     end
 
-    local namesLabel = loadF:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(namesLabel, 11, "")
-    namesLabel:SetTextColor(0.55, 0.55, 0.55, 1)
-    namesLabel:SetText(NSI:Loc("Character Names (no server name)"))
-    namesLabel:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, namesSectionHeight - 14)
-
-    local nameInput = CreateTextEntry(loadF, nil, nil, nil, loadRowWidth - 70, 20, nil, nil, nil, "NSUIAuraGlowNameInput")
-    nameInput:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, namesSectionHeight - 40)
+    local nameInput = CreateTextEntry(namesCard.content, nil, nil, nil, 180, 22, nil, nil, nil, "NSUIAuraGlowNameInput")
+    nameInput:SetPoint("TOPLEFT", namesCard.content, "TOPLEFT", 0, 0)
 
     local AddLoadName
-    local nameAddButton = CreateLocalizedSubButton(loadF, "Add", function()
+    local nameAddButton = CreateLocalizedSubButton(namesCard.content, "Add", function()
         if AddLoadName then
             AddLoadName()
         end
     end, 54, "NSUIAuraGlowNameAdd")
     nameAddButton:SetPoint("LEFT", nameInput.frame, "RIGHT", 6, 0)
 
-    local namesScroll = CreateFrame("ScrollFrame", "NSUIAuraGlowNamesScroll", loadF, "UIPanelScrollFrameTemplate")
-    namesScroll:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, 0)
-    namesScroll:SetSize(loadRowWidth, namesListHeight)
+    local namesScroll = CreateFrame("ScrollFrame", "NSUIAuraGlowNamesScroll", namesCard.content, "UIPanelScrollFrameTemplate")
+    NSI.UI.Components.EnableSmoothScroll(namesScroll)
+    namesScroll:SetPoint("TOPLEFT", namesCard.content, "TOPLEFT", 0, -30)
+    namesScroll:SetPoint("TOPRIGHT", namesCard.content, "TOPRIGHT", 0, -30)
+    namesScroll:SetHeight(namesListHeight)
     namesScroll:EnableMouseWheel(true)
-    namesScroll:SetScript("OnMouseWheel", function(_, delta)
-        local bar = _G["NSUIAuraGlowNamesScrollScrollBar"]
-        if bar then
-            local cur = bar:GetValue()
-            local mn, mx = bar:GetMinMaxValues()
-            bar:SetValue(math.max(mn, math.min(mx, cur - delta * 24)))
-        end
-    end)
     ReskinScrollbar(namesScroll)
+    StyleListBox(namesScroll)
 
-    local namesChild = CreateFrame("Frame", nil, namesScroll, "BackdropTemplate")
-    namesChild:SetSize(loadRowWidth - 18, 1)
+    local namesChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, namesScroll)
+    namesChild:SetSize(namesRowW, 1)
     namesChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    namesChild:SetBackdropColor(0.04, 0.04, 0.04, 0.85)
+    namesChild:SetBackdropColor(unpack(STYLE.surface_inset))
     namesScroll:SetScrollChild(namesChild)
 
     local nameRowPool = {}
     local function MakeNameRow()
         local row = CreateFrame("Frame", nil, namesChild)
-        row:SetSize(loadRowWidth - 18, 20)
+        row:SetSize(namesRowW, 20)
         row.bg = row:CreateTexture(nil, "BACKGROUND")
         row.bg:SetAllPoints()
         row.label = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.label, 12, "")
+        NSI:SetUIFont(row.label, "small", "")
         row.label:SetPoint("LEFT", row, "LEFT", 8, 0)
         row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
         row.label:SetJustifyH("LEFT")
-        row.label:SetTextColor(1, 1, 1, 1)
+        row.label:SetTextColor(unpack(STYLE.text_color))
         row.removeButton = CreateFrame("Button", nil, row)
         row.removeButton:SetSize(14, 14)
         row.removeButton:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row.removeButton:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
         row.removeButton:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-        row.removeButton:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
+        row.removeButton:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
         row:Hide()
         return row
     end
@@ -951,7 +871,7 @@ local function BuildAuraGlowsUI(screen)
             local row = nameRowPool[i]
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", namesChild, "TOPLEFT", 0, -((i - 1) * 20))
-            row:SetWidth(loadRowWidth - 18)
+            row:SetWidth(namesRowW)
             row.bg:SetColorTexture(i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.5 or 0)
             row.label:SetText(name)
             local rowName = name
@@ -1040,10 +960,10 @@ local function BuildAuraGlowsUI(screen)
                 row.icon:Hide()
             end
             if checked then
-                row.fill:Show(); row.box:SetBackdropBorderColor(0, 1, 1, 0.9)
+                row.fill:Show(); row.box:SetBackdropBorderColor(Accent(0.9))
                 row.bg:SetColorTexture((red or 0) * 0.3, (green or 0) * 0.3, (blue or 0) * 0.3, 0.85)
             else
-                row.fill:Hide(); row.box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+                row.fill:Hide(); row.box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
                 row.bg:SetColorTexture(
                     checkIndex % 2 == 0 and 0.12 or 0,
                     checkIndex % 2 == 0 and 0.12 or 0,
@@ -1144,21 +1064,22 @@ local function BuildAuraGlowsUI(screen)
             defs = BuildDisplayDefs(settings, not defaultSettings, not builtin and not defaultSettings)
             if defaultSettings then
                 table.insert(defs, 2, { Type = "Label", text = "Any new builtin or custom made glow will start with these settings" })
-                defs[#defs + 1] = { Type = "Custom", build = function(parent, width, widgetName)
-                    local frame = CreateFrame("Frame", widgetName, parent)
+                -- Static (the buttons don't depend on the selected glow), so no `refresh` is needed.
+                defs[#defs + 1] = { Type = "Custom", cacheId = "GlowDefaultsButtons", build = function(parent, width)
+                    local frame = CreateFrame("Frame", nil, parent)
                     frame:SetSize(width, 28)
                     local buttonWidth = (width - 6) / 2
                     local resetButton = CreateLocalizedButton(frame, "Reset to Defaults", function()
                         NSI:ResetDefaultAuraGlowSettings()
                         RebuildList()
                         RebuildTab()
-                    end, buttonWidth, 22, widgetName and (widgetName .. "Reset") or nil)
+                    end, buttonWidth, 22)
                     resetButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
                     local applyButton = CreateLocalizedButton(frame, "Apply to All Glows now", function()
                         NSI:ApplyDefaultAuraGlowSettingsToAll()
                         RebuildList()
                         RebuildTab()
-                    end, buttonWidth, 22, widgetName and (widgetName .. "ApplyAll") or nil)
+                    end, buttonWidth, 22)
                     applyButton:SetPoint("TOPLEFT", resetButton.frame, "TOPRIGHT", 6, 0)
                     return frame, 28
                 end }
@@ -1170,17 +1091,19 @@ local function BuildAuraGlowsUI(screen)
         if not scroll then
             scroll = CreateScrollBox(tabFrames[activeTab], rightWidth - 16, tabFrames[activeTab]:GetHeight())
             scroll:SetPoint("TOPLEFT", tabFrames[activeTab], "TOPLEFT", 0, 0)
+            scroll:SetPoint("BOTTOMRIGHT", tabFrames[activeTab], "BOTTOMRIGHT", -16, 0)
             tabScroll[activeTab] = scroll
+            -- Built once per tab; every later RebuildTab re-binds the cached widgets in place.
+            tabHost[activeTab] = NSI.UI.Components.CreateCardHost(scroll.scrollChild, rightWidth - 34, true)
         end
-        scroll.scrollChild:Hide()
-        local child = CreateFrame("Frame", nil, scroll.frame)
-        child:SetWidth(rightWidth - 34)
-        child:SetHeight(1)
-        scroll.frame:SetScrollChild(child)
-        scroll.scrollChild = child
-        local height = BuildWidgets(child, defs, child:GetWidth(), "NSUIAuraGlow" .. activeTab)
-        child:SetHeight(math.max(1, height))
+        local height = tabHost[activeTab]:Apply(defs)
+        scroll.scrollChild:SetHeight(math.max(1, height))
         scroll.frame:Show()
+        -- Another glow starts at the top; edits to the same glow keep the scroll position.
+        if tabScrollKey[activeTab] ~= selectedKey then
+            tabScrollKey[activeTab] = selectedKey
+            scroll.frame:SetVerticalScroll(0)
+        end
         scroll:UpdateScrollBar()
     end
 
@@ -1195,8 +1118,42 @@ local function BuildAuraGlowsUI(screen)
         RebuildList()
         RebuildTab()
     end
+    -- Header search: expose the selected glow's Display/Trigger definitions (see Search.lua).
+    screen.SearchPanels = function()
+        local settings = GetSelectedSettings()
+        if not settings or selectedKey == NSI.AuraGlowDefaultSettingsKey then return nil end
+        local builtin = NSI.AuraGlowBuiltins[selectedKey] ~= nil
+        return {
+            { id = "Display", title = "Display", defs = BuildDisplayDefs(settings, true, not builtin) },
+            { id = "Trigger", title = "Trigger", defs = BuildTriggerDefs(settings, builtin, selectedKey) },
+        }
+    end
+    screen.SearchReveal = function(id)
+        activeTab = id
+        RebuildTab()
+        return tabHost[id], tabScroll[id]
+    end
+
+    -- Window resize: the Load tab's rows and the cards re-flow to the new width.
+    NSI.UI.Components.RegisterRelayout(screen, function()
+        loadRowWidth = loadScroll:GetWidth() - 22
+        loadChild:SetWidth(loadScroll:GetWidth() - 18)
+        namesRowW = loadScroll:GetWidth() - 18
+        namesChild:SetWidth(namesRowW)
+        for _, button in ipairs(headerPool) do button:SetWidth(loadRowWidth) end
+        for _, row in ipairs(checkPool) do row:SetWidth(loadRowWidth) end
+        for _, row in ipairs(nameRowPool) do row:SetWidth(namesRowW) end
+        if rightPanel:IsShown() then RebuildTab() end
+    end)
+
+    -- Header search: settings of the selected glow
+    NSI.UI.ScopedSearch.Create(screen, "NSUIAuraGlowSettingsSearch", {
+        collect = NSI.UI.ScopedSearch.PanelCollector(screen),
+    })
+
     RebuildList()
     if selectedKey and NSI:GetAuraGlowSettings(selectedKey) then RebuildTab() else rightPanel:Hide() end
+    screen.RebuildList = function() RebuildList() end
     return screen
 end
 

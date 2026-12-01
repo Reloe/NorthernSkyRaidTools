@@ -10,22 +10,52 @@ local DF = _G["DetailsFramework"]
 -- ============================================================
 
 local STYLE = {
+    -- Brand accent (RGB). Change it only through STYLE.SetAccent so everything re-tints.
+    accent = { 0, 1, 1 },
+
     -- Normal state
     bg_color       = { 0.3, 0.3, 0.3, 0.8 },
     -- Input control background (text entries, sliders, color pickers, checkboxes)
     input_bg_color = { 0.3, 0.3, 0.3, 0.9 },
 
-    -- Hover overlay (fades in/out on mouse enter/leave)
+    -- Hover overlay (fades in/out on mouse enter/leave); tinted by the accent
     hover_color     = {0,    1,    1,    0.13},
 
-    -- Selected state (solid background)
+    -- Selected state (solid background); tinted by the accent
     selected_color  = {0,    1,    1,    0.20},
 
-    -- Text defaults
+    -- Surfaces
+    surface_panel      = { 0.05, 0.05, 0.08, 0.97 },  -- windows, popups, menus
+    surface_inset      = { 0.04, 0.04, 0.04, 0.85 },  -- lists, edit areas
+    surface_inset_soft = { 0.04, 0.04, 0.04, 0.60 },
+    selected_fill      = { 0.05, 0.30, 0.40, 0.90 },  -- selected row / tab
+    selected_row_alpha = 0.32,                        -- accent tint on a selected list row (keeps text and checkbox readable)
+    row_stripe_dark    = { 0.08, 0.08, 0.08, 0.92 },  -- alternating rows in long lists
+    row_stripe_light   = { 0.15, 0.15, 0.15, 0.92 },
+    row_fill           = { 0.4, 0.4, 0.4, 0.5 },      -- list row
+    row_dark           = { 0.02, 0.02, 0.02, 0.82 },  -- overlay / read-only cover
+    row_plain          = { 0.1215, 0.1176, 0.1294, 0.8 },  -- editable row (inputs inside)
+    border_subtle      = { 0.25, 0.25, 0.25, 1 },
+
+    -- Text tiers
     text_color      = {1, 1, 1, 1},
+    text_soft       = {0.8, 0.8, 0.8, 1},
+    text_muted      = {0.6, 0.6, 0.6, 1},
+    text_hint       = {0.5, 0.5, 0.5, 1},
     text_disabled   = {0.45, 0.45, 0.45, 0.70},
-    text_size       = 14,
+    text_gold       = {1, 0.82, 0, 1},
+    text_danger     = {1, 0.35, 0.35, 1},
+    danger          = {0.9, 0.3, 0.3, 1},
+    success         = {0.2, 0.9, 0.3, 1},
+    warning         = {1, 0.65, 0, 1},
     text_left_pad   = 10,
+
+    -- Type scale in px. Use the names, not literal sizes: MakeFontString, CreateButton's
+    -- textSize and NSI:SetUIFont all accept them, so one edit here retunes the whole UI.
+    --   title  popup / section titles     body   control text (default)
+    --   label  field labels, list rows    small  secondary text, inputs
+    --   tiny   captions, hints, counts
+    type = { title = 16, body = 14, label = 13, small = 12, tiny = 11 },
 
     -- Animation durations in seconds
     hover_in        = 0.12,
@@ -33,6 +63,106 @@ local STYLE = {
     select_in       = 0.10,
     deselect_out    = 0.15,
 }
+
+-- ---- accent registry ---------------------------------------
+--  Accent(a)                  r, g, b, a  using the current accent
+--  PaintAccent(obj, "SetX", a) paints now and again whenever the accent changes
+--  SetAccent(r, g, b)         retheme; OnAccentChanged(fn) for custom drawing
+local accentPainted   = setmetatable({}, { __mode = "k" })
+local accentListeners = {}
+
+function STYLE.Accent(alpha)
+    local c = STYLE.accent
+    return c[1], c[2], c[3], alpha or 1
+end
+
+function STYLE.PaintAccent(obj, method, alpha)
+    obj[method](obj, STYLE.Accent(alpha))
+    local methods = accentPainted[obj]
+    if not methods then methods = {}; accentPainted[obj] = methods end
+    methods[method] = alpha
+    return obj
+end
+
+-- Text carrying the default cyan escape ("|cFF00FFFF...|r", e.g. a translated title) with the
+-- current accent swapped in. TrackAccentText does the same for a font string and keeps it
+-- following later accent changes.
+local DEFAULT_CODE = "|cFF00FFFF"
+function STYLE.Tint(text)
+    if type(text) ~= "string" then return text end
+    return (text:gsub("|[cC][fF][fF]00[fF][fF][fF][fF]", function() return STYLE.AccentCode() end))
+end
+
+local accentTexts = setmetatable({}, { __mode = "k" })   -- font string -> escape currently in its text
+function STYLE.TrackAccentText(fs)
+    if not fs or not fs.GetText then return fs end
+    local text = fs:GetText()
+    if text and text ~= "" then fs:SetText(STYLE.Tint(text)) end
+    accentTexts[fs] = STYLE.AccentCode()
+    return fs
+end
+
+-- Stop re-tinting obj:method (it was painted something other than the accent, e.g. greyed out).
+function STYLE.UnpaintAccent(obj, method)
+    local methods = accentPainted[obj]
+    if methods then methods[method] = nil end
+end
+
+-- State-driven colouring (checked / selected / disabled) cannot be a plain registration, so
+-- the owner hands over the function that repaints it from its current state.
+local accentRefreshers = setmetatable({}, { __mode = "k" })
+function STYLE.OnAccentRefresh(owner, fn)
+    accentRefreshers[owner] = fn
+end
+
+-- A type-scale name ("small") or a number -> a size in px. nil stays nil.
+function STYLE.FontSize(size)
+    if type(size) == "string" then return STYLE.type[size] or STYLE.type.small end
+    return size
+end
+
+STYLE.DEFAULT_ACCENT = { 0, 1, 1 }
+
+-- "|cFFrrggbb" colour escape for the current accent (chat/title text).
+function STYLE.AccentCode()
+    local a = STYLE.accent
+    local function hex(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) end
+    return string.format("|cFF%02X%02X%02X", hex(a[1]), hex(a[2]), hex(a[3]))
+end
+
+function STYLE.OnAccentChanged(fn)
+    accentListeners[#accentListeners + 1] = fn
+end
+
+function STYLE.SetAccent(r, g, b)
+    local c = STYLE.accent
+    c[1], c[2], c[3] = r, g, b
+    for _, token in ipairs({ STYLE.hover_color, STYLE.selected_color }) do
+        token[1], token[2], token[3] = r, g, b
+    end
+    for obj, methods in pairs(accentPainted) do
+        for method, alpha in pairs(methods) do obj[method](obj, r, g, b, alpha or 1) end
+    end
+    for _, fn in pairs(accentRefreshers) do fn() end
+    local newCode = STYLE.AccentCode()
+    for fs, oldCode in pairs(accentTexts) do
+        if oldCode ~= newCode then
+            local text = fs:GetText()
+            if text and text ~= "" then
+                local escaped = oldCode:gsub("|", "%%|")
+                fs:SetText((text:gsub(escaped, (newCode:gsub("%%", "%%%%")))))
+            end
+            accentTexts[fs] = newCode
+        end
+    end
+    for _, fn in ipairs(accentListeners) do fn(r, g, b) end
+end
+
+STYLE.text_size = STYLE.type.body   -- default control text
+
+NSI.UI = NSI.UI or {}
+NSI.UI.Style = STYLE
+local Accent, PaintAccent = STYLE.Accent, STYLE.PaintAccent
 
 -- ============================================================
 --  CreateButton
@@ -73,19 +203,21 @@ local STYLE = {
 -- ============================================================
 -- Registry of every label created by this module so RefreshFonts() can
 -- update them all in one call when the player changes the addon language.
--- Stored as {label = FontString, size = number} plain entries — buttons are
--- never destroyed mid-session so no weak table needed.
-local labelRegistry = {}
-local localizedTextRegistry = {}
+-- All registries are weak-keyed so they never keep a dead widget's table alive:
+-- label -> font size (plain number, so no value can reference its own key).
+local WEAK_KEYS = { __mode = "k" }
+local labelRegistry = setmetatable({}, WEAK_KEYS)
+local localizedTextRegistry = setmetatable({}, WEAK_KEYS)
 
+-- Component objects, one weak set per type: registry[Type][obj] = true.
 local componentRegistry = {
-    Slider    = {},
-    Dropdown  = {},
-    Color     = {},
-    Checkbox  = {},
-    TextEntry = {},
-    Label     = {},
-    Breakline = {},
+    Slider    = setmetatable({}, WEAK_KEYS),
+    Dropdown  = setmetatable({}, WEAK_KEYS),
+    Color     = setmetatable({}, WEAK_KEYS),
+    Checkbox  = setmetatable({}, WEAK_KEYS),
+    TextEntry = setmetatable({}, WEAK_KEYS),
+    Label     = setmetatable({}, WEAK_KEYS),
+    Breakline = setmetatable({}, WEAK_KEYS),
 }
 
 local function ValidateFont(path)
@@ -94,9 +226,9 @@ end
 
 local function RefreshFonts()
     local fontPath = ValidateFont(NSI:GetUIFontPath())
-    local fontFlags = NSI:GetUIFontFlags()
-    for _, entry in ipairs(labelRegistry) do
-        entry.label:SetFont(fontPath, entry.size, fontFlags)
+    local fontFlags = NSI:GetWindowFontFlags()
+    for label, size in pairs(labelRegistry) do
+        label:SetFont(fontPath, size, fontFlags)
     end
 end
 
@@ -119,26 +251,17 @@ end
 
 local function ShowTooltip(frame, tooltip, anchor)
     if not tooltip then return end
-    GameTooltip:SetOwner(frame, anchor or "ANCHOR_TOP")
-    if type(tooltip) == "table" then
-        GameTooltip:SetText(tooltip.title and NSI:Loc(tooltip.title) or "")
-        if tooltip.desc then
-            GameTooltip:AddLine(NSI:Loc(tooltip.desc), 1, 1, 1, true)
-        end
-    else
-        GameTooltip:SetText(NSI:Loc(tooltip))
-    end
-    GameTooltip:Show()
+    NSI.UI.Tooltip.Show(frame, tooltip, anchor)
 end
 
 local function HideTooltip(tooltip)
-    if tooltip then GameTooltip:Hide() end
+    if tooltip then NSI.UI.Tooltip.Hide() end
 end
 
 local function CreateButton(parent, text, onClick, width, height, name, icon, textSize, tooltip, condition)
     -- ---- base frame -------------------------------------------
     -- Width is resolved after measuring the label; start with a stub size.
-    local btn = CreateFrame("Button", name, parent, "BackdropTemplate")
+    local btn = NSI.UI.Pixel.CreateBoxFrame("Button", name, parent)
     local btnHeight = height or 26
     btn:SetSize(1, btnHeight)
     btn:EnableMouse(true)
@@ -159,7 +282,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
     hoverBg:EnableMouse(false)
     local hoverTex = hoverBg:CreateTexture(nil, "background")
     hoverTex:SetAllPoints()
-    hoverTex:SetColorTexture(unpack(STYLE.hover_color))
+    STYLE.PaintAccent(hoverTex, "SetColorTexture", 0.13)
     hoverBg:SetAlpha(0)
 
     -- ---- selected background (fades in when tab is active) ----
@@ -169,7 +292,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
     selectedBg:EnableMouse(false)
     local selectedTex = selectedBg:CreateTexture(nil, "background")
     selectedTex:SetAllPoints()
-    selectedTex:SetColorTexture(unpack(STYLE.selected_color))
+    STYLE.PaintAccent(selectedTex, "SetColorTexture", 0.20)
     selectedBg:SetAlpha(0)
 
     -- ---- label ------------------------------------------------
@@ -180,14 +303,14 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
     labelFrame:EnableMouse(false)
 
     local label = labelFrame:CreateFontString(nil, "OVERLAY")
-    local labelSize = textSize or STYLE.text_size
-    label:SetFont(ValidateFont(NSI:GetUIFontPath()), labelSize, NSI:GetUIFontFlags())
+    local labelSize = STYLE.FontSize(textSize) or STYLE.text_size
+    label:SetFont(ValidateFont(NSI:GetUIFontPath()), labelSize, NSI:GetWindowFontFlags())
     label:SetTextColor(unpack(STYLE.text_color))
     label:SetText(text or "")
     label:SetJustifyV("MIDDLE")
     label:SetJustifyH("CENTER")
     label:SetAllPoints(labelFrame)
-    labelRegistry[#labelRegistry + 1] = {label = label, size = labelSize}
+    labelRegistry[label] = labelSize
 
     -- ---- compute final button width & lay out content ---------
     local iconSize  = 14
@@ -217,7 +340,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
             iconTex:SetTexture(texture_info .. ".png")
         end
         iconTex:SetTexCoord(0.12, 0.88, 0.11, 0.89)
-        iconTex:SetVertexColor(1, 1, 1)
+        iconTex:SetVertexColor(unpack(STYLE.text_color))
         btn.icon = iconTex
         btn.iconFrame = iconFrame
 
@@ -283,7 +406,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
             self.labelFrame:Show()
             local buttonWidth = self.frame:GetWidth()
             local contentW = self._iconSize + self._iconGap + textWidth
-            local groupLeft = math.max(self._padH, math.floor((buttonWidth - contentW) / 2))
+            local groupLeft = self._iconLeft or math.max(self._padH, math.floor((buttonWidth - contentW) / 2))
             self.iconFrame:ClearAllPoints()
             self.iconFrame:SetPoint("LEFT", self.frame, "LEFT", groupLeft, 0)
             self.labelFrame:ClearAllPoints()
@@ -302,7 +425,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
     end
 
     function buttonObj:SetFont(path, size, flags)
-        self.label:SetFont(path, size or STYLE.text_size, flags or "")
+        self.label:SetFont(path, STYLE.FontSize(size) or STYLE.text_size, flags or "")
     end
 
     function buttonObj:SetTextColor(r, g, b, a)
@@ -343,7 +466,7 @@ local function CreateButton(parent, text, onClick, width, height, name, icon, te
         self.frame:Enable()
         self.label:SetTextColor(unpack(STYLE.text_color))
         if self.frame.icon then
-            self.frame.icon:SetVertexColor(1, 1, 1, 1)
+            self.frame.icon:SetVertexColor(unpack(STYLE.text_color))
         end
     end
 
@@ -407,7 +530,7 @@ local function MakeHoverBg(parent, level)
     f:EnableMouse(false)
     local t = f:CreateTexture(nil, "BACKGROUND")
     t:SetAllPoints()
-    t:SetColorTexture(unpack(STYLE.hover_color))
+    STYLE.PaintAccent(t, "SetColorTexture", 0.13)
     f:SetAlpha(0)
     return f
 end
@@ -422,10 +545,11 @@ local function MakeControlBackdrop(frame)
 end
 
 local function MakeFontString(parent, size)
+    size = STYLE.FontSize(size)
     local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(ValidateFont(NSI:GetUIFontPath()), size, NSI:GetUIFontFlags())
+    fs:SetFont(ValidateFont(NSI:GetUIFontPath()), size, NSI:GetWindowFontFlags())
     fs:SetTextColor(unpack(STYLE.text_color))
-    labelRegistry[#labelRegistry + 1] = {label = fs, size = size}
+    labelRegistry[fs] = size
     return fs
 end
 
@@ -454,7 +578,7 @@ end
 --    :Disable()       also dims label and box, blocks toggling
 --    :IsEnabled() → bool
 -- ============================================================
-local function CreateCheckButton(parent, label, getValue, setValue, width, height, name, tooltip)
+local function CreateCheckButton(parent, label, getValue, setValue, width, height, name, tooltip, icon, iconSize)
     local totalW = width  or 180
     local totalH = height or 22
     local BOX    = 14
@@ -467,7 +591,7 @@ local function CreateCheckButton(parent, label, getValue, setValue, width, heigh
     btn:SetFrameLevel(baseLevel)
 
     -- Checkbox square background
-    local box = CreateFrame("Frame", nil, btn, "BackdropTemplate")
+    local box = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, btn)
     box:SetSize(BOX, BOX)
     box:SetPoint("LEFT", btn, "LEFT", 0, 0)
     box:SetFrameLevel(baseLevel + 1)
@@ -477,26 +601,40 @@ local function CreateCheckButton(parent, label, getValue, setValue, width, heigh
         edgeSize = 1,
     })
     box:SetBackdropColor(unpack(STYLE.bg_color))
-    box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+    box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
 
     -- Cyan fill shown when checked
     local checkFill = box:CreateTexture(nil, "ARTWORK")
     checkFill:SetPoint("TOPLEFT",     box, "TOPLEFT",     2, -2)
     checkFill:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -2,  2)
-    checkFill:SetColorTexture(0, 1, 1, 0.85)
+    PaintAccent(checkFill, "SetColorTexture", 0.85)
     checkFill:Hide()
 
     -- Hover overlay on the whole row (same fade pattern as CreateButton)
     local hoverBg = MakeHoverBg(btn, baseLevel + 1)
 
     -- Label
-    local lbl = MakeFontString(btn, 13)
+    local lbl = MakeFontString(btn, "label")
     lbl:SetText(label or "")
     lbl:SetJustifyH("LEFT")
     lbl:SetJustifyV("MIDDLE")
     lbl:SetPoint("LEFT",  box, "RIGHT",   GAP, 0)
     lbl:SetPoint("RIGHT", btn, "RIGHT",   0,   0)
     lbl:SetHeight(totalH)
+
+    -- Optional icon between the box and the label (a texture file ID or path)
+    if icon then
+        local size = iconSize or 16
+        local iconTex = btn:CreateTexture(nil, "ARTWORK")
+        iconTex:SetSize(size, size)
+        iconTex:SetPoint("LEFT", box, "RIGHT", GAP, 0)
+        iconTex:SetTexture(icon)
+        iconTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        lbl:ClearAllPoints()
+        lbl:SetPoint("LEFT",  iconTex, "RIGHT", GAP, 0)
+        lbl:SetPoint("RIGHT", btn, "RIGHT", 0, 0)
+        lbl:SetHeight(totalH)
+    end
 
     local isChecked  = getValue and getValue(NSI) or false
     local isDisabled = false
@@ -508,15 +646,16 @@ local function CreateCheckButton(parent, label, getValue, setValue, width, heigh
                 checkFill:SetColorTexture(0.45, 0.45, 0.45, 0.6)
                 box:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
             else
-                checkFill:SetColorTexture(0, 1, 1, 0.85)
-                box:SetBackdropBorderColor(0, 1, 1, 0.9)
+                checkFill:SetColorTexture(Accent(0.85))
+                box:SetBackdropBorderColor(Accent(0.9))
             end
         else
             checkFill:Hide()
-            box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+            box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
         end
     end
     Refresh()
+    STYLE.OnAccentRefresh(btn, Refresh)
 
     local cb = { fn = setValue }
     btn:SetScript("OnClick", function()
@@ -569,7 +708,7 @@ local function CreateCheckButton(parent, label, getValue, setValue, width, heigh
 
     function obj:IsEnabled() return not isDisabled end
 
-    componentRegistry.Checkbox[#componentRegistry.Checkbox + 1] = obj
+    componentRegistry.Checkbox[obj] = true
     return obj
 end
 
@@ -603,11 +742,13 @@ end
 --    :IsEnabled() → bool
 -- ============================================================
 local function CreateTextEntry(parent, label, getValue, setValue,
-                               width, height, numeric, minVal, maxVal, name, tooltip, inputWidth)
+                               width, height, numeric, minVal, maxVal, name, tooltip, inputWidth, hooks, labelWidth)
     local totalW    = width or 220
     local totalH    = height or 22
-    local BOX_W     = inputWidth or 60
+    local BOX_W     = labelWidth and (totalW - 8 - labelWidth) or inputWidth or 60
     local GAP       = 8
+    local MIN_BOX_W = 90
+    local fitInput  = inputWidth ~= nil and not labelWidth   -- inputWidth is then a maximum, shrunk so the label fits
     local hasLabel  = label and label ~= ""
     local baseLevel = parent:GetFrameLevel() + 1
 
@@ -618,7 +759,7 @@ local function CreateTextEntry(parent, label, getValue, setValue,
     -- Label (only when provided; omitting it makes the input span the full width)
     local lbl
     if hasLabel then
-        lbl = MakeFontString(container, 13)
+        lbl = MakeFontString(container, "label")
         lbl:SetText(label)
         lbl:SetJustifyH("LEFT")
         lbl:SetJustifyV("MIDDLE")
@@ -630,18 +771,19 @@ local function CreateTextEntry(parent, label, getValue, setValue,
     local inputW = hasLabel and BOX_W or totalW
 
     -- Input frame (backdrop + EditBox stacked inside)
-    local inputFrame = CreateFrame("Frame", nil, container, "BackdropTemplate")
+    local inputFrame = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, container)
     inputFrame:SetSize(inputW, totalH)
     if hasLabel then
         inputFrame:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     else
         inputFrame:SetPoint("LEFT", container, "LEFT", 0, 0)
+        inputFrame:SetPoint("RIGHT", container, "RIGHT", 0, 0)   -- follows the container when it is resized
     end
     inputFrame:SetFrameLevel(baseLevel + 1)
     MakeControlBackdrop(inputFrame)
 
     -- Cyan-border overlay when focused (same layer trick as hoverBg)
-    local focusBorder = CreateFrame("Frame", nil, inputFrame, "BackdropTemplate")
+    local focusBorder = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, inputFrame)
     focusBorder:SetAllPoints(inputFrame)
     focusBorder:SetFrameLevel(baseLevel + 2)
     focusBorder:EnableMouse(false)
@@ -649,14 +791,14 @@ local function CreateTextEntry(parent, label, getValue, setValue,
         edgeFile = [[Interface\Buttons\WHITE8x8]],
         edgeSize = 1,
     })
-    focusBorder:SetBackdropBorderColor(0, 1, 1, 0)   -- hidden until focused
+    focusBorder:SetBackdropBorderColor(Accent(0))   -- hidden until focused
 
     local edit = CreateFrame("EditBox", nil, inputFrame)
     edit:SetPoint("TOPLEFT",     inputFrame, "TOPLEFT",     4,  -2)
     edit:SetPoint("BOTTOMRIGHT", inputFrame, "BOTTOMRIGHT", -4,  2)
-    edit:SetFont(ValidateFont(NSI:GetUIFontPath()), 12, NSI:GetUIFontFlags())
-    edit:SetTextColor(1, 1, 1, 1)
-    labelRegistry[#labelRegistry + 1] = {label = edit, size = 12}
+    edit:SetFont(ValidateFont(NSI:GetUIFontPath()), STYLE.type.small, NSI:GetWindowFontFlags())
+    edit:SetTextColor(unpack(STYLE.text_color))
+    labelRegistry[edit] = 12
     edit:SetAutoFocus(false)
     edit:SetMultiLine(false)
     edit:SetMaxLetters(numeric and 8 or 200)
@@ -697,8 +839,29 @@ local function CreateTextEntry(parent, label, getValue, setValue,
     edit:SetScript("OnLeave", function()
         HideTooltip(tooltip)
     end)
+    -- Extra script hooks ({ OnEnterPressed = fn, ... }) run after the built-in handlers,
+    -- so the value has already been committed when they fire.
+    if hooks then
+        for scriptName, fn in pairs(hooks) do edit:HookScript(scriptName, fn) end
+    end
 
     local obj = {frame = container, editBox = edit, label = lbl}
+
+    -- Give the label the room it needs and the input the rest (between MIN_BOX_W and
+    -- the requested width), so neither is cut off inside the available row.
+    local function FitInput()
+        if not (hasLabel and fitInput) then return end
+        local labelW = math.ceil(lbl:GetStringWidth() or 0) + 2
+        local box = math.max(MIN_BOX_W, math.min(inputWidth, totalW - GAP - labelW))
+        box = math.min(box, totalW - GAP - 40)
+        BOX_W = box
+        lbl:ClearAllPoints()
+        lbl:SetPoint("LEFT",  container, "LEFT",  0, 0)
+        lbl:SetPoint("RIGHT", container, "RIGHT", -(box + GAP), 0)
+        lbl:SetHeight(totalH)
+        inputFrame:SetWidth(box)
+    end
+    FitInput()
 
     function obj:SetValue(v)   edit:SetText(tostring(v))                                    end
     function obj:GetValue()    return numeric and tonumber(edit:GetText()) or edit:GetText() end
@@ -707,13 +870,14 @@ local function CreateTextEntry(parent, label, getValue, setValue,
     function obj:GetWidth()    return self.frame:GetWidth()                                  end
     function obj:SetLocaleKey(key)
         if self.label then RegisterLocalizedText(self.label, key) end
+        FitInput()
     end
 
     function obj:Enable()
         self._disabled = false
         edit:SetEnabled(true)
         edit:EnableMouse(true)
-        edit:SetTextColor(1, 1, 1, 1)
+        edit:SetTextColor(unpack(STYLE.text_color))
         if lbl then lbl:SetTextColor(unpack(STYLE.text_color)) end
         MakeControlBackdrop(inputFrame)
     end
@@ -730,7 +894,7 @@ local function CreateTextEntry(parent, label, getValue, setValue,
 
     function obj:IsEnabled() return not self._disabled end
 
-    componentRegistry.TextEntry[#componentRegistry.TextEntry + 1] = obj
+    componentRegistry.TextEntry[obj] = true
     return obj
 end
 
@@ -759,7 +923,7 @@ end
 --    :Disable()   also dims label/value and closes the popup if open
 --    :IsEnabled() → bool
 -- ============================================================
-local function CreateDropdown(parent, label, getItems, getSelected, width, height, name, tooltip, maxRows, highlighted, searchable)
+local function CreateDropdown(parent, label, getItems, getSelected, width, height, name, tooltip, maxRows, highlighted, searchable, labelWidth)
     local totalW   = width  or 220
     local totalH   = height or 22
     local ROW_H    = 20
@@ -771,15 +935,15 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     container:SetFrameLevel(baseLevel)
 
     local hasLabel = label and label ~= ""
-    local labelW   = hasLabel and math.floor(totalW * 0.5) or 0
+    local labelW   = hasLabel and (labelWidth or math.floor(totalW * 0.5)) or 0
     local dropW    = totalW - labelW - (hasLabel and 8 or 0)
 
     -- Optional label
     local lbl
     if hasLabel then
-        lbl = MakeFontString(container, highlighted and 14 or 13)
+        lbl = MakeFontString(container, highlighted and "body" or "label")
         if highlighted then
-            lbl:SetTextColor(1, 0.82, 0, 1)
+            lbl:SetTextColor(unpack(STYLE.text_gold))
         end
         lbl:SetText(label)
         lbl:SetJustifyH("LEFT")
@@ -790,7 +954,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     end
 
     -- Dropdown button — same backdrop & hover pattern as CreateButton
-    local dropBtn = CreateFrame("Button", nil, container, "BackdropTemplate")
+    local dropBtn = NSI.UI.Pixel.CreateBoxFrame("Button", nil, container)
     dropBtn:SetSize(dropW, totalH)
     dropBtn:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     dropBtn:SetFrameLevel(baseLevel + 1)
@@ -799,7 +963,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     local dropHover = MakeHoverBg(dropBtn, baseLevel + 2)
 
     -- Current-value text
-    local valText = MakeFontString(dropBtn, 12)
+    local valText = MakeFontString(dropBtn, "small")
     valText:SetJustifyH("LEFT")
     valText:SetJustifyV("MIDDLE")
     valText:SetPoint("LEFT",  dropBtn, "LEFT",  5,   0)
@@ -823,7 +987,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
 
     -- ---- Popup (parented to UIParent so it floats above everything) ----
     local SB_W = 6   -- scrollbar width
-    local popup = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    local popup = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
     popup:SetFrameStrata("TOOLTIP")
     popup:Hide()
     popup:SetBackdrop({
@@ -831,24 +995,24 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         edgeFile = [[Interface\Buttons\WHITE8x8]],
         edgeSize = 1,
     })
-    popup:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    popup:SetBackdropBorderColor(0, 1, 1, 0.7)
+    popup:SetBackdropColor(unpack(STYLE.surface_panel))
+    PaintAccent(popup, "SetBackdropBorderColor", 0.7)
 
     -- Optional search box pinned to the top of the popup
     local SEARCH_H = 20
     local searchBox
     if searchable then
-        searchBox = CreateFrame("EditBox", nil, popup, "BackdropTemplate")
+        searchBox = NSI.UI.Pixel.CreateBoxFrame("EditBox", nil, popup)
         searchBox:SetHeight(SEARCH_H)
         searchBox:SetPoint("TOPLEFT", popup, "TOPLEFT", 2, -2)
         searchBox:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -2, -2)
         MakeControlBackdrop(searchBox)
         searchBox:SetAutoFocus(false)
-        searchBox:SetFont(ValidateFont(NSI:GetUIFontPath()), 12, NSI:GetUIFontFlags())
-        searchBox:SetTextColor(1, 1, 1, 1)
+        searchBox:SetFont(ValidateFont(NSI:GetUIFontPath()), STYLE.type.small, NSI:GetWindowFontFlags())
+        searchBox:SetTextColor(unpack(STYLE.text_color))
         searchBox:SetTextInsets(6, 6, 0, 0)
         searchBox:SetMaxLetters(100)
-        labelRegistry[#labelRegistry + 1] = {label = searchBox, size = 12}
+        labelRegistry[searchBox] = 12
     end
 
     -- Scrollbar track (right strip inside popup)
@@ -869,7 +1033,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     sbThumb:SetFrameLevel(popup:GetFrameLevel() + 5)
     local sbTex = sbThumb:CreateTexture(nil, "OVERLAY")
     sbTex:SetAllPoints(sbThumb)
-    sbTex:SetColorTexture(0, 1, 1, 0.45)
+    PaintAccent(sbTex, "SetColorTexture", 0.45)
     sbThumb:Hide()
 
     local scrollFrame = CreateFrame("ScrollFrame", nil, popup)
@@ -999,9 +1163,9 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
 
     local noResultsLabel
     if searchable then
-        noResultsLabel = MakeFontString(content, 12)
+        noResultsLabel = MakeFontString(content, "small")
         noResultsLabel:SetText("No matches")
-        noResultsLabel:SetTextColor(0.6, 0.6, 0.6, 1)
+        noResultsLabel:SetTextColor(unpack(STYLE.text_muted))
         noResultsLabel:SetPoint("TOPLEFT", content, "TOPLEFT", 6, 0)
         noResultsLabel:Hide()
     end
@@ -1033,7 +1197,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
 
             iconTex:SetPoint("LEFT", row, "LEFT", 4, 0)
             iconTex:Hide()
-            local rlbl = MakeFontString(row, 12)
+            local rlbl = MakeFontString(row, "small")
             rlbl:SetJustifyH("LEFT")
             rlbl:SetJustifyV("MIDDLE")
             rlbl:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -1151,9 +1315,9 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         self._disabled = false
         dropBtn:Enable()
         valText:SetTextColor(unpack(STYLE.text_color))
-        arrowTexture:SetVertexColor(1, 1, 1, 1)
+        arrowTexture:SetVertexColor(unpack(STYLE.text_color))
         if lbl then
-            if highlighted then lbl:SetTextColor(1, 0.82, 0, 1) else lbl:SetTextColor(unpack(STYLE.text_color)) end
+            if highlighted then lbl:SetTextColor(unpack(STYLE.text_gold)) else lbl:SetTextColor(unpack(STYLE.text_color)) end
         end
     end
 
@@ -1168,7 +1332,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
 
     function obj:IsEnabled() return not self._disabled end
 
-    componentRegistry.Dropdown[#componentRegistry.Dropdown + 1] = obj
+    componentRegistry.Dropdown[obj] = true
     return obj
 end
 
@@ -1203,10 +1367,10 @@ end
 --    :IsEnabled() → bool
 -- ============================================================
 local function CreateSlider(parent, label, getValue, setValue,
-                            width, height, minVal, maxVal, step, name, tooltip, liveDrag, decimals, useDecimals)
+                            width, height, minVal, maxVal, step, name, tooltip, liveDrag, decimals, useDecimals, labelWidth)
     local totalW  = width  or 220
     local totalH  = height or 22
-    local LABEL_W = math.floor(totalW * 0.38)
+    local LABEL_W = labelWidth or math.floor(totalW * 0.38)
     local VAL_W   = 38
     local TRACK_W = totalW - LABEL_W - VAL_W - 8
     local baseLevel = parent:GetFrameLevel() + 1
@@ -1216,7 +1380,7 @@ local function CreateSlider(parent, label, getValue, setValue,
     container:SetFrameLevel(baseLevel)
 
     -- Label
-    local lbl = MakeFontString(container, 13)
+    local lbl = MakeFontString(container, "label")
     lbl:SetText(label or "")
     lbl:SetJustifyH("LEFT")
     lbl:SetJustifyV("MIDDLE")
@@ -1233,7 +1397,7 @@ local function CreateSlider(parent, label, getValue, setValue,
 
     -- Cyan fill that grows left → thumb position
     local fillTex = container:CreateTexture(nil, "ARTWORK")
-    fillTex:SetColorTexture(0, 1, 1, 0.45)
+    PaintAccent(fillTex, "SetColorTexture", 0.45)
     fillTex:SetHeight(3)
     fillTex:SetPoint("LEFT", container, "LEFT", LABEL_W + 4, 0)
     fillTex:SetWidth(1)
@@ -1252,23 +1416,23 @@ local function CreateSlider(parent, label, getValue, setValue,
     slider:SetThumbTexture([[Interface\Buttons\WHITE8x8]])
     local thumb = slider:GetThumbTexture()
     thumb:SetSize(8, 14)
-    thumb:SetVertexColor(0, 1, 1, 1)
+    PaintAccent(thumb, "SetVertexColor", 1)
 
     -- Value text (right side)
-    local valText = MakeFontString(container, 11)
-    valText:SetTextColor(1, 1, 1, 1)
-    valText:SetJustifyH("RIGHT")
+    local valText = MakeFontString(container, "tiny")
+    valText:SetTextColor(unpack(STYLE.text_color))
+    valText:SetJustifyH("CENTER")
     valText:SetJustifyV("MIDDLE")
     valText:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     valText:SetWidth(VAL_W)
     valText:SetHeight(totalH)
 
-    local valueBorder = CreateFrame("Frame", nil, container, "BackdropTemplate")
+    local valueBorder = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, container)
     valueBorder:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     valueBorder:SetSize(VAL_W, totalH)
     valueBorder:SetFrameLevel(baseLevel + 1)
     valueBorder:SetBackdrop({ edgeFile = [[Interface\Buttons\WHITE8x8]], edgeSize = 1 })
-    valueBorder:SetBackdropBorderColor(0, 1, 1, 0.45)
+    PaintAccent(valueBorder, "SetBackdropBorderColor", 0.45)
     valueBorder:EnableMouse(false)
 
     local function GetDecimalPlaces(v)
@@ -1339,7 +1503,7 @@ local function CreateSlider(parent, label, getValue, setValue,
         ShowTooltip(self, tooltip)
     end)
     slider:SetScript("OnLeave", function()
-        thumb:SetVertexColor(0,   1, 1, 1)
+        thumb:SetVertexColor(Accent(1))
         HideTooltip(tooltip)
     end)
     local function RefreshThumb()
@@ -1347,7 +1511,7 @@ local function CreateSlider(parent, label, getValue, setValue,
             slider:SetThumbTexture([[Interface\Buttons\WHITE8x8]])
             thumb = slider:GetThumbTexture()
             thumb:SetSize(8, 14)
-            thumb:SetVertexColor(0, 1, 1, 1)
+            thumb:SetVertexColor(Accent(1))
         end)
     end
     slider:HookScript("OnShow", RefreshThumb)
@@ -1370,25 +1534,25 @@ local function CreateSlider(parent, label, getValue, setValue,
     valBtn:SetFrameLevel(baseLevel + 4)
     valBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     valBtn:SetScript("OnEnter", function()
-        valueBorder:SetBackdropBorderColor(0, 1, 1, 1)
+        valueBorder:SetBackdropBorderColor(Accent(1))
     end)
     valBtn:SetScript("OnLeave", function()
-        valueBorder:SetBackdropBorderColor(0, 1, 1, 0.45)
+        valueBorder:SetBackdropBorderColor(Accent(0.45))
     end)
 
-    local typeBox = CreateFrame("EditBox", nil, container, "BackdropTemplate")
+    local typeBox = NSI.UI.Pixel.CreateBoxFrame("EditBox", nil, container)
     typeBox:SetSize(VAL_W, totalH - 4)
     typeBox:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     typeBox:SetFrameLevel(baseLevel + 5)
     typeBox:SetAutoFocus(false)
     typeBox:SetNumeric(false)
     typeBox:SetMaxLetters(10)
-    typeBox:SetFont(ValidateFont(NSI:GetFallbackUIFontPath()), 11, "")
-    typeBox:SetTextColor(0, 1, 1, 1)
-    typeBox:SetJustifyH("RIGHT")
+    typeBox:SetFont(ValidateFont(NSI:GetFallbackUIFontPath()), STYLE.type.tiny, "")
+    PaintAccent(typeBox, "SetTextColor", 1)
+    typeBox:SetJustifyH("CENTER")
     typeBox:SetBackdrop({bgFile=[[Interface\Buttons\WHITE8x8]], edgeFile=[[Interface\Buttons\WHITE8x8]], edgeSize=1})
     typeBox:SetBackdropColor(0.04, 0.04, 0.06, 1)
-    typeBox:SetBackdropBorderColor(0, 1, 1, 0.8)
+    PaintAccent(typeBox, "SetBackdropBorderColor", 0.8)
     typeBox:Hide()
 
     local function CommitTypeBox()
@@ -1433,6 +1597,12 @@ local function CreateSlider(parent, label, getValue, setValue,
         UpdateVisual(v)
         initialized = true
     end
+    STYLE.OnAccentRefresh(container, function()
+        if obj._disabled then return end
+        valueBorder:SetBackdropBorderColor(Accent(0.45))
+        if thumb then thumb:SetVertexColor(Accent(1)) end
+    end)
+
     function obj:GetValue()    return slider:GetValue()       end
     function obj:SetPoint(...) self.frame:SetPoint(...)       end
     function obj:SetSize(w,h)  self.frame:SetSize(w, h)      end
@@ -1447,10 +1617,10 @@ local function CreateSlider(parent, label, getValue, setValue,
         slider:EnableMouse(true)
         valBtn:EnableMouse(true)
         lbl:SetTextColor(unpack(STYLE.text_color))
-        valText:SetTextColor(1, 1, 1, 1)
-        valueBorder:SetBackdropBorderColor(0, 1, 1, 0.45)
-        thumb:SetVertexColor(0, 1, 1, 1)
-        fillTex:SetColorTexture(0, 1, 1, 0.45)
+        valText:SetTextColor(unpack(STYLE.text_color))
+        valueBorder:SetBackdropBorderColor(Accent(0.45))
+        thumb:SetVertexColor(Accent(1))
+        PaintAccent(fillTex, "SetColorTexture", 0.45)
     end
 
     function obj:Disable()
@@ -1465,12 +1635,13 @@ local function CreateSlider(parent, label, getValue, setValue,
         valText:SetTextColor(unpack(STYLE.text_disabled))
         valueBorder:SetBackdropBorderColor(unpack(STYLE.text_disabled))
         thumb:SetVertexColor(unpack(STYLE.text_disabled))
+        STYLE.UnpaintAccent(fillTex, "SetColorTexture")
         fillTex:SetColorTexture(unpack(STYLE.text_disabled))
     end
 
     function obj:IsEnabled() return not self._disabled end
 
-    componentRegistry.Slider[#componentRegistry.Slider + 1] = obj
+    componentRegistry.Slider[obj] = true
     return obj
 end
 
@@ -1499,7 +1670,7 @@ end
 --    :Disable()   also dims label/swatch and blocks opening the picker
 --    :IsEnabled() → bool
 -- ============================================================
-local function CreateColorPicker(parent, label, getValue, setValue, width, height, name, tooltip)
+local function CreateColorPicker(parent, label, getValue, setValue, width, height, name, tooltip, labelWidth)
     local totalW   = width  or 220
     local totalH   = height or 22
     local SWATCH_W = 40
@@ -1511,7 +1682,7 @@ local function CreateColorPicker(parent, label, getValue, setValue, width, heigh
     container:SetFrameLevel(baseLevel)
 
     -- Label
-    local lbl = MakeFontString(container, 13)
+    local lbl = MakeFontString(container, "label")
     lbl:SetText(label or "")
     lbl:SetJustifyH("LEFT")
     lbl:SetJustifyV("MIDDLE")
@@ -1520,8 +1691,16 @@ local function CreateColorPicker(parent, label, getValue, setValue, width, heigh
     lbl:SetHeight(totalH)
 
     -- Swatch button (same backdrop pattern as CreateButton)
-    local swatchBtn = CreateFrame("Button", nil, container, "BackdropTemplate")
+    local swatchBtn = NSI.UI.Pixel.CreateBoxFrame("Button", nil, container)
     swatchBtn:SetSize(SWATCH_W, totalH)
+    if labelWidth then
+        -- Label takes the shared label column; the swatch stays right-aligned so its
+        -- right edge lines up with the other inputs.
+        lbl:ClearAllPoints()
+        lbl:SetPoint("LEFT", container, "LEFT", 0, 0)
+        lbl:SetWidth(labelWidth)
+        lbl:SetHeight(totalH)
+    end
     swatchBtn:SetPoint("RIGHT", container, "RIGHT", 0, 0)
     swatchBtn:SetFrameLevel(baseLevel + 1)
     MakeControlBackdrop(swatchBtn)
@@ -1621,7 +1800,7 @@ local function CreateColorPicker(parent, label, getValue, setValue, width, heigh
         self._disabled = false
         swatchBtn:Enable()
         lbl:SetTextColor(unpack(STYLE.text_color))
-        colorTex:SetVertexColor(1, 1, 1, 1)
+        colorTex:SetVertexColor(unpack(STYLE.text_color))
         UpdateSwatch()
     end
 
@@ -1634,7 +1813,7 @@ local function CreateColorPicker(parent, label, getValue, setValue, width, heigh
 
     function obj:IsEnabled() return not self._disabled end
 
-    componentRegistry.Color[#componentRegistry.Color + 1] = obj
+    componentRegistry.Color[obj] = true
     return obj
 end
 
@@ -1665,13 +1844,13 @@ local function CreateLabel(parent, text, width, height, name, highlighted, textC
     local container = CreateFrame("Frame", name, parent)
     container:SetSize(totalW, totalH)
 
-    local lbl = MakeFontString(container, highlighted and 14 or 12)
+    local lbl = MakeFontString(container, highlighted and "body" or "small")
     if highlighted then
-        lbl:SetTextColor(0, 1, 1, 1)
+        STYLE.PaintAccent(lbl, "SetTextColor", 1)
     elseif textColor then
         lbl:SetTextColor(unpack(textColor))
     else
-        lbl:SetTextColor(0.55, 0.55, 0.55, 1)
+        lbl:SetTextColor(unpack(STYLE.text_muted))
     end
     lbl:SetText(text or "")
     lbl:SetWordWrap(true)
@@ -1689,7 +1868,7 @@ local function CreateLabel(parent, text, width, height, name, highlighted, textC
         RegisterLocalizedText(self.label, key)
     end
 
-    componentRegistry.Label[#componentRegistry.Label + 1] = obj
+    componentRegistry.Label[obj] = true
     return obj
 end
 
@@ -1716,7 +1895,7 @@ local function CreateBreakline(parent, width, height, name)
     container:SetSize(totalW, totalH)
 
     local line = container:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(0, 1, 1, 0.12)
+    PaintAccent(line, "SetColorTexture", 0.12)
     line:SetHeight(1)
     line:SetPoint("LEFT",  container, "LEFT",  0, 0)
     line:SetPoint("RIGHT", container, "RIGHT", 0, 0)
@@ -1727,7 +1906,7 @@ local function CreateBreakline(parent, width, height, name)
     function obj:SetSize(w,h)  self.frame:SetSize(w, h)    end
     function obj:GetWidth()    return self.frame:GetWidth() end
 
-    componentRegistry.Breakline[#componentRegistry.Breakline + 1] = obj
+    componentRegistry.Breakline[obj] = true
     return obj
 end
 
@@ -1783,7 +1962,7 @@ local function StyleArrowButton(btn, iconFile)
     hoverBg:EnableMouse(false)
     local hoverTex = hoverBg:CreateTexture(nil, "BACKGROUND")
     hoverTex:SetAllPoints()
-    hoverTex:SetColorTexture(unpack(STYLE.hover_color))
+    STYLE.PaintAccent(hoverTex, "SetColorTexture", 0.13)
     hoverBg:SetAlpha(0)
 
     -- Chevron icon centred inside the box
@@ -1795,15 +1974,15 @@ local function StyleArrowButton(btn, iconFile)
     local icon = iconFrame:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints()
     icon:SetTexture(ICON_PATH .. iconFile)
-    icon:SetVertexColor(0.7, 0.7, 0.7, 1)
+    icon:SetVertexColor(unpack(STYLE.text_soft))
 
     btn:SetScript("OnEnter", function()
         UIFrameFadeIn(hoverBg, STYLE.hover_in, hoverBg:GetAlpha(), 1)
-        icon:SetVertexColor(0, 1, 1, 1)
+        icon:SetVertexColor(Accent(1))
     end)
     btn:SetScript("OnLeave", function()
         UIFrameFadeOut(hoverBg, STYLE.hover_out, hoverBg:GetAlpha(), 0)
-        icon:SetVertexColor(0.7, 0.7, 0.7, 1)
+        icon:SetVertexColor(unpack(STYLE.text_soft))
     end)
 end
 
@@ -1822,7 +2001,7 @@ local function ReskinScrollbar(scrollFrame)
     if bar.GetThumbTexture then
         local thumb = bar:GetThumbTexture()
         if thumb then
-            thumb:SetColorTexture(0, 1, 1, 0.45)
+            STYLE.PaintAccent(thumb, "SetColorTexture", 0.45)
             thumb:SetWidth(6)
         end
     end
@@ -1831,6 +2010,51 @@ local function ReskinScrollbar(scrollFrame)
     StyleArrowButton(_G[name .. "ScrollBarScrollUpButton"], "chevron-up.png")
     StyleArrowButton(_G[name .. "ScrollBarScrollDownButton"], "chevron-down.png")
 end
+-- Eased mouse-wheel scrolling for any UIPanelScrollFrameTemplate frame (CreateScrollBox uses it,
+-- and so do the hand-built list scrolls).
+local function EnableSmoothScroll(scrollFrame)
+    scrollFrame:EnableMouseWheel(true)
+    -- Eased wheel scrolling: each notch moves a target, and the bar glides toward it.
+    -- The OnUpdate only exists while the glide runs. If the bar was moved by anything
+    -- else (dragging it, ScrollToFrame, a rebuild), the next notch starts from where
+    -- it actually is.
+    local function GetBar() return scrollFrame.ScrollBar or _G[(scrollFrame:GetName() or "") .. "ScrollBar"] end
+    local WHEEL_STEP, EASE, SETTLE = 40, 18, 0.5
+    local glideTarget, lastSet
+    local function StopGlide()
+        glideTarget, lastSet = nil, nil
+        scrollFrame:SetScript("OnUpdate", nil)
+    end
+    local function Glide(_, elapsed)
+        local bar = GetBar()
+        if not bar or not glideTarget then return StopGlide() end
+        local cur = bar:GetValue()
+        if lastSet and math.abs(cur - lastSet) > 0.01 then return StopGlide() end   -- moved elsewhere
+        local nextValue = cur + (glideTarget - cur) * math.min(1, elapsed * EASE)
+        if math.abs(glideTarget - nextValue) <= SETTLE then
+            bar:SetValue(glideTarget)
+            return StopGlide()
+        end
+        bar:SetValue(nextValue)
+        lastSet = bar:GetValue()
+        if lastSet == cur then                      -- bar rounded the step away: finish
+            bar:SetValue(glideTarget)
+            return StopGlide()
+        end
+    end
+    scrollFrame:SetScript("OnMouseWheel", function(_, delta)
+        local bar = GetBar()
+        if not bar then return end
+        local mn, mx = bar:GetMinMaxValues()
+        local cur = bar:GetValue()
+        if not glideTarget or (lastSet and math.abs(cur - lastSet) > 0.01) then glideTarget = cur end
+        glideTarget = math.max(mn, math.min(mx, glideTarget - delta * WHEEL_STEP))
+        lastSet = cur
+        scrollFrame:SetScript("OnUpdate", Glide)
+    end)
+    scrollFrame:HookScript("OnHide", StopGlide)
+end
+
 local scrollBoxCounter = 0
 local SB_W = 16 -- native UIPanelScrollFrameTemplate scrollbar width
 
@@ -1841,20 +2065,16 @@ local function CreateScrollBox(parent, width, height)
     local scrollFrame = CreateFrame("ScrollFrame", boxName, parent,
         "UIPanelScrollFrameTemplate")
     scrollFrame:SetSize(width, height)
-    scrollFrame:EnableMouseWheel(true)
-    scrollFrame:SetScript("OnMouseWheel", function(_, delta)
-        local bar = _G[boxName .. "ScrollBar"]
-        if bar then
-            local cur    = bar:GetValue()
-            local mn, mx = bar:GetMinMaxValues()
-            bar:SetValue(math.max(mn, math.min(mx, cur - delta * 20)))
-        end
-    end)
+    EnableSmoothScroll(scrollFrame)
 
     local child = CreateFrame("Frame", boxName .. "Child", scrollFrame)
     child:SetWidth(width - SB_W - 2)
     child:SetHeight(1)
     scrollFrame:SetScrollChild(child)
+    -- the child is always as wide as the box minus its scrollbar, also after a resize
+    scrollFrame:HookScript("OnSizeChanged", function(_, w)
+        if w and w > SB_W + 2 then child:SetWidth(w - SB_W - 2) end
+    end)
     local scrollBar = _G[boxName .. "ScrollBar"]
     if scrollBar then
         scrollBar:ClearAllPoints()
@@ -1879,11 +2099,25 @@ local function CreateScrollBox(parent, width, height)
         if bar:GetValue() > maxScroll then bar:SetValue(0) end
 
     end
+
+    -- Scroll so `target` (any frame inside the scroll child) is in view, with a little
+    -- room above it. Does nothing when it is already fully visible. Call it once the
+    -- layout has resolved (a frame shown this very frame has no rectangle yet).
+    function obj:ScrollToFrame(target, topMargin)
+        local bar = _G[boxName .. "ScrollBar"]
+        local top, bottom = target:GetTop(), target:GetBottom()
+        local viewTop, viewBottom = scrollFrame:GetTop(), scrollFrame:GetBottom()
+        local childTop = self.scrollChild:GetTop()
+        if not (bar and top and bottom and viewTop and viewBottom and childTop) then return end
+        if top <= viewTop and bottom >= viewBottom then return end
+        local minV, maxV = bar:GetMinMaxValues()
+        bar:SetValue(math.max(minV, math.min(maxV, childTop - top - (topMargin or 40))))
+    end
     return obj
 end
 
 -- ============================================================
---  BuildWidgets
+--  BuildWidgets / CreateWidgetHost
 --
 --  Lays out an ordered list of component descriptors inside
 --  a parent frame, stacking them top-to-bottom with a uniform
@@ -1902,13 +2136,42 @@ end
 --    {Type="TextEntry", label=s, get=fn, set=fn, numeric=bool, min=n, max=n}
 --    {Type="Label",     text=s}
 --    {Type="Breakline"}
---    {Type="Custom",    build=fn}
---       build(parent, width, wName) → frame, height
+--    {Type="Custom",    build=fn, cacheId=s, refresh=fn}
+--       build(parent, width) → frame, height
+--       cacheId / refresh only matter to a WidgetHost, see below.
 --
 --    "Scale" is accepted as an alias for "Slider".
 --    Any descriptor may include height=n to override the default row height.
---    Pass namePrefix to give each created frame a unique global WoW name of
---    the form namePrefix .. "_" .. gen .. Type .. index (e.g. "NSRTOpt_1Slider1").
+--
+--  BuildWidgets(parent, definitions, width) builds the widgets once
+--  and returns the height. Use it for panels whose definitions never
+--  change. (A trailing namePrefix argument is still accepted and
+--  ignored: widgets no longer get generated global names.)
+--
+--  CreateWidgetHost(parent, width) is for panels whose definitions
+--  change while the window is open (selecting another entry, switching
+--  tabs, filtering). Frames are never freed in WoW, so rebuilding on
+--  every change leaks. A host builds each distinct widget layout once,
+--  caches it, and on every later Apply re-binds the cached widgets to
+--  the new descriptors (callbacks, label text, dropdown values) and
+--  refreshes their displayed values in place.
+--
+--    host = C.CreateWidgetHost(scrollChild, width)
+--    height = host:Apply(definitions [, isVisible(def, index)])
+--
+--  Two descriptor lists share a cached layout when their widgets
+--  have the same types and the same static fields (height, min, max,
+--  step, decimals, tooltip, ...). Label text, get/set, dropdown values
+--  and button functions may differ freely; they are re-bound.
+--  isVisible hides descriptors without rebuilding (live search).
+--
+--  Custom descriptors are matched by cacheId, or by their build function
+--  when there is none. A descriptor table that is created once and reused
+--  (static content) therefore caches by itself. One that is created fresh
+--  on every call (a new closure each time) MUST set cacheId or it is
+--  rebuilt on every Apply, which leaks. On a cache hit the host calls
+--  def.refresh(frame, width) from the NEW descriptor so the widget can
+--  re-point itself at the new data; it returns the new height.
 -- ============================================================
 local WIDGET_H = {
     Slider    = 22, Scale     = 22,
@@ -1918,7 +2181,6 @@ local WIDGET_H = {
     Link      = 22,
 }
 local WIDGET_GAP = 4
-local buildGen = 0
 
 -- Accepts a function or a loadstring-compatible string ("return function(...) end").
 -- Returns a callable, or nil if the input is nil.
@@ -1934,111 +2196,784 @@ local function ResolveCallback(v)
     return v          -- already a function (or nil)
 end
 
-local function BuildWidgets(parent, definitions, width, namePrefix)
-    local C = NSI.UI.Components
-    local y = 0
-    local gen
-    if namePrefix then
-        buildGen = buildGen + 1
-        gen = buildGen
+-- ---- signature --------------------------------------------------
+-- Everything that shapes a widget when it is created. Label text, callbacks,
+-- dropdown values and button functions are not part of it: they are re-bound.
+local function TooltipKey(tooltip)
+    if type(tooltip) == "table" then
+        return (tooltip.title or "") .. "\1" .. (tooltip.desc or "")
     end
-    local typeCounts = {}
+    return tooltip or ""
+end
 
+local function HookKey(hooks)
+    if not hooks then return "" end
+    local names = {}
+    for name in pairs(hooks) do names[#names + 1] = name end
+    table.sort(names)
+    return table.concat(names, ",")
+end
+
+local function DefSignature(def)
+    local t = def.Type
+    if t == "Custom" then
+        -- Identified by cacheId, or by its build function: a descriptor table that is
+        -- built once and reused (static content) hits the cache without any opt-in.
+        return "Custom:" .. (def.cacheId or tostring(def.build))
+    end
+    local tc = def.textColor
+    return table.concat({
+        t, def.height or "", def.min or "", def.max or "", def.step or "", def.decimals or "",
+        tostring(def.usedecimals or def.useDecimals or false), tostring(def.liveDrag or false),
+        tostring(def.numeric or false), def.inputWidth or "", def.width or "",
+        tostring(def.highlight or false), tostring(def.nocombat or false),
+        tostring(def.icon or ""), def.iconSize or "", def.labelW or "", tostring(def.autoWidth or false), def.textSize or "", HookKey(def.hooks), def.getText and "t" or "",
+        def.get and "g" or "", def.set and "s" or "", def.func and "f" or "",
+        (def.label and def.label ~= "") and "L" or "",
+        (t == "Button") and (def.label or "") or "",
+        (t == "Link") and ((def.label or "") .. "\1" .. (def.url or "")) or "",
+        TooltipKey(def.tooltip),
+        tc and (tc[1] .. "," .. tc[2] .. "," .. tc[3] .. "," .. (tc[4] or 1)) or "",
+    }, "|")
+end
+
+local sigBuffer = {}
+local function LayoutSignature(definitions, width)
+    local n = 0
     for _, def in ipairs(definitions) do
+        n = n + 1
+        sigBuffer[n] = DefSignature(def)
+    end
+    for i = n + 1, #sigBuffer do sigBuffer[i] = nil end
+    return table.concat(sigBuffer, "\n", 1, n) .. "@" .. tostring(width)
+end
+
+-- ---- binding ----------------------------------------------------
+-- A slot is the one place a widget's callbacks live. Widgets are created with
+-- thin wrappers that read the slot, so a cached widget can be pointed at a
+-- different entry by filling the slot again.
+local function BindSlot(slot, def)
+    slot.get    = ResolveCallback(def.get)
+    slot.set    = ResolveCallback(def.set)
+    slot.values = ResolveCallback(def.values)
+    slot.func   = ResolveCallback(def.func)
+    slot.hooks  = def.hooks
+    slot.getText = def.getText
+end
+
+local function SlotCall(slot, field, present)
+    if not present then return nil end
+    return function(...)
+        local fn = slot[field]
+        if fn then return fn(...) end
+    end
+end
+
+local function SlotValues(slot)
+    local v = slot.values
+    if type(v) == "function" then v = v(NSI) end
+    return v or {}
+end
+
+-- Re-point a cached widget at a new descriptor and redraw its value.
+local function RebindItem(item, def)
+    local slot, ctrl, t = item.slot, item.ctrl, item.type
+    BindSlot(slot, def)
+
+    local key = def.label or def.text
+    if key and ctrl.SetLocaleKey then ctrl:SetLocaleKey(key) end
+
+    if t == "Slider" or t == "Scale" then
+        local v = slot.get and slot.get(NSI)
+        if type(v) == "number" then ctrl:SetValue(v) end
+    elseif t == "Checkbox" then
+        ctrl:SetValue(slot.get and slot.get(NSI) or false)
+    elseif t == "TextEntry" then
+        ctrl:SetValue(slot.get and slot.get(NSI) or "")
+    elseif t == "Dropdown" or t == "Color" then
+        ctrl:Refresh()
+    elseif t == "Label" and slot.getText then
+        ctrl:SetText(NSI:Loc(slot.getText() or ""))
+    end
+end
+
+-- ---- combat lock ------------------------------------------------
+-- Descriptors with nocombat = true are disabled while the player is in combat
+-- (settings that rebuild frames or touch protected state).
+local combatLocked = setmetatable({}, WEAK_KEYS)
+local combatWatcher = CreateFrame("Frame")
+combatWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+combatWatcher:SetScript("OnEvent", function(_, event)
+    local entering = event == "PLAYER_REGEN_DISABLED"
+    for ctrl in pairs(combatLocked) do
+        if entering then ctrl:Disable() else ctrl:Enable() end
+    end
+end)
+
+local function LockInCombat(ctrl)
+    if not (ctrl.Enable and ctrl.Disable) then return end
+    combatLocked[ctrl] = true
+    if InCombatLockdown() then ctrl:Disable() end
+end
+
+-- ---- building ---------------------------------------------------
+local function BuildSet(parent, definitions, width, gap)
+    gap = gap or WIDGET_GAP
+    local C = NSI.UI.Components
+    local items, byIndex = {}, {}
+    local y = 0
+
+    for index, def in ipairs(definitions) do
         local t    = def.Type
         local h    = def.height or WIDGET_H[t] or 22
+        local slot = {}
         local ctrl
+        BindSlot(slot, def)
 
-        local wName
-        if namePrefix then
-            typeCounts[t] = (typeCounts[t] or 0) + 1
-            wName = namePrefix .. "_" .. gen .. t .. typeCounts[t]
-        end
         if t == "Slider" or t == "Scale" then
             ctrl = C.CreateSlider(parent, def.label,
-                ResolveCallback(def.get), ResolveCallback(def.set),
-                width, h, def.min, def.max, def.step, wName, def.tooltip, def.liveDrag, def.decimals, def.usedecimals or def.useDecimals)
+                SlotCall(slot, "get", def.get), SlotCall(slot, "set", def.set),
+                width, h, def.min, def.max, def.step, nil, def.tooltip, def.liveDrag, def.decimals, def.usedecimals or def.useDecimals, def.labelW)
 
         elseif t == "Dropdown" then
-            local resolvedGet    = ResolveCallback(def.get)
-            local resolvedSet    = ResolveCallback(def.set)
-            local resolvedValues = ResolveCallback(def.values)
             local function getItems()
-                local vals = type(resolvedValues) == "function"
-                    and resolvedValues(NSI) or (resolvedValues or {})
                 local out = {}
-                for _, v in ipairs(vals) do
+                for _, v in ipairs(SlotValues(slot)) do
                     out[#out + 1] = {
                         label   = v.label and NSI:Loc(v.label) or nil,
                         value   = v.value,
                         onclick = function(_, _, val)
-                            if resolvedSet then resolvedSet(NSI, val) end
+                            local set = slot.set
+                            if set then set(NSI, val) end
                         end,
                     }
                 end
                 return out
             end
             local function getSelected()
-                local cur  = resolvedGet and resolvedGet(NSI)
-                local vals = type(resolvedValues) == "function"
-                    and resolvedValues(NSI) or (resolvedValues or {})
-                for _, v in ipairs(vals) do
+                local get = slot.get
+                local cur = get and get(NSI)
+                for _, v in ipairs(SlotValues(slot)) do
                     if v.value == cur then return v.label and NSI:Loc(v.label) or "" end
                 end
                 return cur ~= nil and tostring(cur) or ""
             end
             ctrl = C.CreateDropdown(parent, def.label,
-                getItems, getSelected, width, h, wName, def.tooltip, nil, def.highlight)
+                getItems, getSelected, width, h, nil, def.tooltip, nil, def.highlight, nil, def.labelW)
 
         elseif t == "Color" then
             ctrl = C.CreateColorPicker(parent, def.label,
-                ResolveCallback(def.get), ResolveCallback(def.set), width, h, wName, def.tooltip)
+                SlotCall(slot, "get", def.get), SlotCall(slot, "set", def.set), width, h, nil, def.tooltip, def.labelW)
 
         elseif t == "Checkbox" then
             ctrl = C.CreateCheckButton(parent, def.label,
-                ResolveCallback(def.get), ResolveCallback(def.set), width, h, wName, def.tooltip)
+                SlotCall(slot, "get", def.get), SlotCall(slot, "set", def.set), width, h, nil, def.tooltip,
+                def.icon, def.iconSize)
 
         elseif t == "TextEntry" then
+            local hooks
+            if def.hooks then
+                hooks = {}
+                for hookName in pairs(def.hooks) do
+                    hooks[hookName] = function(...)
+                        local fn = slot.hooks and slot.hooks[hookName]
+                        if fn then return fn(...) end
+                    end
+                end
+            end
             ctrl = C.CreateTextEntry(parent, def.label,
-                ResolveCallback(def.get), ResolveCallback(def.set),
-                width, h, def.numeric, def.min, def.max, wName, def.tooltip, def.inputWidth)
+                SlotCall(slot, "get", def.get), SlotCall(slot, "set", def.set),
+                width, h, def.numeric, def.min, def.max, nil, def.tooltip, def.inputWidth, hooks, def.labelW)
 
         elseif t == "Label" then
-            ctrl = C.CreateLabel(parent, def.text, width, h, wName, def.highlight, def.textColor)
+            local text = def.text
+            if def.getText then text = NSI:Loc(def.getText() or "") end
+            ctrl = C.CreateLabel(parent, text, width, h, nil, def.highlight, def.textColor)
 
         elseif t == "Breakline" then
-            ctrl = C.CreateBreakline(parent, width, h, wName)
+            ctrl = C.CreateBreakline(parent, width, h, nil)
 
         elseif t == "Link" then
-            ctrl = C.CreateLink(parent, def.label, def.url, def.width or width, h, wName, def.tooltip)
+            ctrl = C.CreateLink(parent, def.label, def.url, def.width or width, h, nil, def.tooltip)
 
         elseif t == "Button" then
-            local resolvedFunc = ResolveCallback(def.func)
-            ctrl = C.CreateButton(parent, def.label, function()
-                if resolvedFunc then resolvedFunc(NSI) end
-            end, def.width or width, h, wName, nil, nil, def.tooltip)
+            -- autoWidth sizes the button to its (localized) label instead of the row.
+            local text = def.autoWidth and NSI:Loc(def.label or "") or def.label
+            ctrl = C.CreateButton(parent, text, function()
+                local func = slot.func
+                if func then func(NSI) end
+            end, (not def.autoWidth) and (def.width or width) or nil, h, nil, nil, def.textSize, def.tooltip)
 
         elseif t == "Custom" then
-            local resolvedBuild = ResolveCallback(def.build)
-            if resolvedBuild then
+            local build = ResolveCallback(def.build)
+            if build then
                 local builtHeight
-                ctrl, builtHeight = resolvedBuild(parent, width, wName)
+                ctrl, builtHeight = build(parent, width)
                 h = builtHeight or h
             end
         end
 
         if ctrl then
-            if def.label and ctrl.SetLocaleKey then
-                ctrl:SetLocaleKey(def.label)
-            elseif def.text and ctrl.SetLocaleKey then
-                ctrl:SetLocaleKey(def.text)
-            end
-            ctrl:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
-            y = y + h + WIDGET_GAP
+            local key = def.label or def.text
+            if key and ctrl.SetLocaleKey then ctrl:SetLocaleKey(key) end
+            if def.nocombat then LockInCombat(ctrl) end
+            local item = {
+                ctrl = ctrl, frame = ctrl.frame or ctrl, type = t,
+                slot = slot, h = h, index = index,
+            }
+            items[#items + 1] = item
+            byIndex[index] = item
+            ctrl:SetPoint("TOPLEFT", parent, "TOPLEFT", def.indent or 0, -y)
+            y = y + h + gap
         end
     end
 
-    return y > 0 and (y - WIDGET_GAP) or 0
+    return { items = items, byIndex = byIndex, height = y > 0 and (y - gap) or 0 }
+end
+
+local function BuildWidgets(parent, definitions, width)
+    return BuildSet(parent, definitions, width).height
+end
+
+-- ---- widget host ------------------------------------------------
+local WidgetHost = {}
+WidgetHost.__index = WidgetHost
+
+local function CreateWidgetHost(parent, width, gap)
+    return setmetatable({ parent = parent, width = width, gap = gap or WIDGET_GAP, sets = {} }, WidgetHost)
+end
+
+function WidgetHost:Apply(definitions, isVisible)
+    local parent = self.parent
+    local width  = self.width or parent:GetWidth()
+    local sig    = LayoutSignature(definitions, width)
+    local set    = self.sets[sig]
+
+    -- Hide what is showing first. A focused edit box commits when it hides, and
+    -- that commit must reach the entry it was editing, before anything is re-bound.
+    if self.current then self.current.container:Hide() end
+
+    if not set then
+        local container = CreateFrame("Frame", nil, parent)
+        container:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+        container:SetSize(width, 1)
+        container:Hide()
+        set = BuildSet(container, definitions, width, self.gap)
+        set.container = container
+        self.sets[sig] = set
+    else
+        for _, item in ipairs(set.items) do
+            local def = definitions[item.index]
+            RebindItem(item, def)
+            if item.type == "Custom" and def.refresh then
+                local h = def.refresh(item.ctrl, width)
+                if h then item.h = h end
+            end
+        end
+    end
+
+    local container = set.container
+    local y = 0
+    for index, def in ipairs(definitions) do
+        local item = set.byIndex[index]
+        if item then
+            if not isVisible or isVisible(def, index) then
+                item.frame:ClearAllPoints()
+                item.frame:SetPoint("TOPLEFT", container, "TOPLEFT", def.indent or 0, -y)
+                item.frame:Show()
+                y = y + item.h + self.gap
+            else
+                item.frame:Hide()
+            end
+        end
+    end
+    local height = y > 0 and (y - self.gap) or 0
+    container:SetHeight(math.max(height, 1))
+    container:Show()
+    self.current = set
+    return height
+end
+
+-- Hide whatever the host is showing (e.g. when its tab is hidden by other means).
+function WidgetHost:Hide()
+    if self.current then self.current.container:Hide() end
+end
+
+-- ============================================================
+--  BuildMenu
+--
+--  Builds a Details Framework BuildMenu-style option table with NSRT
+--  components, so every options page looks and behaves the same.
+--
+--    menu = C.BuildMenu(tabFrame, optionTable [, onChange])
+--
+--  The page scrolls vertically and is built once; breaklines split it into columns. tabFrame.RefreshOptions()
+--  re-reads every value in place (the tab system calls it when a tab is shown).
+--  onChange(nil, nil, value) runs after any control commits a value.
+--
+--  Entry fields understood:
+--    type      toggle | range | select | color | button | label | textentry
+--              | breakline | blank
+--    name, desc, get, set(self, fixedparam, value), nocombat (disabled in combat)
+--    toggle    icontexture / iconsize
+--    range     min, max, step, usedecimals
+--    select    values (table or function) of { label, value, onclick }
+--    color     get() -> r, g, b, a   set(self, r, g, b, a)
+--    button    func(self)
+--    label     get() -> text; a text_template marks it as a heading when short
+--    textentry hooks = { OnEnterPressed = fn, OnEditFocusLost = fn }
+--  spacement, boxfirst, phraseId and hasAlpha need no mapping.
+-- ============================================================
+local MENU_MIN_COL    = 340
+local MENU_MAX_COL    = 480
+local MENU_COL_GAP    = 28
+local MENU_ROW_GAP    = 18
+local MENU_PAD        = 14
+local MENU_HEADING_MAX = 48
+local MENU_BUTTON_H   = 20   -- option buttons are compact; tab buttons set their own size
+local MENU_BUTTON_TEXT = "small"
+
+local function MenuTooltip(o)
+    if not o.desc then return nil end
+    return { title = o.name, desc = o.desc }
+end
+
+local function MenuEntries(o)
+    local v = o.values
+    if type(v) == "function" then v = v(NSI) end
+    return v or {}
+end
+
+local function ConvertMenuEntry(o, onChange, columnWidth)
+    local t = o.type
+    local function Changed(value)
+        if onChange then onChange(nil, nil, value) end
+    end
+
+    if t == "toggle" then
+        return {
+            Type = "Checkbox", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            icon = o.icontexture, iconSize = o.iconsize and o.iconsize[1],
+            get = function() return o.get and o.get(NSI) end,
+            set = function(_, value)
+                if o.set then o.set(nil, nil, value) end
+                Changed(value)
+            end,
+        }
+    elseif t == "range" then
+        return {
+            Type = "Slider", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            min = o.min, max = o.max, step = o.step, usedecimals = o.usedecimals,
+            get = function() return o.get and o.get(NSI) end,
+            set = function(_, value)
+                if o.set then o.set(nil, nil, value) end
+                Changed(value)
+            end,
+        }
+    elseif t == "select" then
+        return {
+            Type = "Dropdown", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            get = function() return o.get and o.get(NSI) end,
+            values = function()
+                local out = {}
+                for _, v in ipairs(MenuEntries(o)) do
+                    out[#out + 1] = { label = v.label, value = v.value, font = v.font }
+                end
+                return out
+            end,
+            set = function(_, value)
+                for _, v in ipairs(MenuEntries(o)) do
+                    if v.value == value then
+                        if v.onclick then v.onclick(nil, nil, value)
+                        elseif o.set then o.set(nil, nil, value) end
+                        break
+                    end
+                end
+                Changed(value)
+            end,
+        }
+    elseif t == "color" then
+        return {
+            Type = "Color", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            -- Getters return r, g, b, a or one { r, g, b, a } / { r =, g =, b =, a = } table.
+            get = function()
+                if not o.get then return 1, 1, 1, 1 end
+                local r, g, b, a = o.get(NSI)
+                if type(r) == "table" then
+                    local c = r
+                    return c[1] or c.r or 1, c[2] or c.g or 1, c[3] or c.b or 1, c[4] or c.a or 1
+                end
+                return r or 1, g or 1, b or 1, a or 1
+            end,
+            set = function(_, r, g, b, a)
+                if o.set then o.set(nil, r, g, b, a) end
+                Changed(r)
+            end,
+        }
+    elseif t == "button" then
+        return {
+            Type = "Button", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            autoWidth = true, height = MENU_BUTTON_H, textSize = MENU_BUTTON_TEXT,
+            func = function()
+                if o.func then o.func(nil) end
+                Changed()
+            end,
+        }
+    elseif t == "textentry" then
+        return {
+            Type = "TextEntry", label = o.name or "", tooltip = MenuTooltip(o), nocombat = o.nocombat,
+            inputWidth = 200, hooks = o.hooks,
+            get = function() return o.get and o.get(NSI) end,
+            set = function(_, value)
+                if o.set then o.set(nil, nil, value) end
+                Changed(value)
+            end,
+        }
+    elseif t == "label" then
+        local text = NSI:Loc((o.get and o.get(NSI)) or "")
+        if text == "" then return nil end   -- spacer labels carry no content
+        local def = { Type = "Label", getText = function() return o.get and o.get(NSI) end }
+        if o.headerButton then def.headerButton = ConvertMenuEntry(o.headerButton, onChange, columnWidth) end
+        if o.text_template and #text <= MENU_HEADING_MAX then
+            def.highlight = true
+            def.height = 22
+        elseif o.text_template then
+            -- A long emphasised line is a note: wrap it and size the row to fit.
+            def.textColor = { 0.8, 0.8, 0.8, 1 }
+            def.height = math.max(1, math.ceil(#text * 6.4 / columnWidth)) * 15 + 1
+        end
+        return def
+    elseif t == "breakline" then
+        return { Type = "Breakline" }
+    elseif t == "blank" then
+        return { Type = "Label", text = "", height = 8 }
+    end
+end
+
+local function ConvertMenu(options, onChange, columnWidth)
+    local defs = {}
+    for _, o in ipairs(options) do
+        local def = ConvertMenuEntry(o, onChange, columnWidth)
+        if def then defs[#defs + 1] = def end
+    end
+    return defs
+end
+
+-- Sections: a heading label (the orange ones in the old menus) opens a section that
+-- runs to the next heading or breakline. Each section is drawn as a card, and its
+-- sliders, dropdowns, text boxes and colour swatches share one label column and one
+-- control column so they line up and have the same width.
+local MENU_CARD_PAD    = 10
+local MENU_HEADER_ROW  = 18                                 -- title/button row height
+local MENU_HEADER_H    = MENU_HEADER_ROW + MENU_CARD_PAD * 2 -- equal padding above and below
+local MENU_SECTION_GAP = 12
+local MENU_LABEL_GAP   = 8
+local MENU_ROW_SPACING = 9   -- vertical gap between rows inside a card
+local MENU_LABELED     = { Slider = true, Scale = true, Dropdown = true, TextEntry = true, Color = true }
+
+-- Split converted definitions into { title = getText|nil, defs = {...} } sections.
+-- A heading label opens a section. A heading that comes straight after another one
+-- (nothing in between) is a note belonging to that section, not a new heading, and a
+-- section with no widgets at all is dropped.
+local function SplitSections(defs, contentW)
+    local sections, current = {}, { defs = {} }
+    local function Close()
+        if #current.defs > 0 then sections[#sections + 1] = current end
+    end
+    for _, def in ipairs(defs) do
+        if def.Type == "Label" and def.highlight then
+            if current.title and #current.defs == 0 then
+                -- demote to a wrapped note under the section title
+                local text = NSI:Loc(def.getText and def.getText() or def.text or "")
+                def.highlight = nil
+                def.textColor = { 0.8, 0.8, 0.8, 1 }
+                def.height = math.max(1, math.ceil(#text * 6.4 / contentW)) * 15 + 1
+                current.defs[#current.defs + 1] = def
+            else
+                Close()
+                current = { title = def.getText or function() return def.text end, headerButton = def.headerButton, defs = {} }
+            end
+        else
+            current.defs[#current.defs + 1] = def
+        end
+    end
+    Close()
+    return sections
+end
+
+-- Label gets the left half of the section, the input (box, slider, dropdown, swatch,
+-- button) the right half.
+local function AssignHalves(defs, contentW)
+    local labelW = math.floor(contentW / 2) - MENU_LABEL_GAP
+    local controlX = labelW + MENU_LABEL_GAP
+    for _, def in ipairs(defs) do
+        if MENU_LABELED[def.Type] then
+            def.labelW = labelW
+        elseif def.Type == "Button" then
+            def.indent = controlX
+            def.width  = contentW - controlX
+            def.autoWidth = false
+        end
+    end
+end
+
+local function CreateSectionCard(parent, width, hasTitle, headerButton)
+    local card = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, parent)
+    card:SetWidth(width)
+    card:SetBackdrop({
+        bgFile   = [[Interface\Buttons\WHITE8x8]],
+        edgeFile = [[Interface\Buttons\WHITE8x8]],
+        edgeSize = 1,
+    })
+    card:SetBackdropColor(unpack(STYLE.surface_inset_soft))
+    card:SetBackdropBorderColor(unpack(STYLE.border_subtle))
+
+    local headerH = 0
+    if hasTitle then
+        headerH = MENU_HEADER_H
+        local title = MakeFontString(card, "body")
+        title:SetPoint("TOPLEFT", card, "TOPLEFT", MENU_CARD_PAD, -MENU_CARD_PAD)
+        title:SetHeight(MENU_HEADER_ROW)
+        if headerButton then
+            -- Optional action button in the header row, right-aligned.
+            local func = headerButton.func
+            local button = CreateButton(card, NSI:Loc(headerButton.label or ""), function()
+                if func then func(NSI) end
+            end, nil, MENU_HEADER_ROW, nil, nil, MENU_BUTTON_TEXT, headerButton.tooltip)
+            button:SetPoint("TOPRIGHT", card, "TOPRIGHT", -MENU_CARD_PAD, -MENU_CARD_PAD)
+            if headerButton.nocombat then LockInCombat(button) end
+            title:SetPoint("RIGHT", button.frame, "LEFT", -8, 0)
+            card.headerButton = button
+        else
+            title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -MENU_CARD_PAD, -MENU_CARD_PAD)
+        end
+        title:SetJustifyH("LEFT")
+        title:SetJustifyV("MIDDLE")
+        PaintAccent(title, "SetTextColor", 1)
+        card.title = title
+
+        local rule = card:CreateTexture(nil, "ARTWORK")
+        rule:SetHeight(1)
+        rule:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -headerH)
+        rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, -headerH)
+        PaintAccent(rule, "SetColorTexture", 0.20)
+    end
+
+    local content = CreateFrame("Frame", nil, card)
+    content:SetPoint("TOPLEFT", card, "TOPLEFT", MENU_CARD_PAD, -(headerH + MENU_CARD_PAD))
+    content:SetSize(width - MENU_CARD_PAD * 2, 1)
+    card.content = content
+    card.headerH = headerH
+    return card
+end
+
+-- ============================================================
+--  CardHost
+--
+--  A WidgetHost whose definition list is drawn as a stack of section cards, like the
+--  General tab: a highlighted Label opens a card (its text is the card title), and the
+--  widgets after it up to the next highlighted Label sit inside it on the shared
+--  label/control columns. Same Apply(defs, isVisible) -> height contract as WidgetHost,
+--  so a detail panel only swaps the constructor. Each distinct definition layout is
+--  built once and re-bound afterwards. A card whose widgets are all hidden by
+--  isVisible is hidden too.
+--
+--  host.current.byIndex[i] is the item for the i-th definition passed to Apply, which
+--  is what the header search uses to scroll to and pulse a row.
+-- ============================================================
+local CardHost = {}
+CardHost.__index = CardHost
+
+-- fluid = true: the cards follow the parent's width in steps of CARD_FLUID_STEP px above
+-- the width given (their design width). A layout is built once per step and cached, so
+-- resizing the window builds a handful of layouts at most, never one per pixel.
+local CARD_FLUID_STEP = 48
+
+local function CreateCardHost(parent, width, fluid)
+    return setmetatable({ parent = parent, width = width, fluid = fluid, sets = {} }, CardHost)
+end
+
+function CardHost:Hide()
+    local current = self.current
+    if current then
+        for _, entry in ipairs(current.cards) do entry.card:Hide() end
+    end
+end
+
+function CardHost:Apply(defs, isVisible)
+    local width    = self.width or self.parent:GetWidth()
+    if self.fluid and self.width then
+        local extra = (self.parent:GetWidth() or self.width) - self.width
+        if extra > 0 then width = self.width + math.floor(extra / CARD_FLUID_STEP) * CARD_FLUID_STEP end
+    end
+    local contentW = width - MENU_CARD_PAD * 2
+    for index, def in ipairs(defs) do def._cardIndex = index end
+
+    local sections = SplitSections(defs, contentW)
+    local sig = LayoutSignature(defs, width)
+    local set = self.sets[sig]
+
+    local previous = self.current
+    if previous and previous ~= set then
+        for _, entry in ipairs(previous.cards) do entry.card:Hide() end
+    end
+    if not set then
+        set = { cards = {} }
+        for i, section in ipairs(sections) do
+            local card = CreateSectionCard(self.parent, width, section.title ~= nil, section.headerButton)
+            card:Hide()
+            set.cards[i] = { card = card, host = CreateWidgetHost(card.content, contentW, MENU_ROW_SPACING) }
+        end
+        self.sets[sig] = set
+    end
+
+    local byIndex, y = {}, 0
+    for i, section in ipairs(sections) do
+        local entry = set.cards[i]
+        local card, host = entry.card, entry.host
+        AssignHalves(section.defs, contentW)
+        local height = host:Apply(section.defs, isVisible)
+        if height > 0 then
+            if card.title then card.title:SetText(NSI:Loc(section.title() or "")) end
+            card.content:SetHeight(math.max(height, 1))
+            card:SetHeight(card.headerH + MENU_CARD_PAD * 2 + height)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, -y)
+            card:Show()
+            y = y + card:GetHeight() + MENU_SECTION_GAP
+            for k, def in ipairs(section.defs) do
+                byIndex[def._cardIndex] = host.current and host.current.byIndex[k]
+            end
+        else
+            card:Hide()
+        end
+    end
+    set.byIndex = byIndex
+    self.current = set
+    return y > 0 and (y - MENU_SECTION_GAP) or 0
+end
+
+-- Columns: every breakline in the option table starts a new column, as it did in the
+-- Details Framework menus. Columns share one width, chosen so that as many fit side by
+-- side as the page allows (between MENU_MIN_COL and MENU_MAX_COL); extra columns wrap
+-- onto a new row below.
+local menuRegistry = setmetatable({}, { __mode = "k" })   -- parent frame -> menu, for relayout
+
+local function BuildMenu(parent, options, onChange)
+    local scroll = CreateScrollBox(parent, parent:GetWidth() - MENU_PAD, parent:GetHeight())
+    scroll.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", MENU_PAD, 0)
+    scroll.frame:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)   -- follows the tab when the window is resized
+    local child = scroll.scrollChild
+
+    -- Split the raw entries at breaklines.
+    local groups, current = {}, {}
+    for _, o in ipairs(options) do
+        if o.type == "breakline" then
+            if #current > 0 then groups[#groups + 1] = current; current = {} end
+        else
+            current[#current + 1] = o
+        end
+    end
+    if #current > 0 then groups[#groups + 1] = current end
+
+    local avail   = child:GetWidth() - MENU_PAD * 2
+    local fit     = math.max(1, math.floor((avail + MENU_COL_GAP) / (MENU_MIN_COL + MENU_COL_GAP)))
+    local perRow  = math.max(1, math.min(#groups, fit))
+    local colW    = math.min(MENU_MAX_COL, math.floor((avail - (perRow - 1) * MENU_COL_GAP) / perRow))
+    local contentW = colW - MENU_CARD_PAD * 2
+
+    -- Each breakline group is a stack of section cards. Groups are laid out on a grid of
+    -- perRow columns: a group goes into the shortest column, so the gap between cards in
+    -- a column is always MENU_SECTION_GAP and no column is left with a big empty block.
+    local stacks = {}
+    for index, group in ipairs(groups) do
+        local sections = {}
+        for _, section in ipairs(SplitSections(ConvertMenu(group, onChange, contentW), contentW)) do
+            AssignHalves(section.defs, contentW)
+            local card = CreateSectionCard(child, colW, section.title ~= nil, section.headerButton)
+            sections[#sections + 1] = {
+                card     = card,
+                getTitle = section.title,
+                defs     = section.defs,
+                host     = CreateWidgetHost(card.content, contentW, MENU_ROW_SPACING),
+            }
+        end
+        stacks[index] = sections
+    end
+
+    local menu = { scroll = scroll, stacks = stacks }
+
+    -- Cards keep the width they were built with (colW). A wider window fits more
+    -- columns, centred; a taller one only gives the scroll box more room.
+    local function ColumnsThatFit()
+        local availNow = child:GetWidth() - MENU_PAD * 2
+        return math.max(1, math.min(#groups, math.floor((availNow + MENU_COL_GAP + 1) / (colW + MENU_COL_GAP)))), availNow
+    end
+
+    function menu:Refresh()
+        local availNow
+        perRow, availNow = ColumnsThatFit()
+        local centre = math.max(0, math.floor((availNow - (perRow * colW + (perRow - 1) * MENU_COL_GAP)) / 2))
+        self.dirty = false
+        local heights = {}
+        for c = 1, perRow do heights[c] = 0 end
+        for _, sections in ipairs(stacks) do
+            local column = 1
+            for c = 2, perRow do
+                if heights[c] < heights[column] then column = c end
+            end
+            local x = MENU_PAD + centre + (column - 1) * (colW + MENU_COL_GAP)
+            local y = heights[column]
+            for _, section in ipairs(sections) do
+                local card = section.card
+                if card.title then card.title:SetText(NSI:Loc(section.getTitle() or "")) end
+                local height = section.host:Apply(section.defs)
+                card.content:SetHeight(math.max(height, 1))
+                card:SetHeight(card.headerH + MENU_CARD_PAD * 2 + height)
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", child, "TOPLEFT", x, -(MENU_PAD + y))
+                y = y + card:GetHeight() + MENU_SECTION_GAP
+            end
+            heights[column] = y
+        end
+        local tallest = 0
+        for c = 1, perRow do tallest = math.max(tallest, heights[c]) end
+        child:SetHeight(MENU_PAD * 2 + math.max(tallest - MENU_SECTION_GAP, 0))
+        scroll:UpdateScrollBar()
+    end
+
+    parent.RefreshOptions = function() menu:Refresh() end
+    parent.menu = menu   -- the global search indexes stacks -> sections -> defs from here
+    menuRegistry[parent] = menu
+    -- a menu on a hidden tab re-flows when the tab is shown next
+    parent:HookScript("OnShow", function() if menu.dirty then menu:Refresh() end end)
+    menu:Refresh()
+    return menu
+end
+
+-- Re-flows every BuildMenu page after the window was resized: the visible one now, the
+-- others when their tab is next shown.
+local relayouts = setmetatable({}, { __mode = "k" })   -- tab frame -> { fn, dirty }
+
+-- Screens that lay themselves out (master/detail tabs) register fn(): it runs after a
+-- window resize while their tab is visible, otherwise the next time it is shown.
+local function RegisterRelayout(frame, fn)
+    local entry = { fn = fn }
+    relayouts[frame] = entry
+    frame:HookScript("OnShow", function()
+        if entry.dirty then entry.dirty = false; entry.fn() end
+    end)
+end
+
+local function RelayoutMenus()
+    for parent, menu in pairs(menuRegistry) do
+        menu.dirty = true
+        if parent:IsVisible() then menu:Refresh() end
+    end
+    for frame, entry in pairs(relayouts) do
+        if frame:IsVisible() then entry.dirty = false; entry.fn() else entry.dirty = true end
+    end
 end
 
 -- ============================================================
@@ -2075,7 +3010,8 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
     end
 
     local frameName = "NSRTDialog_" .. name
-    local f = CreateFrame("Frame", frameName, UIParent, "BackdropTemplate")
+    local f = NSI.UI.Pixel.CreateBoxFrame("Frame", frameName, UIParent)
+    NSI.UI.Pixel.PixelSpace(f, 1)
     f:SetSize(DIALOG_W, DIALOG_H)
     f:SetPoint("CENTER", UIParent, "CENTER")
     f:SetFrameStrata("DIALOG")
@@ -2089,8 +3025,8 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
         tile     = true,
         tileSize = 64,
     })
-    f:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    f:SetBackdropBorderColor(0, 1, 1, 0.7)
+    f:SetBackdropColor(unpack(STYLE.surface_panel))
+    PaintAccent(f, "SetBackdropBorderColor", 0.7)
 
     -- ── Title bar (drag handle) ──────────────────────────────────
     local titleBar = CreateFrame("Frame", nil, f)
@@ -2103,16 +3039,17 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
     end)
     titleBar:SetScript("OnMouseUp", function() f:StopMovingOrSizing() end)
 
-    local titleFS = MakeFontString(f, 14)
+    local titleFS = MakeFontString(f, "body")
     titleFS:SetText(title or "")
     titleFS:SetJustifyH("LEFT")
     titleFS:SetJustifyV("MIDDLE")
     titleFS:SetPoint("LEFT",  titleBar, "LEFT",  DIALOG_PAD, 0)
     titleFS:SetPoint("RIGHT", titleBar, "RIGHT", -28, 0)
     titleFS:SetHeight(DIALOG_TITLE_H)
+    f.titleFS = titleFS
 
     local titleSep = f:CreateTexture(nil, "ARTWORK")
-    titleSep:SetColorTexture(0, 1, 1, 0.20)
+    PaintAccent(titleSep, "SetColorTexture", 0.20)
     titleSep:SetHeight(1)
     titleSep:SetPoint("TOPLEFT",  f, "TOPLEFT",  1, -(DIALOG_TITLE_H + 1))
     titleSep:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(DIALOG_TITLE_H + 1))
@@ -2123,19 +3060,20 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
     xBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
     xBtn:SetFrameLevel(f:GetFrameLevel() + 3)
     xBtn:SetNormalTexture(ICON_PATH .. "x.png")
-    xBtn:GetNormalTexture():SetVertexColor(0.55, 0.55, 0.55, 1)
-    xBtn:SetScript("OnEnter", function() xBtn:GetNormalTexture():SetVertexColor(0, 1, 1, 1) end)
-    xBtn:SetScript("OnLeave", function() xBtn:GetNormalTexture():SetVertexColor(0.55, 0.55, 0.55, 1) end)
+    xBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.text_muted))
+    xBtn:SetScript("OnEnter", function() xBtn:GetNormalTexture():SetVertexColor(Accent(1)) end)
+    xBtn:SetScript("OnLeave", function() xBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.text_muted)) end)
     xBtn:SetScript("OnClick", function() f:Hide() end)
 
     -- ── Body text ────────────────────────────────────────────────
-    local bodyFS = MakeFontString(f, 13)
+    local bodyFS = MakeFontString(f, "label")
     bodyFS:SetText(body or "")
     bodyFS:SetJustifyH("LEFT")
     bodyFS:SetJustifyV("TOP")
     bodyFS:SetWordWrap(true)
     bodyFS:SetPoint("TOPLEFT",     f, "TOPLEFT",     DIALOG_PAD, -(DIALOG_TITLE_H + DIALOG_PAD))
     bodyFS:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -DIALOG_PAD, DIALOG_BTN_H + DIALOG_PAD * 2)
+    f.bodyFS = bodyFS
 
     -- ── Buttons ──────────────────────────────────────────────────
     local btn1 = CreateButton(f, btn1Text or "OK", function()
@@ -2163,6 +3101,79 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
 end
 
 -- ============================================================
+--  CreateInputDialog
+--
+--  A dialog with a single text box, used instead of Blizzard's StaticPopup (which
+--  runs through secure code paths and can taint). One frame is cached per name and
+--  reused: every call sets the title, prompt, default text and callback again, so the
+--  same dialog can serve different targets (for example "rename group X").
+--
+--  Params
+--    name   - unique key
+--    title  - title bar text
+--    prompt - text above the box
+--    opts   - optional table:
+--               default    initial text (selected on open)
+--               okText     accept button label (default "OK")
+--               cancelText cancel button label (default "Cancel")
+--               maxLetters limit for the text box (default 200)
+--               onAccept   function(text): text is trimmed and may be "" (the
+--                          callback decides whether an empty name is valid)
+--
+--  Accepted by the OK button or Enter; Cancel, Escape and the close button discard.
+--  Returns the dialog frame.
+-- ============================================================
+local INPUT_DIALOG_H = 150
+local INPUT_ENTRY_H  = 24
+
+local function CreateInputDialog(name, title, prompt, opts)
+    opts = opts or {}
+    local key = "Input_" .. name
+    local f = Dialogs[key]
+
+    if not f then
+        local entry
+        local function Accept()
+            if not f:IsShown() then return end
+            local callback = f._onAccept
+            local text = strtrim(entry:GetValue() or "")
+            f:Hide()
+            if callback then callback(text) end
+        end
+
+        f = CreateDialog(key, title, prompt,
+            opts.cancelText or NSI:Loc("Cancel"), nil,
+            opts.okText or NSI:Loc("OK"), Accept)
+        f:SetHeight(INPUT_DIALOG_H)
+        f.bodyFS:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -DIALOG_PAD,
+            DIALOG_BTN_H + DIALOG_PAD * 2 + INPUT_ENTRY_H + 8)
+
+        entry = CreateTextEntry(f, nil, nil, nil, DIALOG_W - DIALOG_PAD * 2, INPUT_ENTRY_H,
+            false, nil, nil, nil, nil, nil, {
+                OnEnterPressed  = Accept,
+                OnEscapePressed = function() f:Hide() end,
+            })
+        entry:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", DIALOG_PAD, DIALOG_BTN_H + DIALOG_PAD * 2)
+        f.entry = entry
+    else
+        f.titleFS:SetText(title or "")
+        f.bodyFS:SetText(prompt or "")
+    end
+
+    f._onAccept = opts.onAccept
+    f.entry.editBox:SetMaxLetters(opts.maxLetters or 200)
+    f.entry:SetValue(opts.default or "")
+    f:Show()
+    C_Timer.After(0, function()
+        if f:IsShown() then
+            f.entry.editBox:SetFocus()
+            f.entry.editBox:HighlightText()
+        end
+    end)
+    return f
+end
+
+-- ============================================================
 --  CreateStyledFrame
 --
 --  A general-purpose container frame styled with the Northern
@@ -2179,7 +3190,8 @@ end
 --  widgets. Call :Hide() / :Show() to toggle visibility.
 -- ============================================================
 local function CreateStyledFrame(parent, width, height, name)
-    local f = CreateFrame("Frame", name, parent or UIParent, "BackdropTemplate")
+    local f = NSI.UI.Pixel.CreateBoxFrame("Frame", name, parent or UIParent)
+    if (parent or UIParent) == UIParent then NSI.UI.Pixel.PixelSpace(f, 1) end
     f:SetSize(width or 400, height or 300)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
@@ -2195,21 +3207,222 @@ local function CreateStyledFrame(parent, width, height, name)
         tile     = true,
         tileSize = 64,
     })
-    f:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    f:SetBackdropBorderColor(0, 1, 1, 0.7)
+    f:SetBackdropColor(unpack(STYLE.surface_panel))
+    PaintAccent(f, "SetBackdropBorderColor", 0.7)
 
     local xBtn = CreateFrame("Button", nil, f)
     xBtn:SetSize(14, 14)
     xBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
     xBtn:SetFrameLevel(f:GetFrameLevel() + 3)
     xBtn:SetNormalTexture(ICON_PATH .. "x.png")
-    xBtn:GetNormalTexture():SetVertexColor(0.55, 0.55, 0.55, 1)
-    xBtn:SetScript("OnEnter", function() xBtn:GetNormalTexture():SetVertexColor(0, 1, 1, 1) end)
-    xBtn:SetScript("OnLeave", function() xBtn:GetNormalTexture():SetVertexColor(0.55, 0.55, 0.55, 1) end)
+    xBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.text_muted))
+    xBtn:SetScript("OnEnter", function() xBtn:GetNormalTexture():SetVertexColor(Accent(1)) end)
+    xBtn:SetScript("OnLeave", function() xBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.text_muted)) end)
     xBtn:SetScript("OnClick", function() f:Hide() end)
 
     if name then tinsert(UISpecialFrames, name) end
 
+    return f
+end
+
+-- ============================================================
+--  FadeTo(region, target, duration)
+--
+--  Native alpha fade for a frame or texture: one AnimationGroup per region, no
+--  per-frame Lua, no garbage (UIFrameFade allocates a table per call and needs a
+--  wrapper frame around a texture). A fade started mid-fade continues from the
+--  current alpha at constant speed; a hidden region snaps. Only writes fields onto our
+--  own regions.
+-- ============================================================
+local function FadeTo(region, target, duration)
+    local g = region._fade
+    if not g then
+        g = region:CreateAnimationGroup()
+        g:SetToFinalAlpha(true)
+        g.anim = g:CreateAnimation("Alpha")
+        region._fade = g
+    end
+    local cur = region:GetAlpha()
+    if g:IsPlaying() then
+        if region._fadeTarget == target then return end
+        g:Stop()
+        region:SetAlpha(cur)
+    end
+    region._fadeTarget = target
+    if (duration or 0) <= 0 or cur == target or not region:IsVisible() then
+        region:SetAlpha(target)
+        return
+    end
+    g.anim:SetFromAlpha(cur)
+    g.anim:SetToAlpha(target)
+    g.anim:SetDuration(duration * math.abs(target - cur))
+    g:Play()
+end
+
+-- ============================================================
+--  StyleRow(frame, fill, alpha)
+--
+--  The list-row surface: a white texture on frame.__background (tinted with the fill
+--  colour and alpha, so rows can recolour it with SetVertexColor / SetAlpha) and a 1px
+--  black pixel-snapped border. Replaces DF:ApplyStandardBackdrop. Safe to call on any
+--  frame; it only adds regions.
+--    fill   {r, g, b[, a]}  default STYLE.row_fill      alpha  default fill[4] or 1
+-- ============================================================
+local function StyleRow(frame, fill, alpha)
+    fill = fill or STYLE.row_fill
+    local bg = frame.__background
+    if not bg then
+        bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+        bg:SetAllPoints()
+        bg:SetColorTexture(1, 1, 1, 1)
+        frame.__background = bg
+        frame.__border = NSI.UI.Pixel.Border(frame, { 0, 0, 0, 1 })
+    end
+    bg:SetVertexColor(fill[1], fill[2], fill[3])
+    bg:SetAlpha(alpha or fill[4] or 1)
+    return frame
+end
+
+-- ============================================================
+--  CreateTextBoxDialog(name, title, opts)
+--
+--  A movable dialog with a multi-line, scrolling text box: import and export strings,
+--  or any block of text. One frame per name, built on first use and reused. Replaces
+--  the Details Framework Lua editor popups.
+--
+--    opts: width / height   default 800 x 400
+--          readOnly         the text can be selected and copied but not edited
+--          okText           primary button label (default "Done")
+--          cancelText       when set, a Cancel button is added left of the primary one
+--          onOk             function(text, dialog): called by the primary button; return
+--                           false to keep the dialog open (use dialog:SetStatus first)
+--
+--  dialog:Open(text, info, onOk)   show it with this text and an info line above the box
+--  dialog:SetStatus(message, isError)
+--  dialog:GetText()
+--
+--  A read-only box selects everything on open, so Ctrl+C copies it at once.
+-- ============================================================
+local TB_TITLE_H, TB_INFO_H, TB_PAD, TB_BTN_H, TB_BTN_W = 30, 22, 12, 26, 110
+
+local function CreateTextBoxDialog(name, title, opts)
+    opts = opts or {}
+    local key = "TextBox_" .. name
+    local f = Dialogs[key]
+    if f then
+        f.titleFS:SetText(title or "")
+        return f
+    end
+
+    local W, H = opts.width or 800, opts.height or 400
+    f = CreateStyledFrame(UIParent, W, H, "NSRTTextBox_" .. name)
+    f:SetPoint("CENTER", UIParent, "CENTER")
+    f:SetFrameStrata("DIALOG")
+    Dialogs[key] = f
+
+    f.titleFS = MakeFontString(f, "body")
+    f.titleFS:SetText(title or "")
+    f.titleFS:SetPoint("TOPLEFT", f, "TOPLEFT", TB_PAD, -8)
+
+    local sep = f:CreateTexture(nil, "ARTWORK")
+    PaintAccent(sep, "SetColorTexture", 0.20)
+    sep:SetHeight(1)
+    sep:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(TB_TITLE_H + 1))
+    sep:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(TB_TITLE_H + 1))
+
+    f.info = MakeFontString(f, "label")
+    f.info:SetTextColor(unpack(STYLE.text_soft))
+    f.info:SetJustifyH("LEFT")
+    f.info:SetPoint("TOPLEFT", f, "TOPLEFT", TB_PAD, -(TB_TITLE_H + 8))
+    f.info:SetPoint("RIGHT", f, "RIGHT", -TB_PAD, 0)
+
+    -- the text area: an inset surface holding a scroll box holding the edit box
+    local areaTop = TB_TITLE_H + TB_INFO_H + 12
+    local area = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, f)
+    area:SetPoint("TOPLEFT", f, "TOPLEFT", TB_PAD, -areaTop)
+    area:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -TB_PAD, TB_BTN_H + TB_PAD * 2)
+    area:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]], edgeFile = [[Interface\Buttons\WHITE8x8]], edgeSize = 1 })
+    area:SetBackdropColor(unpack(STYLE.surface_inset))
+    area:SetBackdropBorderColor(unpack(STYLE.border_subtle))
+
+    local areaW, areaH = W - TB_PAD * 2 - 2, H - areaTop - TB_BTN_H - TB_PAD * 2 - 2
+    local scroll = CreateScrollBox(area, areaW, areaH)
+    scroll.frame:SetPoint("TOPLEFT", area, "TOPLEFT", 1, -1)
+    local child = scroll.scrollChild
+
+    local edit = CreateFrame("EditBox", nil, child)
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    edit:SetTextInsets(6, 6, 4, 4)
+    edit:SetPoint("TOPLEFT", child, "TOPLEFT")
+    edit:SetWidth(child:GetWidth())
+    NSI:SetUIFont(edit, "label")
+    edit:SetTextColor(unpack(STYLE.text_color))
+    f.edit = edit
+
+    local locked, pending = opts.readOnly and true or false, false
+    local function FitHeight()
+        pending = false
+        child:SetHeight(math.max(edit:GetHeight(), scroll.frame:GetHeight()))
+        scroll:UpdateScrollBar()
+    end
+    edit:SetScript("OnTextChanged", function(self, userInput)
+        if locked and userInput then            -- read-only: put the text back
+            self:SetText(f._text or "")
+            self:HighlightText()
+            return
+        end
+        if not pending then pending = true; C_Timer.After(0, FitHeight) end
+    end)
+    edit:SetScript("OnCursorChanged", function(_, _, y, _, h)   -- keep the caret in view
+        y = -y
+        local top, view = scroll.frame:GetVerticalScroll(), scroll.frame:GetHeight()
+        if y < top then
+            scroll.frame:SetVerticalScroll(y)
+        elseif y + h > top + view then
+            scroll.frame:SetVerticalScroll(y + h - view)
+        end
+    end)
+    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    child:EnableMouse(true)
+    child:SetScript("OnMouseDown", function() edit:SetFocus() end)
+
+    -- buttons
+    local function Primary()
+        local ok = true
+        if f._onOk then ok = f._onOk(edit:GetText(), f) end
+        if ok ~= false then f:Hide() end
+    end
+    local primary = CreateButton(f, opts.okText or NSI:Loc("Done"), Primary, TB_BTN_W, TB_BTN_H)
+    primary:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -TB_PAD, TB_PAD)
+    if opts.cancelText then
+        local cancel = CreateButton(f, opts.cancelText, function() f:Hide() end, TB_BTN_W, TB_BTN_H)
+        cancel:SetPoint("RIGHT", primary.frame, "LEFT", -8, 0)
+    end
+
+    function f:SetStatus(message, isError)
+        f.info:SetText(message or "")
+        if isError then f.info:SetTextColor(unpack(STYLE.text_danger))
+        else f.info:SetTextColor(unpack(STYLE.text_soft)) end
+    end
+    function f:GetText() return edit:GetText() end
+    function f:Open(text, info, onOk)
+        f._text = text or ""
+        f._onOk = onOk or opts.onOk
+        f:SetStatus(info, false)
+        edit:SetText(f._text)
+        scroll.frame:SetVerticalScroll(0)
+        f:Show()
+        C_Timer.After(0, function()
+            if not f:IsShown() then return end
+            FitHeight()
+            edit:SetFocus()
+            if locked then edit:HighlightText() end
+        end)
+        return f
+    end
+
+    f:Hide()
     return f
 end
 
@@ -2255,8 +3468,8 @@ local function CtxMeasureText(text)
     end
     contextMeasureFontString:SetFont(
         ValidateFont(NSI:GetUIFontPath()),
-        13,
-        NSI:GetUIFontFlags())
+        STYLE.type.label,
+        NSI:GetWindowFontFlags())
     contextMeasureFontString:SetText(text or "")
     return contextMeasureFontString:GetStringWidth()
 end
@@ -2297,7 +3510,7 @@ end
 
 local function GetOrCreateCtxFrame(level)
     if ctxFrames[level] then return ctxFrames[level] end
-    local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    local f = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
     f:SetFrameStrata("TOOLTIP")
     f:SetFrameLevel(200 + level * 5)
     f:Hide()
@@ -2308,8 +3521,8 @@ local function GetOrCreateCtxFrame(level)
         tile     = true,
         tileSize = 64,
     })
-    f:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    f:SetBackdropBorderColor(0, 1, 1, 0.7)
+    f:SetBackdropColor(unpack(STYLE.surface_panel))
+    PaintAccent(f, "SetBackdropBorderColor", 0.7)
 
     -- Rows live in this clipped child so a long menu can be scrolled as a
     -- block; its right edge is pulled in when the scrollbar is shown.
@@ -2327,7 +3540,7 @@ local function GetOrCreateCtxFrame(level)
     f._scrollTrack = track
 
     local thumb = f:CreateTexture(nil, "OVERLAY")
-    thumb:SetColorTexture(0, 1, 1, 0.45)
+    PaintAccent(thumb, "SetColorTexture", 0.45)
     thumb:SetWidth(CTX_SCROLL_W)
     thumb:Hide()
     f._scrollThumb = thumb
@@ -2436,19 +3649,19 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
         hoverBg:EnableMouse(false)
         local ht = hoverBg:CreateTexture(nil, "BACKGROUND")
         ht:SetAllPoints()
-        ht:SetColorTexture(unpack(STYLE.hover_color))
+        STYLE.PaintAccent(ht, "SetColorTexture", 0.13)
         hoverBg:SetAlpha(0)
         row.hoverBg = hoverBg
 
         local sepTex = row:CreateTexture(nil, "ARTWORK")
-        sepTex:SetColorTexture(0, 1, 1, 0.15)
+        STYLE.PaintAccent(sepTex, "SetColorTexture", 0.15)
         sepTex:SetHeight(1)
         row.sepTex = sepTex
 
         -- Second stub, used only by labelled separators: sepTex runs from the
         -- left edge to the text, this one from the text to the right edge.
         local sepTex2 = row:CreateTexture(nil, "ARTWORK")
-        sepTex2:SetColorTexture(0, 1, 1, 0.15)
+        STYLE.PaintAccent(sepTex2, "SetColorTexture", 0.15)
         sepTex2:SetHeight(1)
         row.sepTex2 = sepTex2
 
@@ -2462,7 +3675,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
         row.iconFrame = iconFrame
         row.iconTex   = iconTex
 
-        local labelFS = MakeFontString(row, 13)
+        local labelFS = MakeFontString(row, "label")
         labelFS:SetJustifyH("LEFT")
         labelFS:SetJustifyV("MIDDLE")
         row.labelFS = labelFS
@@ -2471,7 +3684,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
         arrowTex:SetSize(8, 8)
         arrowTex:SetPoint("RIGHT", row, "RIGHT", -(CTX_PAD_H - 2), 0)
         arrowTex:SetTexture(ICON_PATH .. "chevron-right.png")
-        arrowTex:SetVertexColor(0.6, 0.6, 0.6, 1)
+        arrowTex:SetVertexColor(unpack(STYLE.text_muted))
         row.arrowTex = arrowTex
 
         rowPool[i] = row
@@ -2513,7 +3726,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
                 -- width and the line stubs can butt up against it.
                 row.labelFS:SetWordWrap(false)
                 row.labelFS:SetJustifyH("CENTER")
-                row.labelFS:SetTextColor(0.55, 0.55, 0.55, 1)
+                row.labelFS:SetTextColor(unpack(STYLE.text_muted))
                 row.labelFS:SetText(text)
                 row.labelFS:ClearAllPoints()
                 row.labelFS:SetPoint("CENTER", row, "CENTER", 0, 0)
@@ -2544,7 +3757,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
         elseif itype == "label" then
             row:SetSize(contentW, CTX_LABEL_H)
             layout[rowCount] = {row = row, y = curY, h = CTX_LABEL_H}
-            row.labelFS:SetTextColor(0.55, 0.55, 0.55, 1)
+            row.labelFS:SetTextColor(unpack(STYLE.text_muted))
             row.labelFS:SetText(item.text or "")
             row.labelFS:ClearAllPoints()
             row.labelFS:SetPoint("LEFT",  row, "LEFT",  CTX_PAD_H,  0)
@@ -2574,7 +3787,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
                 rightX = -(CTX_PAD_H + CTX_ARROW_W - 4)
             end
 
-            row.labelFS:SetTextColor(1, 1, 1, 1)
+            row.labelFS:SetTextColor(unpack(STYLE.text_color))
             row.labelFS:SetText(item.label or "")
             row.labelFS:ClearAllPoints()
             row.labelFS:SetPoint("LEFT",  row, "LEFT",  leftX,  0)
@@ -2612,7 +3825,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
                 local subItems = item.items or {}
                 row:SetScript("OnEnter", function()
                     UIFrameFadeIn(row.hoverBg, STYLE.hover_in, row.hoverBg:GetAlpha(), 1)
-                    row.arrowTex:SetVertexColor(0, 1, 1, 1)
+                    row.arrowTex:SetVertexColor(Accent(1))
                     local rRight = f:GetRight()
                     local rLeft  = f:GetLeft()
                     local rTop   = row:GetTop()
@@ -2622,7 +3835,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
                 end)
                 row:SetScript("OnLeave", function()
                     UIFrameFadeOut(row.hoverBg, STYLE.hover_out, row.hoverBg:GetAlpha(), 0)
-                    row.arrowTex:SetVertexColor(0.6, 0.6, 0.6, 1)
+                    row.arrowTex:SetVertexColor(unpack(STYLE.text_muted))
                 end)
             end
 
@@ -2739,7 +3952,8 @@ local linkPopup
 local function EnsureLinkPopup()
     if linkPopup then return end
 
-    local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    local f = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
+    NSI.UI.Pixel.PixelSpace(f, 1)
     f:SetSize(LINK_POPUP_W, LINK_POPUP_H)
     f:SetFrameStrata("TOOLTIP")
     f:SetMovable(true)
@@ -2755,56 +3969,56 @@ local function EnsureLinkPopup()
         tile     = true,
         tileSize = 64,
     })
-    f:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    f:SetBackdropBorderColor(0, 1, 1, 0.7)
+    f:SetBackdropColor(unpack(STYLE.surface_panel))
+    PaintAccent(f, "SetBackdropBorderColor", 0.7)
 
     local closeBtn = CreateFrame("Button", nil, f)
     closeBtn:SetSize(16, 16)
     closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -LINK_PAD, -LINK_PAD)
     closeBtn:SetFrameLevel(f:GetFrameLevel() + 2)
-    local closeText = MakeFontString(closeBtn, 12)
+    local closeText = MakeFontString(closeBtn, "small")
     closeText:SetText("x")
-    closeText:SetTextColor(0.75, 0.75, 0.75, 1)
+    closeText:SetTextColor(unpack(STYLE.text_soft))
     closeText:SetJustifyH("CENTER")
     closeText:SetJustifyV("MIDDLE")
     closeText:SetAllPoints(closeBtn)
     closeBtn:SetScript("OnEnter", function()
-        closeText:SetTextColor(1, 1, 1, 1)
+        closeText:SetTextColor(unpack(STYLE.text_color))
     end)
     closeBtn:SetScript("OnLeave", function()
-        closeText:SetTextColor(0.75, 0.75, 0.75, 1)
+        closeText:SetTextColor(unpack(STYLE.text_soft))
     end)
     closeBtn:SetScript("OnClick", function()
         f:Hide()
     end)
 
     -- Hint label
-    local hint = MakeFontString(f, 11)
+    local hint = MakeFontString(f, "tiny")
     hint:SetTextColor(0.45, 0.45, 0.45, 1)
     hint:SetText("Press Ctrl+C to copy")
     hint:SetJustifyH("LEFT")
     hint:SetPoint("TOPLEFT", f, "TOPLEFT", LINK_PAD, -LINK_PAD)
 
     -- Input frame (same dark-box + focus-border pattern as CreateTextEntry)
-    local inputFrame = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    local inputFrame = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, f)
     inputFrame:SetPoint("TOPLEFT",     f, "TOPLEFT",     LINK_PAD,  -(LINK_PAD + 18 + 4))
     inputFrame:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -LINK_PAD, LINK_PAD)
     inputFrame:SetFrameLevel(f:GetFrameLevel() + 1)
     MakeControlBackdrop(inputFrame)
 
-    local focusBorder = CreateFrame("Frame", nil, inputFrame, "BackdropTemplate")
+    local focusBorder = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, inputFrame)
     focusBorder:SetAllPoints(inputFrame)
     focusBorder:SetFrameLevel(inputFrame:GetFrameLevel() + 1)
     focusBorder:EnableMouse(false)
     focusBorder:SetBackdrop({ edgeFile = [[Interface\Buttons\WHITE8x8]], edgeSize = 1 })
-    focusBorder:SetBackdropBorderColor(0, 1, 1, 0)
+    PaintAccent(focusBorder, "SetBackdropBorderColor", 0)
 
     local edit = CreateFrame("EditBox", nil, inputFrame)
     edit:SetPoint("TOPLEFT",     inputFrame, "TOPLEFT",     4, -2)
     edit:SetPoint("BOTTOMRIGHT", inputFrame, "BOTTOMRIGHT", -4,  2)
-    edit:SetFont(ValidateFont(NSI:GetUIFontPath()), 12, NSI:GetUIFontFlags())
-    edit:SetTextColor(1, 1, 1, 1)
-    labelRegistry[#labelRegistry + 1] = {label = edit, size = 12}
+    edit:SetFont(ValidateFont(NSI:GetUIFontPath()), STYLE.type.small, NSI:GetWindowFontFlags())
+    edit:SetTextColor(unpack(STYLE.text_color))
+    labelRegistry[edit] = 12
     edit:SetAutoFocus(false)
     edit:SetMultiLine(false)
     edit:SetJustifyH("CENTER")
@@ -2864,9 +4078,286 @@ local function CreateLink(parent, label, url, width, height, name, tooltip)
 end
 
 -- ============================================================
+--  CreateSpellIDList
+--
+--  A spell-ID picker: an add row (text entry + Add button) followed
+--  by one row per spell (icon, name, remove button).  Rows are pooled,
+--  so Refresh() re-dresses them for another key instead of building
+--  new frames; pair it with a WidgetHost Custom descriptor.
+--
+--  Params
+--    parent – WoW frame
+--    width  – number
+--    cfg    – table
+--      getList(key)    → array of spell IDs
+--      add(key, text)  add the IDs typed into the entry
+--      remove(key, id) remove one spell ID
+--      onChange()      called after an add/remove, so the owning panel refreshes
+--      defaultIcon     texture for unknown spells (default 134400)
+--
+--  Returned object
+--    .frame         container Frame
+--    :Refresh(key) → height   show the list for `key`
+-- ============================================================
+local SPELL_ROW_H = 20
+
+local function SpellRowHover(self)
+    local row = self.spellRow or self
+    if row:IsMouseOver() then row.highlight:Show() else row.highlight:Hide() end
+end
+
+local function SpellIconEnter(self)
+    SpellRowHover(self)
+    local spellID = self.spellRow.spellID
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetSpellByID(spellID)
+    if GameTooltip:NumLines() == 0 then
+        GameTooltip:SetText("Spell ID: " .. spellID)
+    end
+    GameTooltip:Show()
+end
+
+local function SpellIconLeave(self)
+    SpellRowHover(self)
+    GameTooltip:Hide()
+end
+
+local function CreateSpellIDList(parent, width, cfg)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetWidth(width)
+
+    local list = { frame = frame, rows = {} }
+    local rows = list.rows
+    local defaultIcon = cfg.defaultIcon or 134400
+
+    local input = CreateTextEntry(frame, nil, nil, nil, width - 70, 22)
+    input:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+
+    local function AddFromInput()
+        local text = strtrim(input.editBox:GetText() or "")
+        if text == "" then return end
+        cfg.add(list.key, text)
+        input.editBox:SetText("")
+        cfg.onChange()
+    end
+    input.editBox:SetScript("OnEnterPressed", function(self) AddFromInput(); self:ClearFocus() end)
+
+    local addButton = CreateLocalizedSubButton(frame, "Add", AddFromInput, 54)
+    addButton:SetPoint("LEFT", input.frame, "RIGHT", 6, 0)
+
+    local function RemoveClicked(self)
+        cfg.remove(list.key, self.spellRow.spellID)
+        cfg.onChange()
+    end
+
+    local function NewRow()
+        local row = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, frame)
+        row:SetHeight(SPELL_ROW_H)
+        row:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]] })
+        row:SetBackdropColor(unpack(STYLE.surface_inset_soft))
+        row.highlight = row:CreateTexture(nil, "BACKGROUND")
+        row.highlight:SetAllPoints()
+        row.highlight:SetColorTexture(0.08, 0.32, 0.40, 0.45)
+        row.highlight:Hide()
+        row:EnableMouse(true)
+        row:SetScript("OnEnter", SpellRowHover)
+        row:SetScript("OnLeave", SpellRowHover)
+
+        local iconFrame = CreateFrame("Frame", nil, row)
+        iconFrame:SetSize(16, 16)
+        iconFrame:SetPoint("LEFT", row, "LEFT", 3, 0)
+        iconFrame:EnableMouse(true)
+        iconFrame.spellRow = row
+        iconFrame:SetScript("OnEnter", SpellIconEnter)
+        iconFrame:SetScript("OnLeave", SpellIconLeave)
+        row.icon = iconFrame:CreateTexture(nil, "ARTWORK")
+        row.icon:SetAllPoints()
+        row.icon:SetTexCoord(0.09, 0.91, 0.09, 0.91)
+
+        row.label = row:CreateFontString(nil, "OVERLAY")
+        NSI:SetUIFont(row.label, "small", "")
+        row.label:SetPoint("LEFT", iconFrame, "RIGHT", 6, 0)
+        row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
+
+        local removeBtn = CreateFrame("Button", nil, row)
+        removeBtn:SetSize(14, 14)
+        removeBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        removeBtn:SetNormalTexture(ICON_PATH .. "x.png")
+        removeBtn:SetHighlightTexture(ICON_PATH .. "x.png")
+        removeBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
+        removeBtn.spellRow = row
+        removeBtn:SetScript("OnEnter", SpellRowHover)
+        removeBtn:SetScript("OnLeave", SpellRowHover)
+        removeBtn:SetScript("OnClick", RemoveClicked)
+        return row
+    end
+
+    function list:Refresh(key)
+        self.key = key
+        local ids = cfg.getList(key) or {}
+        local y = 30
+        for i, spellID in ipairs(ids) do
+            local row = rows[i]
+            if not row then
+                row = NewRow()
+                rows[i] = row
+            end
+            row.spellID = spellID
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
+            row:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -y)
+            row.highlight:Hide()
+            local spell = C_Spell.GetSpellInfo(spellID)
+            if spell then
+                row.icon:SetTexture(spell.iconID or defaultIcon)
+                row.label:SetText(spell.name .. "  |cFF808080(" .. spellID .. ")|r")
+            else
+                row.icon:SetTexture(defaultIcon)
+                row.label:SetText(NSI:Loc("|cFFFF4040Unknown spell|r") .. "  |cFF808080(" .. spellID .. ")|r")
+            end
+            row:Show()
+            y = y + SPELL_ROW_H
+        end
+        for i = #ids + 1, #rows do rows[i]:Hide() end
+
+        if #ids == 0 then
+            if not self.empty then
+                self.empty = frame:CreateFontString(nil, "OVERLAY")
+                NSI:SetUIFont(self.empty, "small", "")
+                self.empty:SetTextColor(unpack(STYLE.text_hint))
+                RegisterLocalizedText(self.empty, "No spell IDs added yet.")
+            end
+            self.empty:ClearAllPoints()
+            self.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -y - 2)
+            self.empty:Show()
+            y = y + SPELL_ROW_H
+        elseif self.empty then
+            self.empty:Hide()
+        end
+
+        frame:SetHeight(y)
+        return y
+    end
+
+    return list
+end
+
+-- ============================================================
 --  Export
 -- ============================================================
 NSI.UI = NSI.UI or {}
+-- ============================================================
+--  StyleBareIconButton(buttonObj, iconSize)
+--  Turns an icon-only CreateButton into a bare icon: no box, no hover fill, white icon
+--  that turns the accent colour on hover (and dim when the button is disabled).
+-- ============================================================
+local function StyleBareIconButton(buttonObj, iconSize)
+    local btn = buttonObj.frame
+    btn:SetBackdropColor(0, 0, 0, 0)
+    -- hover / selected fills are regions of their own frames: hide the regions
+    for _, fillFrame in ipairs({ buttonObj.hoverBg, buttonObj.selectedBg }) do
+        for _, region in ipairs({ fillFrame:GetRegions() }) do region:SetAlpha(0) end
+    end
+    if iconSize and buttonObj.iconFrame then buttonObj.iconFrame:SetSize(iconSize, iconSize) end
+    local icon = btn.icon
+    if icon then
+        icon:SetTexCoord(0, 1, 0, 1)   -- the whole glyph, not the cropped button icon
+        btn:HookScript("OnEnter", function(self)
+            if self:IsEnabled() then icon:SetVertexColor(STYLE.Accent(1)) end
+        end)
+        btn:HookScript("OnLeave", function(self)
+            if self:IsEnabled() then icon:SetVertexColor(unpack(STYLE.text_color)) end
+        end)
+        -- a button with a condition re-enables itself every 0.5s: keep the hover colour
+        local enable = buttonObj.Enable
+        buttonObj.Enable = function(self)
+            enable(self)
+            if btn:IsMouseOver() then icon:SetVertexColor(STYLE.Accent(1)) end
+        end
+    end
+    return buttonObj
+end
+
+-- ============================================================
+--  StyleAccentButton(buttonObj)
+--  A call-to-action button: the accent colour as its background, with dark or light text
+--  and icon, whichever reads better on that accent. Hover and selected brighten it.
+--  Follows accent changes.
+-- ============================================================
+local function StyleAccentButton(buttonObj)
+    local btn = buttonObj.frame
+    PaintAccent(btn, "SetBackdropColor", 0.9)
+    -- hover / selected become a light wash instead of an accent tint (it would not show)
+    -- hover: the plain grey of the other buttons covers the accent; selected: a light wash
+    for _, region in ipairs({ buttonObj.hoverBg:GetRegions() }) do
+        STYLE.UnpaintAccent(region, "SetColorTexture")
+        local g = STYLE.bg_color
+        region:SetColorTexture(g[1], g[2], g[3], 1)   -- opaque, so no accent shows through
+        region:SetAlpha(1)
+    end
+    for _, region in ipairs({ buttonObj.selectedBg:GetRegions() }) do
+        STYLE.UnpaintAccent(region, "SetColorTexture")
+        region:SetColorTexture(1, 1, 1, 0.30)
+    end
+    local function Contrast()
+        local r, g, b = Accent(1)
+        local luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if luminance > 0.5 then return 0.05, 0.05, 0.05 end
+        return 1, 1, 1
+    end
+    local function Apply()
+        local r, g, b = Contrast()
+        buttonObj.label:SetTextColor(r, g, b, 1)
+        if btn.icon then btn.icon:SetVertexColor(r, g, b, 1) end
+    end
+    -- on the grey hover the label goes back to the normal light text
+    local function ApplyHover()
+        buttonObj.label:SetTextColor(unpack(STYLE.text_color))
+        if btn.icon then btn.icon:SetVertexColor(unpack(STYLE.text_color)) end
+    end
+    btn:HookScript("OnEnter", function(self) if self:IsEnabled() then ApplyHover() end end)
+    btn:HookScript("OnLeave", Apply)
+    local enable = buttonObj.Enable
+    buttonObj.Enable = function(self)
+        enable(self)
+        if btn:IsMouseOver() then ApplyHover() else Apply() end
+    end
+    Apply()
+    STYLE.OnAccentRefresh(btn, function() if btn:IsMouseOver() then ApplyHover() else Apply() end end)
+    return buttonObj
+end
+
+-- ============================================================
+--  CreateSearchBox(parent, width, height, name, onChange, placeholder)
+--  A text entry with a search icon hint. onChange(text) runs on every edit. The caller
+--  places it. Returns the entry (entry.editBox is the edit box, entry.Clear() empties it).
+-- ============================================================
+local function CreateSearchBox(parent, width, height, name, onChange, placeholder)
+    local entry = CreateTextEntry(parent, nil, nil, nil, width, height, nil, nil, nil, name)
+    local eb = entry.editBox
+    local hint = eb:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetText("|TInterface\\Common\\UI-Searchbox-Icon:16:16:0:-2|t  " .. (placeholder or NSI:Loc("Search...")))
+    hint:SetPoint("LEFT", eb, "LEFT", 2, 0)
+    hint:SetPoint("RIGHT", eb, "RIGHT", -4, 0)      -- a long placeholder is cut with "..." instead of running out of the box
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
+    hint:SetMaxLines(1)
+    hint:SetTextColor(unpack(STYLE.text_hint))
+    NSI:SetUIFont(hint, "body", "")
+    local function UpdateHint() hint:SetShown(eb:GetText() == "" and not eb:HasFocus()) end
+
+    eb:SetScript("OnTextChanged", function(self)
+        UpdateHint()
+        if onChange then onChange(self:GetText()) end
+    end)
+    eb:HookScript("OnEditFocusGained", UpdateHint)
+    eb:HookScript("OnEditFocusLost", UpdateHint)
+    entry.Clear = function() eb:SetText(""); eb:ClearFocus() end
+    return entry
+end
+
 NSI.UI.Components = {
     CreateButton        = CreateButton,
     CreateSubButton     = CreateSubButton,
@@ -2876,20 +4367,39 @@ NSI.UI.Components = {
     RegisterLocalizedText = RegisterLocalizedText,
     CreateCheckButton   = CreateCheckButton,
     CreateTextEntry     = CreateTextEntry,
+    CreateSearchBox     = CreateSearchBox,
+    RelayoutMenus       = RelayoutMenus,
+    RegisterRelayout    = RegisterRelayout,
+    StyleBareIconButton = StyleBareIconButton,
+    StyleAccentButton   = StyleAccentButton,
     CreateDropdown      = CreateDropdown,
     CreateSlider        = CreateSlider,
     CreateColorPicker   = CreateColorPicker,
     CreateLabel         = CreateLabel,
     CreateBreakline     = CreateBreakline,
+    EnableSmoothScroll  = EnableSmoothScroll,
     CreateScrollBox     = CreateScrollBox,
     ReskinScrollbar     = ReskinScrollbar,
     BuildWidgets        = BuildWidgets,
+    CreateWidgetHost    = CreateWidgetHost,
+    CreateCardHost      = CreateCardHost,
+    CreateSectionCard   = CreateSectionCard,
+    CardPad             = MENU_CARD_PAD,
+    CardGap             = MENU_SECTION_GAP,
+    BuildMenu           = BuildMenu,
+    CreateSpellIDList   = CreateSpellIDList,
     RefreshFonts        = RefreshFonts,
     CreateDialog        = CreateDialog,
+    CreateInputDialog   = CreateInputDialog,
+    CreateTextBoxDialog = CreateTextBoxDialog,
+    FadeTo              = FadeTo,
+    StyleRow            = StyleRow,
     CreateFrame         = CreateStyledFrame,
     ShowContextMenu     = ShowContextMenu,
     ShowContextMenuAtFrame = ShowContextMenuAtFrame,
     CreateLink          = CreateLink,
+    Solid               = NSI.UI.Pixel.Solid,
+    Border              = NSI.UI.Pixel.Border,
     STYLE               = STYLE,
     registry            = componentRegistry,
     Dialogs             = Dialogs,

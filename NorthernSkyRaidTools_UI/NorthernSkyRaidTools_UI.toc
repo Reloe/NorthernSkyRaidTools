@@ -5,18 +5,21 @@
 ## IconTexture: Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo.blp
 ## Author: Reloe, Rav
 ## LoadOnDemand: 1
-## Dependencies: NorthernSkyRaidTools
+## Dependencies: NorthernSkyRaidTools, NorthernSkyRaidTools_Kit
 ## Category: Dungeons & Raids
 
 UI\Bootstrap.lua [Bootstrap]
 UI\Core.lua
-UI\Components.lua
+UI\MainWindow.lua
 UI\BossData.lua
 UI\SoundData.lua
 UI\Notes.lua
 UI\VersionCheck.lua
 UI\Nicknames.lua
 UI\Reminders.lua
+UI\EncounterAlerts\Helpers.lua
+UI\EncounterAlerts\Popups.lua
+UI\EncounterAlerts\CodeEditors.lua
 UI\EncounterAlerts.lua
 UI\Cooldowns.lua
 UI\AuraSounds.lua
@@ -28,11 +31,16 @@ UI\Options\Reminders.lua
 UI\Options\Assignments.lua
 UI\Options\InterruptDisplay.lua
 UI\Options\ReadyCheck.lua
+UI\Options\LootCouncil.lua
 UI\Options\AuraTracking.lua
 UI\Options\AuraGlows.lua
 UI\Options\PaceComparison.lua
 UI\Options\QoL.lua [AllowLoadGameType standard]
 UI\AnchorWindow.lua
 Timeline.lua
+UI\Search.lua
+UI\ScopedSearch.lua
+UI\EditMode.lua
+UI\EditModeElements.lua
 
 NSUI.lua

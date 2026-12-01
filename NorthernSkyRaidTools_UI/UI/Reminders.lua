@@ -1,5 +1,7 @@
 local addonId = "NorthernSkyRaidTools"
 local NSI = _G.NorthernSkyRaidTools
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 local DF = _G["DetailsFramework"]
 local L = DF.Language.GetLanguageTable(addonId)
 
@@ -87,13 +89,13 @@ function NSI:SpawnPreviewReminders()
         TTS = false,
         isAnchorPreview = true,
     }
-    self:DisplayReminder(self:CreateReminder(info1, true))
-    self:DisplayReminder(self:CreateReminder(info2, true))
-    self:DisplayReminder(self:CreateReminder(info3, true))
-    self:DisplayReminder(self:CreateReminder(info4, true))
-    self:DisplayReminder(self:CreateReminder(info5, true))
-    self:DisplayReminder(self:CreateReminder(info6, true))
-    self:DisplayReminder(self:CreateReminder(info7, true))
+    -- In the layout editor the player can hide reminder types ("reminder_icon", ...).
+    local hidden = self.LayoutEditorActive and NSRT.NSUI and NSRT.NSUI.editMode and NSRT.NSUI.editMode.hidden
+    for _, info in ipairs({ info1, info2, info3, info4, info5, info6, info7 }) do
+        if not (hidden and hidden["reminder_" .. info.DisplayType:lower()]) then
+            self:DisplayReminder(self:CreateReminder(info, true))
+        end
+    end
     local loopInterval = 8
     if self.PreviewTicker then self.PreviewTicker:Cancel() end
     self.PreviewTicker = C_Timer.NewTicker(loopInterval, function()
@@ -105,78 +107,10 @@ function NSI:SpawnPreviewReminders()
     self:UpdateExistingFrames()
 end
 
+-- The anchors now live in the layout editor (UI/EditMode.lua); this keeps the old entry
+-- point for the header button and the options buttons.
 function NSI:TogglePreviewMode()
-    -- If already in preview, stop it
-    if self.IsInPreview then
-        if self.PreviewTicker then
-            self.PreviewTicker:Cancel()
-            self.PreviewTicker = nil
-        end
-        self.IsInPreview = false
-        self:HideAllReminders()
-        for _, v in ipairs({"IconMover", "BarMover", "TextMover", "CircleMover", "DebuffOverviewMover"}) do
-            if self[v] then
-                self[v]:StopMovingOrSizing()
-            end
-            self:MakeDraggable(self[v], nil, false)
-        end
-        if self.PreviewBar then self.PreviewBar:Hide() end
-        NSUI:Show()
-        return
-    end
-
-    local allMovers = {"IconMover", "BarMover", "TextMover", "CircleMover", "DebuffOverviewMover"}
-    local allSettings = {
-        IconMover = NSRT.ReminderSettings.IconSettings,
-        BarMover = NSRT.ReminderSettings.BarSettings,
-        TextMover = NSRT.ReminderSettings.TextSettings,
-        CircleMover = NSRT.ReminderSettings.CircleSettings,
-        DebuffOverviewMover = NSRT.ReminderSettings.DebuffOverviewSettings,
-    }
-
-    -- Build the floating preview bar once
-    if not self.PreviewBar then
-        local bar = CreateFrame("Frame", "NSRTPreviewBar", UIParent, "BackdropTemplate")
-        bar:SetSize(230, 30)
-        bar:SetPoint("TOP", UIParent, "TOP", 0, -150)
-        bar:SetFrameStrata("DIALOG")
-        bar:SetFrameLevel(100)
-        bar:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8x8",
-            edgeFile = "Interface\\Buttons\\WHITE8x8",
-            edgeSize = 1,
-        })
-        bar:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-        bar:SetBackdropBorderColor(1, 0.55, 0, 1)
-
-        local lbl = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        lbl:SetPoint("LEFT", bar, "LEFT", 10, 0)
-        lbl:SetText(NSI:Loc("Preview Mode"))
-        lbl:SetTextColor(1, 0.75, 0.2, 1)
-
-        local exitBtn = CreateFrame("Button", nil, bar)
-        exitBtn:SetSize(70, 22)
-        exitBtn:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
-        exitBtn:SetNormalFontObject("GameFontNormalSmall")
-        exitBtn:SetText(NSI:Loc("Exit Preview"))
-        exitBtn:GetFontString():SetTextColor(0.9, 0.3, 0.3)
-        exitBtn:SetScript("OnEnter", function(b) b:GetFontString():SetTextColor(1, 0.1, 0.1) end)
-        exitBtn:SetScript("OnLeave", function(b) b:GetFontString():SetTextColor(0.9, 0.3, 0.3) end)
-        exitBtn:SetScript("OnClick", function() NSI:TogglePreviewMode() end)
-
-        bar:Hide()
-        self.PreviewBar = bar
-    end
-
-    -- Start preview
-    self.IsInPreview = true
-    for _, v in ipairs(allMovers) do
-        self:MakeDraggable(self[v], allSettings[v], true)
-    end
-
-    self:SpawnPreviewReminders()
-    self.PreviewBar:Show()
-    NSUI:Hide()
+    if NSI.UI.EditMode then NSI.UI.EditMode.Toggle() end
 end
 
 -- ============================================================================
@@ -204,7 +138,7 @@ local function ImportReminderString(name, IsUpdate)
             self:SetFocus()
         end)
     end
-    NSI:SetUIFont(popup.test_string_text_box.editbox, 13, "OUTLINE")
+    NSI:SetUIFont(popup.test_string_text_box.editbox, "label")
     popup.test_string_text_box:SetText(name and NSRT.Reminders[name] or "")
     popup.test_string_text_box:SetFocus()
     local importtext = IsUpdate and "Update" or "Import"
@@ -272,7 +206,7 @@ local function ImportPersonalReminderString(name, IsUpdate)
             self:SetFocus()
         end)
     end
-    NSI:SetUIFont(popup.test_string_text_box.editbox, 13, "OUTLINE")
+    NSI:SetUIFont(popup.test_string_text_box.editbox, "label")
     popup.test_string_text_box:SetText(name and NSRT.PersonalReminders[name] or "")
     popup.test_string_text_box:SetFocus()
     local importtext = IsUpdate and NSI:Loc("Update") or NSI:Loc("Import")
@@ -327,7 +261,10 @@ local function BuildReminderScreen(personal, parentFrame)
     local activeKey = personal and "ActivePersonalReminder" or "ActiveReminder"
     local storeKey = personal and "PersonalReminders" or "Reminders"
     local screenName = personal and "NSUIPersonalReminderScreen" or "NSUISharedReminderScreen"
-    local titleText = personal and NSI:Loc("|cFF00FFFFPersonal|r Reminders") or NSI:Loc("|cFF00FFFFShared|r Reminders")
+    local function MakeTitleText()
+        return NSI.UI.Style.Tint(NSI:Loc(personal and "|cFF00FFFFPersonal|r Reminders" or "|cFF00FFFFShared|r Reminders"))
+    end
+    local titleText = MakeTitleText()
 
     -- Main container: use the provided tab frame, or create a standalone floating frame
     local screen
@@ -338,7 +275,7 @@ local function BuildReminderScreen(personal, parentFrame)
         if contentHeight == 0 then contentHeight = tab_content_height end
     else
         local contentArea = NSUI.ContentArea
-        screen = CreateFrame("Frame", screenName, NSUI, "BackdropTemplate")
+        screen = NSI.UI.Pixel.CreateBoxFrame("Frame", screenName, NSUI)
         screen:SetPoint("TOPLEFT", contentArea, "TOPLEFT", 0, 0)
         screen:SetPoint("BOTTOMRIGHT", contentArea, "BOTTOMRIGHT", 0, 0)
         screen:SetFrameLevel(NSUI:GetFrameLevel() + 20)
@@ -359,7 +296,7 @@ local function BuildReminderScreen(personal, parentFrame)
 
     -- Title
     local title = screen:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(title, 16, "OUTLINE")
+    NSI:SetUIFont(title, "title")
     title:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY)
     title:SetText(titleText)
 
@@ -371,7 +308,7 @@ local function BuildReminderScreen(personal, parentFrame)
     if not personal then
         -- Forward-declare so the callback closure can reference recvBtn
         local recvBtn
-        recvBtn = CreateButton(screen, "|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r", function()
+        recvBtn = CreateButton(screen, NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r", function()
             if screen.RefreshReceivedNote then screen.RefreshReceivedNote(true) end
         end, leftWidth - pad * 2, 22)
         recvBtn:SetLocaleKey("Received:", function()
@@ -379,11 +316,11 @@ local function BuildReminderScreen(personal, parentFrame)
             if content and content ~= "" and content ~= " " then
                 local name = NSRT.ActiveReminder
                 if name and name ~= "" then
-                    return "|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. name .. "|r"
+                    return NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. name .. "|r"
                 end
-                return "|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. NSI:Loc("Active Note") .. "|r"
+                return NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. NSI:Loc("Active Note") .. "|r"
             end
-            return "|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r"
+            return NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r"
         end)
         recvBtn:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 46)
         recvBtn.labelFrame:ClearAllPoints()
@@ -424,9 +361,9 @@ local function BuildReminderScreen(personal, parentFrame)
             if hasNote then
                 local name = NSRT.ActiveReminder
                 if name and name ~= "" then
-                    recvBtn:SetText("|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. name .. "|r")
+                    recvBtn:SetText(NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. name .. "|r")
                 else
-                    recvBtn:SetText("|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. NSI:Loc("Active Note") .. "|r")
+                    recvBtn:SetText(NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFFFFFFFF" .. NSI:Loc("Active Note") .. "|r")
                 end
                 -- Green border always when a note is loaded; fill only when viewing
                 recvBtn.frame:SetBackdropBorderColor(0, 1, 0, 1)
@@ -434,7 +371,7 @@ local function BuildReminderScreen(personal, parentFrame)
                     recvBtn.frame:SetBackdropColor(0.06, 0.06, 0.06, 0.8)
                 end
             else
-                recvBtn:SetText("|cFF00FFFF" .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r")
+                recvBtn:SetText(NSI.UI.Style.AccentCode() .. NSI:Loc("Received:") .. "|r |cFF888888" .. NSI:Loc("None") .. "|r")
                 screen.viewingReceivedNote = false
                 recvBtn.frame:SetBackdropColor(0.06, 0.06, 0.06, 0.8)
                 recvBtn.frame:SetBackdropBorderColor(0, 0, 0, 0)
@@ -593,7 +530,7 @@ local function BuildReminderScreen(personal, parentFrame)
     local nameEntry = DF:CreateTextEntry(screen, function() end, nameEntryW, 22, nil, screenName .. "NameEntry", nil,
         options_dropdown_template)
     nameEntry:SetPoint("TOPLEFT", diffDropdown.widget, "TOPRIGHT", metaGap, 0)
-    NSI:SetUIFont(nameEntry.editbox, 14, "OUTLINE")
+    NSI:SetUIFont(nameEntry.editbox, "body")
     screen.nameEntry = nameEntry
 
     -- Jumps straight to this note in the Timeline (opening it if needed) — mirrors
@@ -613,8 +550,8 @@ local function BuildReminderScreen(personal, parentFrame)
 
     if personal then
         local specLabel = DF:CreateLabel(screen, NSI:Loc("Auto-load specialization:"), 12)
-        NSI:SetUIFont(specLabel.widget, 12)
-        specLabel.widget:SetTextColor(1, 1, 1, 1)
+        NSI:SetUIFont(specLabel.widget, "small")
+        specLabel.widget:SetTextColor(unpack(STYLE.text_color))
         specLabel:SetPoint("TOPLEFT", screen, "TOPLEFT", editorLeft, topY - 31)
         local function BuildSpecOptions()
             local options = {
@@ -749,7 +686,7 @@ local function BuildReminderScreen(personal, parentFrame)
     screen.editor = editor
 
     local function UpdateEditorFont()
-        NSI:SetUIFont(editor.editbox, 14, "OUTLINE")
+        NSI:SetUIFont(editor.editbox, "body")
     end
 
     -- ====================================================================
@@ -887,7 +824,7 @@ local function BuildReminderScreen(personal, parentFrame)
 
     local function ShowDeleteConfirm(toDelete)
         if not toDelete then return end
-        local popup = DF:CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Deletion"), "NSRTDeleteReminderConfirm")
+        local popup = NSI.UI.Pixel.CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Deletion"), "NSRTDeleteReminderConfirm")
         popup:SetFrameStrata("FULLSCREEN_DIALOG")
         popup:SetPoint("CENTER")
         local label = DF:CreateLabel(popup, string.format(NSI:Loc("Delete \"%s\"?"), toDelete), 12, "orange")
@@ -944,9 +881,9 @@ local function BuildReminderScreen(personal, parentFrame)
 
         -- "Received X ago" label – bottom-right of editor, visible only while viewing received note
         local recvTimeLabel = screen:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(recvTimeLabel, 11, "")
+        NSI:SetUIFont(recvTimeLabel, "tiny", "")
         recvTimeLabel:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -25, 14)
-        recvTimeLabel:SetTextColor(0.55, 0.55, 0.55, 1)
+        recvTimeLabel:SetTextColor(unpack(STYLE.text_muted))
         recvTimeLabel:Hide()
 
         local function UpdateRecvTimeLabel()
@@ -954,9 +891,9 @@ local function BuildReminderScreen(personal, parentFrame)
                 local elapsed = GetTime() - NSI.ReminderReceivedTime
                 local txt
                 if elapsed < 60 then
-                    txt = string.format(NSI:Loc("|cFF00FFFFReceived|r %ds ago"), math.floor(elapsed))
+                    txt = string.format(NSI.UI.Style.Tint(NSI:Loc("|cFF00FFFFReceived|r %ds ago")), math.floor(elapsed))
                 else
-                    txt = string.format(NSI:Loc("|cFF00FFFFReceived|r %dm ago"), math.floor(elapsed / 60))
+                    txt = string.format(NSI.UI.Style.Tint(NSI:Loc("|cFF00FFFFReceived|r %dm ago")), math.floor(elapsed / 60))
                 end
                 recvTimeLabel:SetText(txt)
                 recvTimeLabel:Show()
@@ -1008,7 +945,7 @@ local function BuildReminderScreen(personal, parentFrame)
     ClearButton:SetPoint("LEFT", ImportButton.frame, "RIGHT", listButtonGap, 0)
 
     local DeleteAllButton = CreateLocalizedButton(screen, "Delete All", function()
-        local popup = DF:CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Clear All"), "NSRTClearAllConfirm")
+        local popup = NSI.UI.Pixel.CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Clear All"), "NSRTClearAllConfirm")
         popup:SetFrameStrata("FULLSCREEN_DIALOG")
         popup:SetPoint("CENTER")
         local label = DF:CreateLabel(popup, NSI:Loc("Delete ALL reminders?"), 12, "orange")
@@ -1060,6 +997,10 @@ local function BuildReminderScreen(personal, parentFrame)
         end
         screen.scrollbox:Refresh()
     end
+    NSI.UI.Style.OnAccentRefresh(screen, function()
+        titleText = MakeTitleText()
+        ApplyBossFilter()
+    end)
 
     local function BuildBossFilterOptions()
         local options = {
@@ -1207,29 +1148,29 @@ local function BuildReminderScreen(personal, parentFrame)
                 line:SetBackdropBorderColor(0, 1, 0, 1)
                 line.__background:SetVertexColor(0, 1, 0)
                 line.__background:SetAlpha(1)
-                line.nameLabel:SetTextColor(1, 1, 1)
+                line.nameLabel:SetTextColor(unpack(STYLE.text_color))
             elseif isActive then
                 line:SetBackdropBorderColor(1, 0.8, 0, 1)
                 line.__background:SetVertexColor(1, 0.8, 0)
                 line.__background:SetAlpha(1)
-                line.nameLabel:SetTextColor(1, 1, 1)
+                line.nameLabel:SetTextColor(unpack(STYLE.text_color))
             elseif line.name == screen.selectedName then
                 line:SetBackdropBorderColor(0.3, 0.5, 1, 1)
                 line.__background:SetVertexColor(100/255, 100/255, 100/255)
                 line.__background:SetAlpha(0.60)
-                line.nameLabel:SetTextColor(1, 1, 1)
+                line.nameLabel:SetTextColor(unpack(STYLE.text_color))
             else
                 line:SetBackdropBorderColor(0, 0, 0, 1)
                 line.__background:SetVertexColor(100/255, 100/255, 100/255)
                 line.__background:SetAlpha(0.60)
-                line.nameLabel:SetTextColor(0.85, 0.85, 0.85)
+                line.nameLabel:SetTextColor(unpack(STYLE.text_soft))
             end
         end
     end
 
     local function createLineFunc(self, index)
         local parent = self
-        local line = CreateFrame("Button", "$parentLine" .. index, self, "BackdropTemplate")
+        local line = NSI.UI.Pixel.CreateBoxFrame("Button", "$parentLine" .. index, self)
         line:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -((index - 1) * self.LineHeight) - 1)
         line:SetSize(self:GetWidth() - 2, self.LineHeight)
         DF:ApplyStandardBackdrop(line)
@@ -1245,7 +1186,7 @@ local function BuildReminderScreen(personal, parentFrame)
 
         -- Name label (click line to select)
         line.nameLabel = line:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(line.nameLabel, 14, "")
+        NSI:SetUIFont(line.nameLabel, "body", "")
         line.nameLabel:SetPoint("LEFT", line, "LEFT", 4, 0)
         line.nameLabel:SetPoint("RIGHT", line, "RIGHT", -38, 0)
         line.nameLabel:SetJustifyH("LEFT")
@@ -1274,7 +1215,7 @@ local function BuildReminderScreen(personal, parentFrame)
         line.deleteButton:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
         line.deleteButton:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
         line.deleteButton:GetNormalTexture():SetDesaturated(true)
-        line.deleteButton:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
+        line.deleteButton:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
         line.deleteButton:SetScript("OnClick", function()
             ShowDeleteConfirm(line.name)
         end)
@@ -1365,9 +1306,10 @@ local function BuildReminderScreen(personal, parentFrame)
     end
 
     local scrollbox = DF:CreateScrollBox(screen, "$parentReminderScrollBox", refresh, {},
-        leftWidth - (pad * 2), scrollHeight, scrollLines, lineHeight, createLineFunc)
+        leftWidth - (pad * 2), scrollHeight, scrollLines, lineHeight, createLineFunc, true)   -- true: line count follows the height
     screen.scrollbox = scrollbox
     scrollbox:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, listTop)
+    scrollbox:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, 40)   -- above the Create Note button
     scrollbox.MasterRefresh = MasterRefresh
     DF:ReskinSlider(scrollbox)
     scrollbox.__background:SetVertexColor(63/255, 63/255, 63/255)

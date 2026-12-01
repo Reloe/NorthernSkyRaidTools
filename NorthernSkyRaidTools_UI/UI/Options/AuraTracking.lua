@@ -1,6 +1,7 @@
 local addonId = "NorthernSkyRaidTools"
 local NSI = _G.NorthernSkyRaidTools
-local DF = _G["DetailsFramework"]
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 
 local Core                     = NSI.UI.Core
 local NSUI                     = Core.NSUI
@@ -191,83 +192,23 @@ local function EntryIcon(settingsKey, settings)
     return DEFAULT_ICON
 end
 
-local auraTrackingExportPopup
-local auraTrackingImportPopup
-
 local function ShowAuraTrackingExportPopup(text, label)
-    if not auraTrackingExportPopup then
-        auraTrackingExportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. NSI:Loc("Export Aura Tracking") .. "|r",
-            "NSRTAuraTrackingExportPopup", { UseScaleBar = false })
-        auraTrackingExportPopup:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        auraTrackingExportPopup:SetFrameLevel(100)
-
-        auraTrackingExportPopup.infoLabel = auraTrackingExportPopup:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(auraTrackingExportPopup.infoLabel, 13, "")
-        auraTrackingExportPopup.infoLabel:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraTrackingExportPopup.infoLabel:SetPoint("TOPLEFT", auraTrackingExportPopup, "TOPLEFT", 10, -30)
-
-        auraTrackingExportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraTrackingExportPopup, 280, 80, nil,
-            "NSRTAuraTrackingExportPopupTextBox", "$parentTextBox")
-        auraTrackingExportPopup.textbox:SetPoint("TOPLEFT", auraTrackingExportPopup, "TOPLEFT", 10, -50)
-        auraTrackingExportPopup.textbox:SetPoint("BOTTOMRIGHT", auraTrackingExportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraTrackingExportPopup.textbox)
-        DF:ReskinSlider(auraTrackingExportPopup.textbox.scroll)
-        auraTrackingExportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraTrackingExportPopup.textbox.editbox, 13, "OUTLINE")
-
-        local doneBtn = CreateLocalizedButton(auraTrackingExportPopup, "Done", function()
-            auraTrackingExportPopup:Hide()
-        end, 280, 20)
-        doneBtn:SetPoint("BOTTOM", auraTrackingExportPopup, "BOTTOM", 0, 10)
-    end
-
-    auraTrackingExportPopup.infoLabel:SetText(label or "")
-    auraTrackingExportPopup.textbox:SetText(text or "")
-    auraTrackingExportPopup.textbox:SetFocus()
-    auraTrackingExportPopup:Show()
+    NSI.UI.Components.CreateTextBoxDialog("AuraTrackingExport", NSI.UI.Style.AccentCode() .. NSI:Loc("Export Aura Tracking") .. "|r", { readOnly = true }):Open(text or "", label)
 end
 
 local function ShowAuraTrackingImportPopup(onImport)
-    if not auraTrackingImportPopup then
-        auraTrackingImportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. NSI:Loc("Import Aura Tracking") .. "|r",
-            "NSRTAuraTrackingImportPopup", { UseScaleBar = false })
-        auraTrackingImportPopup:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        auraTrackingImportPopup:SetFrameLevel(100)
-
-        auraTrackingImportPopup.statusLabel = auraTrackingImportPopup:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(auraTrackingImportPopup.statusLabel, 13, "")
-        auraTrackingImportPopup.statusLabel:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraTrackingImportPopup.statusLabel:SetPoint("TOPLEFT", auraTrackingImportPopup, "TOPLEFT", 10, -30)
-
-        auraTrackingImportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraTrackingImportPopup, 280, 80, nil,
-            "NSRTAuraTrackingImportPopupTextBox", "$parentTextBox")
-        auraTrackingImportPopup.textbox:SetPoint("TOPLEFT", auraTrackingImportPopup, "TOPLEFT", 10, -50)
-        auraTrackingImportPopup.textbox:SetPoint("BOTTOMRIGHT", auraTrackingImportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraTrackingImportPopup.textbox)
-        DF:ReskinSlider(auraTrackingImportPopup.textbox.scroll)
-        auraTrackingImportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraTrackingImportPopup.textbox.editbox, 13, "OUTLINE")
-
-        local importBtn = CreateLocalizedButton(auraTrackingImportPopup, "Import", function()
-            local success, imported = NSI:ImportAuraTrackingString(auraTrackingImportPopup.textbox:GetText())
-            if success then
-                auraTrackingImportPopup:Hide()
-                print("|cFF00FFFFNSRT:|r " .. string.format(NSI:Loc("Imported %d Aura Tracking display(s)."), imported or 0))
-                if auraTrackingImportPopup.onImport then
-                    auraTrackingImportPopup.onImport()
-                end
-            else
-                auraTrackingImportPopup.statusLabel:SetText("|cFFFF0000" .. NSI:Loc("Invalid Aura Tracking import string.") .. "|r")
-            end
-        end, 280, 20)
-        importBtn:SetPoint("BOTTOM", auraTrackingImportPopup, "BOTTOM", 0, 10)
-    end
-
-    auraTrackingImportPopup.onImport = onImport
-    auraTrackingImportPopup.statusLabel:SetText(NSI:Loc("Paste an Aura Tracking export string below and click Import."))
-    auraTrackingImportPopup.textbox:SetText("")
-    auraTrackingImportPopup.textbox:SetFocus()
-    auraTrackingImportPopup:Show()
+    local dialog = NSI.UI.Components.CreateTextBoxDialog("AuraTrackingImport", NSI.UI.Style.AccentCode() .. NSI:Loc("Import Aura Tracking") .. "|r",
+        { okText = NSI:Loc("Import"), cancelText = NSI:Loc("Cancel") })
+    dialog:Open("", NSI:Loc("Paste an Aura Tracking export string below and click Import."), function(text, d)
+        local success, imported = NSI:ImportAuraTrackingString(text)
+        if success then
+            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Imported %d Aura Tracking display(s)."), imported or 0))
+            if onImport then onImport() end
+            return true
+        end
+        d:SetStatus(NSI:Loc("Invalid Aura Tracking import string."), true)
+        return false
+    end)
 end
 
 local function ClassColor(class)
@@ -368,23 +309,17 @@ local function BuildAuraTrackingUI(screen)
 
     -- ── Left: title / search ────────────────────────────────────────────────
     local title = screen:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(title, 16, "OUTLINE")
+    NSI:SetUIFont(title, "title")
     title:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY)
-    title:SetText(NSI:Loc("|cFF00FFFFAura|r Tracking"))
+    title:SetText(NSI.UI.Style.Tint(NSI:Loc("|cFF00FFFFAura|r Tracking")))
+    NSI.UI.Style.TrackAccentText(title)
 
-    local searchEntry = CreateTextEntry(screen, nil, nil, nil, leftWidth - pad * 2, 22, nil, nil, nil, "NSUIAuraTrackSearch")
-    searchEntry:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 24)
-    local searchHint = searchEntry.editBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    searchHint:SetText("|TInterface\\Common\\UI-Searchbox-Icon:16:16:0:-2|t  " .. NSI:Loc("Search..."))
-    searchHint:SetPoint("LEFT", searchEntry.editBox, "LEFT", 2, 0)
-    searchHint:SetTextColor(0.5, 0.5, 0.5, 0.6)
-    NSI:SetUIFont(searchHint, 14, "")
-    local function UpdateSearchHint(eb) searchHint:SetShown(eb:GetText() == "" and not eb:HasFocus()) end
-    searchEntry.editBox:SetScript("OnTextChanged", function(self)
-        searchText = self:GetText(); UpdateSearchHint(self); RebuildList()
+    -- list filter: narrows the entries you can select from
+    local searchEntry = NSI.UI.Components.CreateSearchBox(screen, leftWidth - pad * 2, 22, "NSUIAuraTrackSearch", function(text)
+        searchText = text
+        RebuildList()
     end)
-    searchEntry.editBox:HookScript("OnEditFocusGained", function(self) UpdateSearchHint(self) end)
-    searchEntry.editBox:HookScript("OnEditFocusLost",   function(self) UpdateSearchHint(self) end)
+    searchEntry:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 24)
 
     local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Enable All Built-in Boss Trackings"), function()
         return NSRT.AuraTrackingSettings.UseBuiltinAuraTrackings
@@ -392,7 +327,7 @@ local function BuildAuraTrackingUI(screen)
         NSI:SetUseBuiltinAuraTrackings(enabled)
     end, leftWidth - pad * 2, 22, "NSUIAuraTrackUseBuiltins", NSI:Loc("Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."))
     useBuiltinsCheckbox:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 50)
-    NSI:SetUIFont(useBuiltinsCheckbox.label, 11, "")
+    NSI:SetUIFont(useBuiltinsCheckbox.label, "tiny", "")
 
     -- ── Left: bottom buttons ────────────────────────────────────────────────
     local createBtn = CreateLocalizedButton(screen, "Create Aura", function()
@@ -427,24 +362,24 @@ local function BuildAuraTrackingUI(screen)
     local listW        = leftWidth - pad * 2
 
     local listScroll = CreateFrame("ScrollFrame", "NSUIAuraTrackListScroll", screen, "UIPanelScrollFrameTemplate")
-    listScroll:SetSize(listW, scrollHeight)
+    NSI.UI.Components.EnableSmoothScroll(listScroll)
+    listScroll:SetWidth(listW)
     listScroll:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, scrollTop)
+    listScroll:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, pad + 78)   -- grows with the window
     ReskinScrollbar(listScroll)
 
-    local listChild = CreateFrame("Frame", nil, listScroll, "BackdropTemplate")
+    local listChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, listScroll)
     listChild:SetSize(listW, 1)
     listChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    listChild:SetBackdropColor(0.04, 0.04, 0.04, 0.6)
+    listChild:SetBackdropColor(unpack(STYLE.surface_inset_soft))
     listScroll:SetScrollChild(listChild)
 
     local entryRows, headerRows = {}, {}
 
     local function CreateEntryRow()
-        local row = CreateFrame("Button", nil, listChild, "BackdropTemplate")
+        local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
         row:SetSize(listChild:GetWidth(), lineHeight)
-        DF:ApplyStandardBackdrop(row)
-        row.__background:SetVertexColor(0.4, 0.4, 0.4)
-        row.__background:SetAlpha(0.5)
+        NSI.UI.Components.StyleRow(row)
 
         local cb = CreateCheckButton(row, "", nil, nil, 14, 14)
         cb:SetPoint("LEFT", row, "LEFT", 3, 0)
@@ -456,7 +391,7 @@ local function BuildAuraTrackingUI(screen)
         row.icon:SetTexCoord(0.09, 0.91, 0.09, 0.91)
 
         row.name = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.name, 13, "")
+        NSI:SetUIFont(row.name, "label", "")
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -34, 0)
         row.name:SetJustifyH("LEFT")
@@ -482,7 +417,7 @@ local function BuildAuraTrackingUI(screen)
         row.deleteBtn:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
         row.deleteBtn:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
         row.deleteBtn:GetNormalTexture():SetDesaturated(true)
-        row.deleteBtn:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
+        row.deleteBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
         row.deleteBtn:Hide()
 
         row:EnableMouse(true)
@@ -491,28 +426,26 @@ local function BuildAuraTrackingUI(screen)
     end
 
     local function CreateHeaderRow()
-        local row = CreateFrame("Button", nil, listChild, "BackdropTemplate")
+        local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
         row:SetSize(listChild:GetWidth(), lineHeight)
-        DF:ApplyStandardBackdrop(row)
-        row.__background:SetVertexColor(0.05, 0.30, 0.40)
-        row.__background:SetAlpha(0.90)
+        NSI.UI.Components.StyleRow(row, STYLE.selected_fill)
 
         row.arrow = row:CreateTexture(nil, "OVERLAY")
         row.arrow:SetSize(12, 12)
         row.arrow:SetPoint("LEFT", row, "LEFT", 4, 0)
-        row.arrow:SetVertexColor(0.4, 0.85, 1, 1)
+        NSI.UI.Style.PaintAccent(row.arrow, "SetVertexColor", 1)
 
         row.name = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.name, 13, NSI:GetUIFontFlags())
-        row.name:SetTextColor(0.2, 0.85, 1, 1)
+        NSI:SetUIFont(row.name, "label")
+        NSI.UI.Style.PaintAccent(row.name, "SetTextColor", 1)
         row.name:SetPoint("LEFT", row, "LEFT", 20, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -34, 0)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
 
         row.count = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.count, 12, NSI:GetUIFontFlags())
-        row.count:SetTextColor(0.5, 0.5, 0.5, 1)
+        NSI:SetUIFont(row.count, "small")
+        row.count:SetTextColor(unpack(STYLE.text_hint))
         row.count:SetPoint("RIGHT", row, "RIGHT", -4, 0)
 
         row:EnableMouse(true)
@@ -596,39 +529,23 @@ local function BuildAuraTrackingUI(screen)
 
     -- ── Context menus ────────────────────────────────────────────────────────
     local function PromptNewGroup(onCreate)
-        StaticPopupDialogs["NSRT_AURATRACK_NEW_GROUP"] = {
-            text = NSI:Loc("Enter new group name:"), button1 = NSI:Loc("OK"), button2 = NSI:Loc("Cancel"),
-            hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true,
-            OnAccept = function(self)
-                local newName = self.EditBox:GetText()
-                if newName and newName ~= "" then NSI:AddAuraTrackingGroup(newName); if onCreate then onCreate(newName) end end
+        NSI.UI.Components.CreateInputDialog("AuraTrackNewGroup", NSI:Loc("New Group"), NSI:Loc("Enter new group name:"), {
+            onAccept = function(newName)
+                if newName == "" then return end
+                NSI:AddAuraTrackingGroup(newName)
+                if onCreate then onCreate(newName) end
             end,
-            EditBoxOnEnterPressed = function(self)
-                local parent = self:GetParent()
-                StaticPopupDialogs["NSRT_AURATRACK_NEW_GROUP"].OnAccept(parent); parent:Hide()
-            end,
-        }
-        StaticPopup_Show("NSRT_AURATRACK_NEW_GROUP")
+        })
     end
 
     local function PromptRenameGroup(groupName)
-        StaticPopupDialogs["NSRT_AURATRACK_RENAME_GROUP"] = {
-            text = NSI:Loc("Rename Group"), button1 = NSI:Loc("OK"), button2 = NSI:Loc("Cancel"),
-            hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true,
-            OnShow = function(self)
-                self.EditBox:SetText(groupName)
-                self.EditBox:HighlightText()
+        NSI.UI.Components.CreateInputDialog("AuraTrackRenameGroup", NSI:Loc("Rename Group"), NSI:Loc("Enter new group name:"), {
+            default = groupName,
+            onAccept = function(newName)
+                if newName == "" or newName == groupName then return end
+                NSI:RenameAuraTrackingGroup(groupName, newName)
             end,
-            OnAccept = function(self)
-                NSI:RenameAuraTrackingGroup(groupName, self.EditBox:GetText())
-            end,
-            EditBoxOnEnterPressed = function(self)
-                local parent = self:GetParent()
-                StaticPopupDialogs["NSRT_AURATRACK_RENAME_GROUP"].OnAccept(parent)
-                parent:Hide()
-            end,
-        }
-        StaticPopup_Show("NSRT_AURATRACK_RENAME_GROUP")
+        })
     end
 
     local function GetGroupPreviewKeys(groupName)
@@ -670,7 +587,7 @@ local function BuildAuraTrackingUI(screen)
             { type = "button", label = NSI:Loc("Disable All"), fnc = function() NSI:SetAuraTrackingGroupEnabled(groupName, false) end },
             { type = "button", label = NSI:Loc(groupPreviewLocked and "Unlock Group Preview" or "Lock Group Preview"), fnc = function() SetGroupPreviewLocked(groupName, not groupPreviewLocked) end },
             { type = "button", label = NSI:Loc("Export Group"), fnc = function()
-                ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingGroup(groupName), string.format(NSI:Loc("Exporting Aura Tracking group: |cFF00FFFF%s|r"), groupName))
+                ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingGroup(groupName), string.format(NSI.UI.Style.Tint(NSI:Loc("Exporting Aura Tracking group: |cFF00FFFF%s|r")), groupName))
             end },
         }
         if groupName ~= NSI.AuraTrackingMatrixGroup and canDuplicateGroup then
@@ -719,7 +636,7 @@ local function BuildAuraTrackingUI(screen)
         items[#items + 1] = { type = "button", label = s.pinned and NSI:Loc("Unpin") or NSI:Loc("Pin to Top"),
             fnc = function() NSI:SetAuraTrackingPinned(sk, not s.pinned) end }
         items[#items + 1] = { type = "button", label = NSI:Loc("Export"), fnc = function()
-            ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingEntry(sk), string.format(NSI:Loc("Exporting Aura Tracking display: |cFF00FFFF%s|r"), s.Name or NSI:Loc("Unnamed")))
+            ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingEntry(sk), string.format(NSI.UI.Style.Tint(NSI:Loc("Exporting Aura Tracking display: |cFF00FFFF%s|r")), s.Name or NSI:Loc("Unnamed")))
         end }
 
         if item.builtin then
@@ -738,7 +655,7 @@ local function BuildAuraTrackingUI(screen)
         end
         if not item.builtin or bossBuiltin then
             local groupSub = {
-                { type = "button", label = NSI:Loc("— No Group —"), fnc = function() NSI:SetAuraTrackingEntryGroup(sk, "") end },
+                { type = "button", label = NSI:Loc("\226\128\148 No Group \226\128\148"), fnc = function() NSI:SetAuraTrackingEntryGroup(sk, "") end },
             }
             for _, gname in ipairs(NSI:GetAuraTrackingGroups()) do
                 local gn = gname
@@ -763,7 +680,7 @@ local function BuildAuraTrackingUI(screen)
                 local sec = section
                 copySub[#copySub + 1] = { type = "button", label = NSI:Loc(sec), fnc = function()
                     NSI:CopyAuraTrackingSection(sk, sec)
-                    print("|cFF00FFFFNSRT:|r " .. string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
+                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
                 end }
             end
         end
@@ -778,7 +695,7 @@ local function BuildAuraTrackingUI(screen)
                     -- Jump to the pasted-into entry so the result is visible even
                     -- when it wasn't the one already open in the right panel.
                     SelectEntry(sk)
-                    print("|cFF00FFFFNSRT:|r " .. string.format(NSI:Loc("Pasted %s settings onto '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
+                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Pasted %s settings onto '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
                 end }
             end
         end
@@ -826,7 +743,7 @@ local function BuildAuraTrackingUI(screen)
 
                 local statSettings = NSRT.PlayerStatsDisplay
                 if isStatsSelected then
-                    row.__background:SetVertexColor(0, 1, 1); row.__background:SetAlpha(1)
+                    row.__background:SetVertexColor(Accent()); row.__background:SetAlpha(STYLE.selected_row_alpha)
                 else
                     row.__background:SetVertexColor(0.4, 0.4, 0.4); row.__background:SetAlpha(0.5)
                 end
@@ -866,7 +783,7 @@ local function BuildAuraTrackingUI(screen)
                 local settings = item.settings
                 local willLoad = NSI:EvaluateAuraTrackingLoad(settings, true)
                 if selectedKey == item.settingsKey then
-                    row.__background:SetVertexColor(0, 1, 1); row.__background:SetAlpha(1)
+                    row.__background:SetVertexColor(Accent()); row.__background:SetAlpha(STYLE.selected_row_alpha)
                 else
                     row.__background:SetVertexColor(0.4, 0.4, 0.4); row.__background:SetAlpha(willLoad and 0.5 or 0.2)
                 end
@@ -919,8 +836,8 @@ local function BuildAuraTrackingUI(screen)
     rightPanel:Hide()
 
     local nameLbl = rightPanel:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(nameLbl, 11, "")
-    nameLbl:SetTextColor(0.55, 0.55, 0.55, 1)
+    NSI:SetUIFont(nameLbl, "tiny", "")
+    nameLbl:SetTextColor(unpack(STYLE.text_muted))
     nameLbl:SetText(NSI:Loc("Aura Name"))
     nameLbl:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, 0)
 
@@ -931,15 +848,15 @@ local function BuildAuraTrackingUI(screen)
     nameEntry:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, -14)
 
     local groupLbl = rightPanel:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(groupLbl, 11, "")
-    groupLbl:SetTextColor(0.55, 0.55, 0.55, 1)
+    NSI:SetUIFont(groupLbl, "tiny", "")
+    groupLbl:SetTextColor(unpack(STYLE.text_muted))
     groupLbl:SetText(NSI:Loc("Group"))
     groupLbl:SetPoint("BOTTOMLEFT", nameEntry.frame, "BOTTOMRIGHT", 12, 22)
 
     local function BuildGroupItems()
         local s = selectedKey and NSI:GetAuraTrackingSettings(selectedKey)
         if not s or (s.builtin and not NSI.AuraTrackingBossBuiltins[s.builtin]) then return {} end
-        local items = { { label = NSI:Loc("— No Group —"), value = "", onclick = function()
+        local items = { { label = NSI:Loc("\226\128\148 No Group \226\128\148"), value = "", onclick = function()
             NSI:SetAuraTrackingEntryGroup(selectedKey, ""); groupDD:Refresh(); RebuildList()
         end } }
         for _, name in ipairs(NSI:GetAuraTrackingGroups()) do
@@ -957,7 +874,7 @@ local function BuildAuraTrackingUI(screen)
         local s = selectedKey and NSI:GetAuraTrackingSettings(selectedKey)
         if not s then return "" end
         if s.builtin and not NSI.AuraTrackingBossBuiltins[s.builtin] then return NSI:Loc(s.builtin == "AuraMatrix" and NSI.AuraTrackingMatrixGroup or NSI.AuraTrackingBuiltinGroup) end
-        return (s.group and s.group ~= "") and s.group or NSI:Loc("— No Group —")
+        return (s.group and s.group ~= "") and s.group or NSI:Loc("\226\128\148 No Group \226\128\148")
     end
     groupDD = CreateDropdown(rightPanel, nil, BuildGroupItems, GetGroupSelected, 130, 22, "NSUIAuraTrackGroupDD")
     groupDD:SetPoint("LEFT", nameEntry.frame, "RIGHT", 12, 0)
@@ -975,12 +892,13 @@ local function BuildAuraTrackingUI(screen)
 
     -- ── Inner tab bar ────────────────────────────────────────────────────────
     local tabBtns, tabFrames, tabScroll = {}, {}, {}
+    local tabHost = {}   -- inner tab -> WidgetHost (cached widget layouts, see Components)
     local activeTab = "Display"
     local tabRowY   = -44
     local contentY  = tabRowY - 24
 
     local sep = rightPanel:CreateTexture(nil, "ARTWORK")
-    sep:SetColorTexture(0.3, 0.3, 0.3, 0.8)
+    sep:SetColorTexture(unpack(STYLE.border_subtle))
     sep:SetHeight(1)
     sep:SetPoint("TOPLEFT",  rightPanel, "TOPLEFT",  0, tabRowY - 20)
     sep:SetPoint("TOPRIGHT", rightPanel, "TOPRIGHT", 0, tabRowY - 20)
@@ -1038,8 +956,8 @@ local function BuildAuraTrackingUI(screen)
 
     -- ── Fixed anchor row below the display type selector ────────────────────
     local anchorLbl = displayF:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(anchorLbl, 11, "")
-    anchorLbl:SetTextColor(1, 0.82, 0, 1)
+    NSI:SetUIFont(anchorLbl, "tiny", "")
+    anchorLbl:SetTextColor(unpack(STYLE.text_gold))
     anchorLbl:SetText(NSI:Loc("Anchor Frame"))
     anchorLbl:SetPoint("TOPLEFT", displayF, "TOPLEFT", 0, -displayTypeHeight)
 
@@ -1051,7 +969,7 @@ local function BuildAuraTrackingUI(screen)
             v = strtrim(tostring(v or ""))
             if v == "" then v = "UIParent" end
             if not NSI:IsValidAuraTrackingAnchorFrame(v) then
-                print("|cFF00FFFFNSRT:|r " .. NSI:Loc("Anchor frame not found."))
+                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Anchor frame not found."))
                 anchorEntry:SetValue(s.CustomAnchorFrame or "UIParent")
                 return
             end
@@ -1062,15 +980,15 @@ local function BuildAuraTrackingUI(screen)
     anchorEntry:SetPoint("TOPLEFT", displayF, "TOPLEFT", 0, -displayTypeHeight - 18)
 
     local attachLbl = displayF:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(attachLbl, 11, "")
-    attachLbl:SetTextColor(1, 0.82, 0, 1)
+    NSI:SetUIFont(attachLbl, "tiny", "")
+    attachLbl:SetTextColor(unpack(STYLE.text_gold))
     attachLbl:SetText(NSI:Loc("Attach to"))
     attachEntry = CreateTextEntry(displayF, nil,
         function() local s = selectedKey and NSI:GetAuraTrackingSettings(selectedKey); return s and s.AttachTo or "" end,
         function(widget, value)
             if not selectedKey then return end
             if not NSI:SetAuraTrackingAttachment(selectedKey, value) then
-                print("|cFF00FFFFNSRT:|r " .. NSI:Loc("Invalid Aura Tracking attachment."))
+                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Invalid Aura Tracking attachment."))
                 attachEntry:SetValue(NSI:GetAuraTrackingSettings(selectedKey).AttachTo or "")
                 return
             end
@@ -1503,121 +1421,24 @@ local function BuildAuraTrackingUI(screen)
         return defs
     end
 
-    -- Scrollbox-style Spell ID picker for the Trigger tab: an add-row (text
-    -- entry + button) followed by one row per tracked spell showing its
-    -- fetched icon/name, with an "x" to remove it. Rebuilt (via
-    -- RebuildCurrentTab) on every add/remove so the row count stays in sync.
-    local SPELL_ROW_H = 20
+    -- Spell ID picker for the Trigger tab: an add row (text entry + button)
+    -- followed by one row per tracked spell. The widget is cached and pooled
+    -- (see Components.CreateSpellIDList): switching entries re-points it at
+    -- the new key via `refresh`, and add/remove just refresh the tab.
     local function BuildSpellIDListWidget(key)
-        return { Type = "Custom", build = function(parent, width, wName)
-            local frame = CreateFrame("Frame", wName, parent)
-            frame:SetWidth(width)
-
-            local input = CreateTextEntry(frame, nil, nil, nil, width - 70, 22, nil, nil, nil,
-                wName and (wName .. "Input") or nil)
-            input:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-
-            local function AddFromInput()
-                local v = strtrim(input.editBox:GetText() or "")
-                if v == "" then return end
-                NSI:AddAuraTrackingSpellIDs(key, v)
-                input.editBox:SetText("")
-                RebuildList(); RebuildCurrentTab()
-            end
-            input.editBox:SetScript("OnEnterPressed", function(self) AddFromInput(); self:ClearFocus() end)
-
-            local addBtn = CreateLocalizedSubButton(frame, "Add", AddFromInput, 54,
-                wName and (wName .. "Add") or nil)
-            addBtn:SetPoint("LEFT", input.frame, "RIGHT", 6, 0)
-
-            local spellIDs = NSI:GetAuraTrackingSpellIDList(key)
-            local y = 30
-            for _, spellID in ipairs(spellIDs) do
-                local row = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-                row:SetSize(width, SPELL_ROW_H)
-                row:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
-                row:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-                row:SetBackdropColor(0.04, 0.04, 0.04, 0.6)
-                row.highlight = row:CreateTexture(nil, "BACKGROUND")
-                row.highlight:SetAllPoints()
-                row.highlight:SetColorTexture(0.08, 0.32, 0.40, 0.45)
-                row.highlight:Hide()
-                local function SetHovered(hovered)
-                    if hovered then
-                        row.highlight:Show()
-                    else
-                        row.highlight:Hide()
-                    end
-                end
-                row:EnableMouse(true)
-                row:SetScript("OnEnter", function() SetHovered(true) end)
-                row:SetScript("OnLeave", function() SetHovered(false) end)
-
-                local iconFrame = CreateFrame("Frame", nil, row)
-                iconFrame:SetSize(16, 16)
-                iconFrame:SetPoint("LEFT", row, "LEFT", 3, 0)
-                iconFrame:EnableMouse(true)
-
-                local icon = iconFrame:CreateTexture(nil, "ARTWORK")
-                icon:SetAllPoints()
-                icon:SetTexCoord(0.09, 0.91, 0.09, 0.91)
-
-                local label = row:CreateFontString(nil, "OVERLAY")
-                NSI:SetUIFont(label, 12, "")
-                label:SetPoint("LEFT", iconFrame, "RIGHT", 6, 0)
-                label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
-                label:SetJustifyH("LEFT")
-                label:SetWordWrap(false)
-
-                local spell = C_Spell.GetSpellInfo(spellID)
-                if spell then
-                    icon:SetTexture(spell.iconID or DEFAULT_ICON)
-                    label:SetText(spell.name .. "  |cFF808080(" .. spellID .. ")|r")
-                else
-                    icon:SetTexture(DEFAULT_ICON)
-                    label:SetText(NSI:Loc("|cFFFF4040Unknown spell|r") .. "  |cFF808080(" .. spellID .. ")|r")
-                end
-
-                iconFrame:SetScript("OnEnter", function(self)
-                    SetHovered(true)
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:SetSpellByID(spellID)
-                    if GameTooltip:NumLines() == 0 then
-                        GameTooltip:SetText("Spell ID: " .. spellID)
-                    end
-                    GameTooltip:Show()
-                end)
-                iconFrame:SetScript("OnLeave", function()
-                    GameTooltip:Hide()
-                end)
-
-                local removeBtn = CreateFrame("Button", nil, row)
-                removeBtn:SetSize(14, 14)
-                removeBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-                removeBtn:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-                removeBtn:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-                removeBtn:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
-                removeBtn:SetScript("OnEnter", function() SetHovered(true) end)
-                removeBtn:SetScript("OnClick", function()
-                    NSI:RemoveAuraTrackingSpellID(key, spellID)
-                    RebuildList(); RebuildCurrentTab()
-                end)
-
-                y = y + SPELL_ROW_H
-            end
-
-            if #spellIDs == 0 then
-                local empty = frame:CreateFontString(nil, "OVERLAY")
-                NSI:SetUIFont(empty, 12, "")
-                empty:SetTextColor(0.5, 0.5, 0.5, 1)
-                empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -y - 2)
-                empty:SetText(NSI:Loc("No spell IDs added yet."))
-                y = y + SPELL_ROW_H
-            end
-
-            frame:SetHeight(y)
-            return frame, y
-        end }
+        return { Type = "Custom", cacheId = "SpellIDList",
+            build = function(parent, width)
+                local list = NSI.UI.Components.CreateSpellIDList(parent, width, {
+                    getList     = function(listKey) return NSI:GetAuraTrackingSpellIDList(listKey) end,
+                    add         = function(listKey, text) NSI:AddAuraTrackingSpellIDs(listKey, text) end,
+                    remove      = function(listKey, spellID) NSI:RemoveAuraTrackingSpellID(listKey, spellID) end,
+                    onChange    = function() RebuildList(); RebuildCurrentTab() end,
+                    defaultIcon = DEFAULT_ICON,
+                })
+                list.frame.spellList = list
+                return list.frame, list:Refresh(key)
+            end,
+            refresh = function(frame) return frame.spellList:Refresh(key) end }
     end
 
     local function BuildTriggerDefs(s, key)
@@ -1810,10 +1631,6 @@ local function BuildAuraTrackingUI(screen)
             scrollPosition = 0
             resetTriggerScroll = false
         end
-        local previousScroll = tabScroll[activeTab]
-        if previousScroll then
-            previousScroll.frame:Hide()
-        end
         local topPad = 0
         local search = string.lower(displaySearchText)
         if activeTab == "Display" then
@@ -1831,96 +1648,122 @@ local function BuildAuraTrackingUI(screen)
             if showAttach then topPad = topPad + DISPLAY_TOP end
         end
         local defs = DEF_BUILDERS[activeTab](settings, selectedKey)
+        local isVisible
         if activeTab == "Display" and search ~= "" then
-            local filteredDefs = {}
+            -- Live filter: hide non-matching rows (and headers with no match) inside
+            -- the cached layout. Rebuilding per keystroke is what used to leak frames.
+            local visible = {}
             local currentHeader
-            local headerAdded = false
             for _, def in ipairs(defs) do
                 if def.Type == "Label" and def.highlight then
                     currentHeader = def
-                    headerAdded = false
                 else
                     local label = def.label and NSI:Loc(def.label) or ""
                     if string.find(string.lower(label), search, 1, true) then
-                        if currentHeader and not headerAdded then
-                            filteredDefs[#filteredDefs + 1] = currentHeader
-                            headerAdded = true
-                        end
-                        filteredDefs[#filteredDefs + 1] = def
+                        if currentHeader then visible[currentHeader] = true end
+                        visible[def] = true
                     end
                 end
             end
-            defs = filteredDefs
+            isVisible = function(def) return visible[def] end
         end
         local scrollObj = tabScroll[activeTab]
         if not scrollObj then
             scrollObj = CreateScrollBox(container, tabScrollW, tabContentH - topPad)
             tabScroll[activeTab] = scrollObj
-        else
-            scrollObj:SetSize(tabScrollW, tabContentH - topPad)
-            scrollObj.scrollChild:Hide()
-            local newScrollChild = CreateFrame("Frame", nil, scrollObj.frame)
-            newScrollChild:SetWidth(tabScrollW - 18)
-            newScrollChild:SetHeight(1)
-            scrollObj.frame:SetScrollChild(newScrollChild)
-            scrollObj.scrollChild = newScrollChild
-            scrollObj.frame:Show()
+            tabHost[activeTab] = NSI.UI.Components.CreateCardHost(scrollObj.scrollChild, scrollObj.scrollChild:GetWidth(), true)
         end
         scrollObj.frame:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -topPad)
-        local totalH = BuildWidgets(scrollObj.scrollChild, defs, scrollObj.scrollChild:GetWidth(), "NSRTAuraTrack" .. activeTab)
+        scrollObj.frame:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -(rightW - tabScrollW), 0)
+        scrollObj.frame:Show()
+        local totalH = tabHost[activeTab]:Apply(defs, isVisible)
         scrollObj.scrollChild:SetHeight(math.max(totalH, 1))
         scrollObj:UpdateScrollBar()
         scrollObj.frame:SetVerticalScroll(math.min(scrollPosition, math.max(0, scrollObj.scrollChild:GetHeight() - scrollObj.frame:GetHeight())))
-        tabScroll[activeTab] = scrollObj
     end
 
     -- ========================================================================
     -- Load tab (hand-rolled, EncounterAlerts-style collapsible sections)
     -- ========================================================================
     local loadF = tabFrames["Load"]
-    local NAMES_SEC_H = 180
-    local namesListH = 112
-    local loadScrollH = tabContentH - NAMES_SEC_H - 4
-    local loadScroll = CreateFrame("ScrollFrame", "NSUIAuraTrackLoadScroll", loadF, "UIPanelScrollFrameTemplate")
-    loadScroll:SetPoint("TOPLEFT", loadF, "TOPLEFT", 0, 0)
-    loadScroll:SetSize(tabScrollW, loadScrollH)
+    -- Same look as the Encounter Alerts Load tab: a "load conditions" card filling the tab
+    -- and a "Character Names" card at the bottom, each list in a bordered scroll box.
+    local Components = NSI.UI.Components
+    local CARD_PAD, CARD_GAP = Components.CardPad, Components.CardGap
+    local namesListH = 90
+    local namesContentH = 22 + 8 + namesListH
+
+    local namesCard = Components.CreateSectionCard(loadF, rightW, true)
+    namesCard.title:SetText(NSI:Loc("Character Names (no server name)"))
+    namesCard.content:SetHeight(namesContentH)
+    namesCard:SetHeight(namesCard.headerH + CARD_PAD * 2 + namesContentH)
+    namesCard:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, 0)
+    namesCard:SetPoint("BOTTOMRIGHT", loadF, "BOTTOMRIGHT", 0, 0)
+    namesCard.content:SetPoint("TOPRIGHT", namesCard, "TOPRIGHT", -CARD_PAD, -(namesCard.headerH + CARD_PAD))
+    local NAMES_SEC_H = namesCard:GetHeight() + CARD_GAP
+
+    local loadCard = Components.CreateSectionCard(loadF, rightW, true)
+    loadCard.title:SetText(NSI:Loc("Roles, Classes & Specs"))
+    loadCard:SetPoint("TOPLEFT", loadF, "TOPLEFT", 0, 0)
+    loadCard:SetPoint("BOTTOMRIGHT", loadF, "BOTTOMRIGHT", 0, NAMES_SEC_H)
+    loadCard.content:SetPoint("BOTTOMRIGHT", loadCard, "BOTTOMRIGHT", -CARD_PAD, CARD_PAD)
+
+    -- keep a list's scrollbar inside its box and draw a border, so it is clear the wheel
+    -- scrolls the list and not the window
+    local function StyleListBox(scrollFrame)
+        local bar = _G[scrollFrame:GetName() .. "ScrollBar"]
+        if bar then
+            bar:ClearAllPoints()
+            bar:SetPoint("TOPRIGHT", scrollFrame, "TOPRIGHT", 0, -16)
+            bar:SetPoint("BOTTOMRIGHT", scrollFrame, "BOTTOMRIGHT", 0, 16)
+        end
+        local borderFrame = CreateFrame("Frame", nil, scrollFrame)
+        borderFrame:SetAllPoints(scrollFrame)
+        borderFrame:SetFrameLevel(scrollFrame:GetFrameLevel() + 5)
+        borderFrame:EnableMouse(false)
+        NSI.UI.Style.PaintAccent(NSI.UI.Pixel.Border(borderFrame, { NSI.UI.Style.Accent(0.55) }), "SetBorderColor", 0.55)
+    end
+
+    local innerW = rightW - CARD_PAD * 2
+    local loadScroll = CreateFrame("ScrollFrame", "NSUIAuraTrackLoadScroll", loadCard.content, "UIPanelScrollFrameTemplate")
+    NSI.UI.Components.EnableSmoothScroll(loadScroll)
+    loadScroll:SetPoint("TOPLEFT", loadCard.content, "TOPLEFT", 0, 0)
+    loadScroll:SetPoint("BOTTOMRIGHT", loadCard.content, "BOTTOMRIGHT", 0, 0)
     loadScroll:EnableMouseWheel(true)
-    loadScroll:SetScript("OnMouseWheel", function(_, delta)
-        local bar = _G["NSUIAuraTrackLoadScrollScrollBar"]
-        if bar then local cur = bar:GetValue(); local mn, mx = bar:GetMinMaxValues(); bar:SetValue(math.max(mn, math.min(mx, cur - delta * 24))) end
-    end)
     ReskinScrollbar(loadScroll)
-    local loadChild = CreateFrame("Frame", nil, loadScroll, "BackdropTemplate")
-    loadChild:SetSize(tabScrollW - 18, 1)
+    StyleListBox(loadScroll)
+    local loadChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, loadScroll)
+    loadChild:SetSize(innerW - 18, 1)
     loadChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    loadChild:SetBackdropColor(0.04, 0.04, 0.04, 0.85)
+    loadChild:SetBackdropColor(unpack(STYLE.surface_inset))
     loadScroll:SetScrollChild(loadChild)
 
     local lockedEncounterLabel = loadChild:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(lockedEncounterLabel, 12, "")
+    NSI:SetUIFont(lockedEncounterLabel, "small", "")
     lockedEncounterLabel:SetPoint("TOPLEFT", loadChild, "TOPLEFT", 4, -2)
-    lockedEncounterLabel:SetTextColor(1, 0.82, 0, 1)
+    lockedEncounterLabel:SetTextColor(unpack(STYLE.text_gold))
     lockedEncounterLabel:Hide()
 
     local loadCollapsed = { Roles = true, Classes = true, Specs = true, Encounters = true, Difficulties = true }
-    local loadRowW = tabScrollW - 22
+    local loadRowW = innerW - 22
+    local namesRowW = innerW - 18   -- names list rows / child (the list has no inner indent)
     local hdrPool, chkPool = {}, {}
 
     local function MakeLoadHeader()
-        local btn = CreateFrame("Button", nil, loadChild, "BackdropTemplate")
+        local btn = NSI.UI.Pixel.CreateBoxFrame("Button", nil, loadChild)
         btn:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-        btn:SetBackdropColor(0.05, 0.30, 0.40, 0.9)
+        btn:SetBackdropColor(unpack(STYLE.selected_fill))
         btn:SetSize(loadRowW, 18)
         btn.arrow = btn:CreateTexture(nil, "OVERLAY")
         btn.arrow:SetSize(10, 10)
         btn.arrow:SetPoint("LEFT", btn, "LEFT", 2, 0)
-        btn.arrow:SetVertexColor(0.6, 0.6, 0.6, 1)
+        btn.arrow:SetVertexColor(unpack(STYLE.text_muted))
         btn.text = btn:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(btn.text, 11, "")
-        btn.text:SetTextColor(0.55, 0.55, 0.55, 1)
+        NSI:SetUIFont(btn.text, "tiny", "")
+        btn.text:SetTextColor(unpack(STYLE.text_muted))
         btn.text:SetPoint("LEFT", btn, "LEFT", 16, 0)
-        btn:SetScript("OnEnter", function() btn.text:SetTextColor(0.85, 0.85, 0.85, 1) end)
-        btn:SetScript("OnLeave", function() btn.text:SetTextColor(0.55, 0.55, 0.55, 1) end)
+        btn:SetScript("OnEnter", function() btn.text:SetTextColor(unpack(STYLE.text_soft)) end)
+        btn:SetScript("OnLeave", function() btn.text:SetTextColor(unpack(STYLE.text_muted)) end)
         btn:Hide()
         return btn
     end
@@ -1935,19 +1778,19 @@ local function BuildAuraTrackingUI(screen)
         hoverBg:EnableMouse(false)
         local hoverTex = hoverBg:CreateTexture(nil, "BACKGROUND")
         hoverTex:SetAllPoints()
-        hoverTex:SetColorTexture(0, 1, 1, 0.13)
+        NSI.UI.Style.PaintAccent(hoverTex, "SetColorTexture", 0.13)
         hoverBg:SetAlpha(0)
         row.hoverBg = hoverBg
-        row.box = CreateFrame("Frame", nil, row, "BackdropTemplate")
+        row.box = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, row)
         row.box:SetSize(12, 12)
         row.box:SetPoint("LEFT", row, "LEFT", 4, 0)
         row.box:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]], edgeFile = [[Interface\Buttons\WHITE8x8]], edgeSize = 1 })
-        row.box:SetBackdropColor(0.10, 0.10, 0.10, 0.9)
-        row.box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+        row.box:SetBackdropColor(unpack(STYLE.input_bg_color))
+        row.box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
         row.fill = row.box:CreateTexture(nil, "ARTWORK")
         row.fill:SetPoint("TOPLEFT", row.box, "TOPLEFT", 2, -2)
         row.fill:SetPoint("BOTTOMRIGHT", row.box, "BOTTOMRIGHT", -2, 2)
-        row.fill:SetColorTexture(0, 1, 1, 0.85)
+        NSI.UI.Style.PaintAccent(row.fill, "SetColorTexture", 0.85)
         row.fill:Hide()
         local lblFrame = CreateFrame("Frame", nil, row)
         row.labelFrame = lblFrame
@@ -1956,7 +1799,7 @@ local function BuildAuraTrackingUI(screen)
         lblFrame:SetPoint("RIGHT", row, "RIGHT", 0, 0)
         lblFrame:SetHeight(20)
         row.label = lblFrame:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.label, 12, "")
+        NSI:SetUIFont(row.label, "small", "")
         row.label:SetAllPoints(lblFrame)
         row.label:SetJustifyH("LEFT")
         row.label:SetJustifyV("MIDDLE")
@@ -1965,10 +1808,10 @@ local function BuildAuraTrackingUI(screen)
         row.icon:SetPoint("LEFT", row, "LEFT", 22, 0)
         row.icon:Hide()
         row:SetScript("OnEnter", function()
-            UIFrameFadeIn(hoverBg, 0.12, hoverBg:GetAlpha(), 1)
+            NSI.UI.Components.FadeTo(hoverBg, 1, 0.12)
         end)
         row:SetScript("OnLeave", function()
-            UIFrameFadeOut(hoverBg, 0.20, hoverBg:GetAlpha(), 0)
+            NSI.UI.Components.FadeTo(hoverBg, 0, 0.2)
         end)
         row:Hide()
         return row
@@ -1990,61 +1833,50 @@ local function BuildAuraTrackingUI(screen)
         return y + 20
     end
 
-    local namesLabel = loadF:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(namesLabel, 11, "")
-    namesLabel:SetTextColor(0.55, 0.55, 0.55, 1)
-    namesLabel:SetText(NSI:Loc("Character Names (no server name)"))
-    namesLabel:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, NAMES_SEC_H - 14)
-
-    local nameInput = CreateTextEntry(loadF, nil, nil, nil, loadRowW - 70, 20, nil, nil, nil, "NSUIAuraTrackNameInput")
-    nameInput:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, NAMES_SEC_H - 40)
+    local nameInput = CreateTextEntry(namesCard.content, nil, nil, nil, 180, 22, nil, nil, nil, "NSUIAuraTrackNameInput")
+    nameInput:SetPoint("TOPLEFT", namesCard.content, "TOPLEFT", 0, 0)
 
     local AddLoadName
-    local nameAddBtn = CreateLocalizedSubButton(loadF, "Add", function()
+    local nameAddBtn = CreateLocalizedSubButton(namesCard.content, "Add", function()
         if AddLoadName then
             AddLoadName()
         end
     end, 54, "NSUIAuraTrackNameAdd")
     nameAddBtn:SetPoint("LEFT", nameInput.frame, "RIGHT", 6, 0)
 
-    local namesScroll = CreateFrame("ScrollFrame", "NSUIAuraTrackNamesScroll", loadF, "UIPanelScrollFrameTemplate")
-    namesScroll:SetPoint("BOTTOMLEFT", loadF, "BOTTOMLEFT", 0, 0)
-    namesScroll:SetSize(loadRowW, namesListH)
+    local namesScroll = CreateFrame("ScrollFrame", "NSUIAuraTrackNamesScroll", namesCard.content, "UIPanelScrollFrameTemplate")
+    NSI.UI.Components.EnableSmoothScroll(namesScroll)
+    namesScroll:SetPoint("TOPLEFT", namesCard.content, "TOPLEFT", 0, -30)
+    namesScroll:SetPoint("TOPRIGHT", namesCard.content, "TOPRIGHT", 0, -30)
+    namesScroll:SetHeight(namesListH)
     namesScroll:EnableMouseWheel(true)
-    namesScroll:SetScript("OnMouseWheel", function(_, delta)
-        local bar = _G["NSUIAuraTrackNamesScrollScrollBar"]
-        if bar then
-            local cur = bar:GetValue()
-            local mn, mx = bar:GetMinMaxValues()
-            bar:SetValue(math.max(mn, math.min(mx, cur - delta * 24)))
-        end
-    end)
     ReskinScrollbar(namesScroll)
+    StyleListBox(namesScroll)
 
-    local namesChild = CreateFrame("Frame", nil, namesScroll, "BackdropTemplate")
-    namesChild:SetSize(loadRowW - 18, 1)
+    local namesChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, namesScroll)
+    namesChild:SetSize(namesRowW, 1)
     namesChild:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-    namesChild:SetBackdropColor(0.04, 0.04, 0.04, 0.85)
+    namesChild:SetBackdropColor(unpack(STYLE.surface_inset))
     namesScroll:SetScrollChild(namesChild)
 
     local nameRowPool = {}
     local function MakeNameRow()
         local row = CreateFrame("Frame", nil, namesChild)
-        row:SetSize(loadRowW - 18, 20)
+        row:SetSize(namesRowW, 20)
         row.bg = row:CreateTexture(nil, "BACKGROUND")
         row.bg:SetAllPoints()
         row.label = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.label, 12, "")
+        NSI:SetUIFont(row.label, "small", "")
         row.label:SetPoint("LEFT", row, "LEFT", 8, 0)
         row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
         row.label:SetJustifyH("LEFT")
-        row.label:SetTextColor(1, 1, 1, 1)
+        row.label:SetTextColor(unpack(STYLE.text_color))
         row.removeBtn = CreateFrame("Button", nil, row)
         row.removeBtn:SetSize(14, 14)
         row.removeBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row.removeBtn:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
         row.removeBtn:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
-        row.removeBtn:GetNormalTexture():SetVertexColor(0.9, 0.3, 0.3)
+        row.removeBtn:GetNormalTexture():SetVertexColor(unpack(STYLE.danger))
         row:Hide()
         return row
     end
@@ -2079,7 +1911,7 @@ local function BuildAuraTrackingUI(screen)
             local row = nameRowPool[i]
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", namesChild, "TOPLEFT", 0, -((i - 1) * 20))
-            row:SetWidth(loadRowW - 18)
+            row:SetWidth(namesRowW)
             row.bg:SetColorTexture(i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.12 or 0, i % 2 == 0 and 0.5 or 0)
             row.label:SetText(name)
             local rowName = name
@@ -2171,10 +2003,10 @@ local function BuildAuraTrackingUI(screen)
                 row.icon:Hide()
             end
             if checked then
-                row.fill:Show(); row.box:SetBackdropBorderColor(0, 1, 1, 0.9)
+                row.fill:Show(); row.box:SetBackdropBorderColor(Accent(0.9))
                 row.bg:SetColorTexture((r or 0) * 0.3, (g or 0) * 0.3, (b or 0) * 0.3, 0.85)
             else
-                row.fill:Hide(); row.box:SetBackdropBorderColor(0.25, 0.25, 0.25, 1)
+                row.fill:Hide(); row.box:SetBackdropBorderColor(unpack(STYLE.border_subtle))
                 row.bg:SetColorTexture(
                     chkIdx % 2 == 0 and 0.12 or 0,
                     chkIdx % 2 == 0 and 0.12 or 0,
@@ -2268,7 +2100,6 @@ local function BuildAuraTrackingUI(screen)
             tabFrames[tn]:SetShown(tn == name)
             if tn == name then tabBtns[tn]:Select() else tabBtns[tn]:Deselect() end
         end
-        if displaySearchEntry then displaySearchEntry.frame:SetShown(name == "Display") end
         RebuildCurrentTab()
     end
 
@@ -2280,37 +2111,15 @@ local function BuildAuraTrackingUI(screen)
         tabBtns[name] = btn
     end
 
-    displaySearchEntry = CreateTextEntry(rightPanel, nil, nil, nil,
-        rightW - #SECTIONS * (tabBtnW + tabBtnGap) - 8, 22, nil, nil, nil, "NSUIAuraTrackDisplaySearch")
-    displaySearchEntry:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", #SECTIONS * (tabBtnW + tabBtnGap), tabRowY)
-    local displaySearchHint = displaySearchEntry.editBox:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    displaySearchHint:SetText("|TInterface\\Common\\UI-Searchbox-Icon:16:16:0:-2|t  " .. NSI:Loc("Search..."))
-    displaySearchHint:SetPoint("LEFT", displaySearchEntry.editBox, "LEFT", 2, 0)
-    displaySearchHint:SetTextColor(0.5, 0.5, 0.5, 0.6)
-    NSI:SetUIFont(displaySearchHint, 14, "")
-    local function UpdateDisplaySearchHint(editBox)
-        displaySearchHint:SetShown(editBox:GetText() == "" and not editBox:HasFocus())
-    end
-    displaySearchEntry.editBox:SetScript("OnTextChanged", function(self)
-        displaySearchText = self:GetText()
-        UpdateDisplaySearchHint(self)
-        if activeTab == "Display" then
-            if tabScroll.Display then tabScroll.Display.frame:SetVerticalScroll(0) end
-            RebuildCurrentTab()
-        end
-    end)
-    displaySearchEntry.editBox:HookScript("OnEditFocusGained", function(self) UpdateDisplaySearchHint(self) end)
-    displaySearchEntry.editBox:HookScript("OnEditFocusLost", function(self) UpdateDisplaySearchHint(self) end)
-    displaySearchEntry.frame:Show()
-
     -- ── Player Stats Display panel ──────────────────────────────────────────
     -- A stripped-down version of the aura Display tab: same widget system
     -- (BuildWidgets/CreateScrollBox) and the same Anchor/Offset/Frame Strata/
     -- Text Font/Text Outline fields, bound to NSRT.PlayerStatsDisplay instead
     -- of an aura settings table. No Trigger/Load tab, no icon/grid/border/
     -- duration/stack fields, since none of that applies to plain text.
-    local statsScrollObj, statsAnchorEntry
-    local STATS_HEADER_HEIGHT = 138
+    local statsScrollObj, statsHost
+    local RebuildStatsWidgets
+    local STATS_HEADER_HEIGHT = 54   -- title + description above the cards
 
     local function BuildStatsDisplayDefs()
         local s = NSI:EnsurePlayerStatsDisplaySettings() or NSRT.PlayerStatsDisplay
@@ -2327,7 +2136,26 @@ local function BuildAuraTrackingUI(screen)
                 set = function(_, v) s.Stats[statKey] = v; NSI:RefreshPlayerStatsDisplayLive() end })
         end
 
-        add({ Type = "Label", text = "Position Settings", highlight = true })
+        add({ Type = "Label", text = "Position Settings", highlight = true,
+            headerButton = {
+                label = "Preview/Unlock",
+                tooltip = tip("Preview/Unlock", "Show the stats display so you can drag it into place."),
+                func = function() NSI:TogglePlayerStatsPreview() end,
+            } })
+        add({ Type = "TextEntry", label = "Anchor Frame",
+            tooltip = tip("Anchor Frame", "Enter a frame name (e.g. UIParent) to anchor this display to."),
+            get = function() return s.CustomAnchorFrame or "UIParent" end,
+            set = function(_, v)
+                v = strtrim(tostring(v or ""))
+                if v == "" then v = "UIParent" end
+                if not NSI:IsValidAuraTrackingAnchorFrame(v) then
+                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Anchor frame not found."))
+                    RebuildStatsWidgets()   -- put the previous, valid value back
+                    return
+                end
+                s.CustomAnchorFrame = v
+                NSI:RefreshPlayerStatsDisplayLive()
+            end })
         add({ Type = "Dropdown", label = "Anchor Point", values = ANCHOR_POINTS,
             tooltip = tip("Anchor Point", "Point on this display that should be anchored."),
             get = function() return s.Anchor or "CENTER" end,
@@ -2348,6 +2176,11 @@ local function BuildAuraTrackingUI(screen)
             tooltip = tip("Frame Strata", "Controls whether this display appears above or below other UI frames."),
             get = function() return s.FrameStrata or "MEDIUM" end,
             set = function(_, v) s.FrameStrata = v; NSI:RefreshPlayerStatsDisplayLive() end })
+        add({ Type = "Button", label = "Reset Position",
+            func = function()
+                NSI:ResetPlayerStatsDisplayPosition()
+                RebuildStatsWidgets()
+            end })
 
         add({ Type = "Label", text = "Text Style", highlight = true })
         add({ Type = "Dropdown", label = "Text Font", values = BuildFontValues,
@@ -2374,26 +2207,23 @@ local function BuildAuraTrackingUI(screen)
         return defs
     end
 
-    local function RebuildStatsWidgets()
+    RebuildStatsWidgets = function()
         if not statsPanel then return end
         local scrollPosition = 0
         if statsScrollObj then scrollPosition = statsScrollObj.frame:GetVerticalScroll() or 0 end
         local defs = BuildStatsDisplayDefs()
+        -- the panel runs from topY down to the tab's bottom padding
+        local scrollH = tab_content_height + topY - pad - STATS_HEADER_HEIGHT
         if not statsScrollObj then
-            statsScrollObj = CreateScrollBox(statsPanel, rightW - 14, tab_content_height - STATS_HEADER_HEIGHT)
+            statsScrollObj = CreateScrollBox(statsPanel, tabScrollW, scrollH)
             statsScrollObj.frame:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, -STATS_HEADER_HEIGHT)
-        else
-            statsScrollObj.scrollChild:Hide()
-            local newScrollChild = CreateFrame("Frame", nil, statsScrollObj.frame)
-            newScrollChild:SetWidth(statsScrollObj.scrollChild:GetWidth())
-            newScrollChild:SetHeight(1)
-            statsScrollObj.frame:SetScrollChild(newScrollChild)
-            statsScrollObj.scrollChild = newScrollChild
+            statsScrollObj.frame:SetPoint("BOTTOMRIGHT", statsPanel, "BOTTOMRIGHT", -(rightW - tabScrollW), 0)
+            statsHost = NSI.UI.Components.CreateCardHost(statsScrollObj.scrollChild, statsScrollObj.scrollChild:GetWidth(), true)
         end
-        local totalH = BuildWidgets(statsScrollObj.scrollChild, defs, statsScrollObj.scrollChild:GetWidth(), "NSRTPlayerStatsDisplay")
+        local totalH = statsHost:Apply(defs)
         statsScrollObj.scrollChild:SetHeight(math.max(totalH, 1))
         statsScrollObj:UpdateScrollBar()
-        statsScrollObj.frame:SetVerticalScroll(scrollPosition)
+        statsScrollObj.frame:SetVerticalScroll(math.min(scrollPosition, math.max(0, statsScrollObj.scrollChild:GetHeight() - statsScrollObj.frame:GetHeight())))
     end
 
     local function EnsureStatsPanel()
@@ -2404,54 +2234,18 @@ local function BuildAuraTrackingUI(screen)
         statsPanel:Hide()
 
         local titleLbl = statsPanel:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(titleLbl, 16, "OUTLINE")
+        NSI:SetUIFont(titleLbl, "title")
         titleLbl:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, 0)
         titleLbl:SetText(NSI:Loc("Player Stats Display"))
 
         local descLbl = statsPanel:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(descLbl, 12, "")
-        descLbl:SetTextColor(0.75, 0.75, 0.75, 1)
+        NSI:SetUIFont(descLbl, "small", "")
+        descLbl:SetTextColor(unpack(STYLE.text_soft))
         descLbl:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, -22)
         descLbl:SetPoint("RIGHT", statsPanel, "RIGHT", 0, 0)
         descLbl:SetJustifyH("LEFT")
         descLbl:SetWordWrap(true)
         descLbl:SetText(NSI:Loc("Shows a small always-on text block with the combat rating stats you choose below. Disabled by default."))
-
-        local anchorLbl = statsPanel:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(anchorLbl, 11, "")
-        anchorLbl:SetTextColor(1, 0.82, 0, 1)
-        anchorLbl:SetText(NSI:Loc("Anchor Frame"))
-        anchorLbl:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, -60)
-
-        statsAnchorEntry = CreateTextEntry(statsPanel, nil,
-            function() return NSRT.PlayerStatsDisplay.CustomAnchorFrame or "UIParent" end,
-            function(_, v)
-                local s = NSRT.PlayerStatsDisplay
-                v = strtrim(tostring(v or ""))
-                if v == "" then v = "UIParent" end
-                if not NSI:IsValidAuraTrackingAnchorFrame(v) then
-                    print("|cFF00FFFFNSRT:|r " .. NSI:Loc("Anchor frame not found."))
-                    statsAnchorEntry:SetValue(s.CustomAnchorFrame or "UIParent")
-                    return
-                end
-                s.CustomAnchorFrame = v
-                NSI:RefreshPlayerStatsDisplayLive()
-            end,
-            rightW, 22, nil, nil, nil, "NSUIPlayerStatsAnchorEntry",
-            { title = NSI:Loc("Anchor Frame"), desc = NSI:Loc("Enter a frame name (e.g. UIParent) to anchor this display to.") })
-        statsAnchorEntry:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, -78)
-
-        local previewBtn = CreateLocalizedButton(statsPanel, "Preview/Unlock", function()
-            NSI:TogglePlayerStatsPreview()
-        end, 160, 22, "NSUIPlayerStatsPreview")
-        previewBtn:SetPoint("TOPLEFT", statsPanel, "TOPLEFT", 0, -108)
-
-        local resetBtn = CreateLocalizedButton(statsPanel, "Reset Position", function()
-            NSI:ResetPlayerStatsDisplayPosition()
-            statsAnchorEntry:SetValue(NSRT.PlayerStatsDisplay.CustomAnchorFrame or "UIParent")
-            RebuildStatsWidgets()
-        end, 160, 22, "NSUIPlayerStatsResetPosition")
-        resetBtn:SetPoint("LEFT", previewBtn.frame, "RIGHT", 8, 0)
     end
 
     ShowPlayerStatsPanel = function()
@@ -2533,6 +2327,50 @@ local function BuildAuraTrackingUI(screen)
         anchorEntry:SetValue(NSI:GetAuraTrackingSettings(selectedKey).CustomAnchorFrame or "UIParent")
         RebuildWidgetTab()
     end
+
+    -- Window resize: Load tab rows follow the new width, cards re-flow for the new size.
+    NSI.UI.Components.RegisterRelayout(screen, function()
+        local w = loadScroll:GetWidth()
+        if w and w > 100 then
+            loadRowW = w - 22
+            loadChild:SetWidth(w - 18)
+            namesRowW = w - 18
+            namesChild:SetWidth(namesRowW)
+            for _, h in ipairs(hdrPool) do h:SetWidth(loadRowW) end
+            for _, r in ipairs(chkPool) do r:SetWidth(loadRowW) end
+            for _, r in ipairs(nameRowPool) do r:SetWidth(namesRowW) end
+        end
+        if isStatsSelected then
+            if statsPanel and statsPanel:IsShown() then RebuildStatsWidgets() end
+        elseif selectedKey and rightPanel:IsShown() then
+            RebuildCurrentTab()
+        end
+    end)
+
+    -- Header search: expose the selected display's Display/Trigger definitions (see Search.lua).
+    screen.SearchPanels = function()
+        if isStatsSelected then
+            return { { id = "Stats", title = "Player Stats Display", defs = BuildStatsDisplayDefs() } }
+        end
+        if not selectedKey then return nil end
+        local settings = NSI:GetAuraTrackingSettings(selectedKey)
+        if not settings then return nil end
+        return {
+            { id = "Display", title = "Display", defs = DEF_BUILDERS.Display(settings, selectedKey) },
+            { id = "Trigger", title = "Trigger", defs = DEF_BUILDERS.Trigger(settings, selectedKey) },
+        }
+    end
+    screen.SearchReveal = function(id)
+        if id == "Stats" then return statsHost, statsScrollObj end
+        activeTab = id
+        RebuildWidgetTab()
+        return tabHost[id], tabScroll[id]
+    end
+
+    -- Header search: settings of the selected display (or the Player Stats Display)
+    NSI.UI.ScopedSearch.Create(screen, "NSUIAuraTrackingSettingsSearch", {
+        collect = NSI.UI.ScopedSearch.PanelCollector(screen),
+    })
 
     RebuildList()
     if selectedKey and NSI:GetAuraTrackingSettings(selectedKey) then

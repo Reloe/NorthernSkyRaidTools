@@ -1,4 +1,6 @@
 local NSI = _G.NorthernSkyRaidTools
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 local DF = _G["DetailsFramework"]
 
 local function T(key)
@@ -910,8 +912,8 @@ function NSI:CreateTimelineWindow()
     local window_width = 1100
     local window_height = 550
 
-    local timelineWindow = DF:CreateSimplePanel(UIParent, window_width, window_height,
-        T("|cFF00FFFFNorthern Sky|r Timeline"), "NSUITimelineWindow", {
+    local timelineWindow = NSI.UI.Pixel.CreateSimplePanel(UIParent, window_width, window_height,
+        NSI.UI.Style.Tint(T("|cFF00FFFFNorthern Sky|r Timeline")), "NSUITimelineWindow", {
         DontRightClickClose = true,
         UseStatusBar = false,
             UseScaleBar = true,
@@ -1942,7 +1944,7 @@ function NSI:CreateTimelineWindow()
     end
 
     -- Create cursor line that follows mouse and shows time
-    local cursorLine = CreateFrame("Frame", nil, timelineFrame.body, "BackdropTemplate")
+    local cursorLine = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, timelineFrame.body)
     cursorLine:SetWidth(1)
     cursorLine:SetFrameLevel(timelineFrame.body:GetFrameLevel() + 150)
     cursorLine:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
@@ -2018,7 +2020,7 @@ function NSI:CreateTimelineWindow()
     end)
 
     -- Preview line (green, animated during play preview)
-    local previewLine = CreateFrame("Frame", nil, timelineFrame.body, "BackdropTemplate")
+    local previewLine = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, timelineFrame.body)
     previewLine:SetWidth(2)
     previewLine:SetFrameLevel(timelineFrame.body:GetFrameLevel() + 200)
     previewLine:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
@@ -2096,7 +2098,7 @@ function NSI:CreateTimelineWindow()
     end)
 
     -- Ghost line + icon for block drag (snaps to whole seconds)
-    local dragGhostLine = CreateFrame("Frame", nil, timelineFrame.body, "BackdropTemplate")
+    local dragGhostLine = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, timelineFrame.body)
     dragGhostLine:SetWidth(2)
     dragGhostLine:SetFrameLevel(timelineFrame.body:GetFrameLevel() + 180)
     dragGhostLine:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
@@ -2707,7 +2709,7 @@ function NSI:UpdateTimelineTitle()
     local window = self.TimelineWindow
     if not window then return end
 
-    local title = T("|cFF00FFFFNorthern Sky|r Timeline")
+    local title = NSI.UI.Style.Tint(T("|cFF00FFFFNorthern Sky|r Timeline"))
 
     local encID = window.currentEncounterID
     if encID then
@@ -2715,9 +2717,9 @@ function NSI:UpdateTimelineTitle()
         local difficulty = window.currentDifficulty
 
         if difficulty then
-            title = string.format(T("|cFF00FFFFNorthern Sky|r Timeline - %s (%s)"), T(bossName), T(difficulty))
+            title = string.format(NSI.UI.Style.Tint(T("|cFF00FFFFNorthern Sky|r Timeline - %s (%s)")), T(bossName), T(difficulty))
         else
-            title = string.format(T("|cFF00FFFFNorthern Sky|r Timeline - %s"), T(bossName))
+            title = string.format(NSI.UI.Style.Tint(T("|cFF00FFFFNorthern Sky|r Timeline - %s")), T(bossName))
         end
     end
 
@@ -2768,7 +2770,7 @@ function NSI:UpdatePhaseMarkers()
             local marker = window.phaseMarkers[phaseNum]
             if not marker then
                 -- Create new marker
-                marker = CreateFrame("Frame", nil, body, "BackdropTemplate")
+                marker = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, body)
                 marker:SetSize(2, body:GetHeight() - elapsedHeight)
                 marker:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
 
@@ -3059,7 +3061,7 @@ function NSI:UpdateEmbeddedPhaseMarkers(tab)
         if phaseNum > 1 then
             local marker = tab.phaseMarkers[phaseNum]
             if not marker then
-                marker = CreateFrame("Frame", nil, body, "BackdropTemplate")
+                marker = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, body)
                 marker:SetSize(2, body:GetHeight() - elapsedHeight)
                 marker:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
 
@@ -3181,7 +3183,7 @@ function NSI:ShowReminderDialog(window, absoluteTime, block)
 
         -- Thin cyan separator below the title
         local sep = popup:CreateTexture(nil, "ARTWORK")
-        sep:SetColorTexture(0, 1, 1, 0.20)
+        NSI.UI.Style.PaintAccent(sep, "SetColorTexture", 0.20)
         sep:SetHeight(1)
         sep:SetPoint("TOPLEFT",  popup, "TOPLEFT",  1, -28)
         sep:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -1, -28)
@@ -3286,7 +3288,7 @@ function NSI:ShowReminderDialog(window, absoluteTime, block)
                     fnc   = function()
                         popup._pendingEncID = eid
                         popup.selectedBossLabel.label:SetText(T(NSI.BossNames[eid]) or (T("Encounter") .. " " .. eid))
-                        popup.selectedBossLabel.label:SetTextColor(1, 1, 1, 1)
+                        popup.selectedBossLabel.label:SetTextColor(unpack(STYLE.text_color))
                     end,
                 }
             end
@@ -3329,7 +3331,7 @@ function NSI:ShowReminderDialog(window, absoluteTime, block)
     popup._block  = block
 
     -- Title
-    popup.titleFS:SetText(isEdit and T("|cFF00FFFFEdit Reminder|r") or T("|cFF00FFFFAdd Reminder|r"))
+    popup.titleFS:SetText(isEdit and NSI.UI.Style.Tint(T("|cFF00FFFFEdit Reminder|r")) or NSI.UI.Style.Tint(T("|cFF00FFFFAdd Reminder|r")))
 
     -- Time info
     local encID    = window.currentEncounterID
@@ -3376,7 +3378,7 @@ function NSI:ShowReminderDialog(window, absoluteTime, block)
     popup.selectBossBtn.frame:SetShown(showBossRow)
     if showBossRow then
         popup.selectedBossLabel.label:SetText(T("None selected"))
-        popup.selectedBossLabel.label:SetTextColor(0.5, 0.5, 0.5, 1)
+        popup.selectedBossLabel.label:SetTextColor(unpack(STYLE.text_hint))
         if not hasBossContext then popup._pendingEncID = nil end
     end
     popup:SetHeight(showBossRow and 300 or 260)
@@ -3541,15 +3543,15 @@ local BOOKTYPE_SPELL = BOOKTYPE_SPELL or (Enum.SpellBookSpellBank and Enum.Spell
 
 function NSI:ShowSpellbookPicker(targetPopup)
     if not self.SpellbookPickerPopup then
-        local picker = CreateFrame("Frame", "NSRTSpellbookPicker", UIParent, "BackdropTemplate")
+        local picker = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTSpellbookPicker", UIParent)
         picker:SetSize(300, 400)
         picker:SetFrameStrata("TOOLTIP")
         picker:SetMovable(true)
         picker:SetClampedToScreen(true)
         picker:EnableMouse(true)
         picker:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1})
-        picker:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-        picker:SetBackdropBorderColor(0, 1, 1, 0.7)
+        picker:SetBackdropColor(unpack(STYLE.surface_panel))
+        NSI.UI.Style.PaintAccent(picker, "SetBackdropBorderColor", 0.7)
 
         -- Title bar / drag handle
         local titleBar = CreateFrame("Frame", nil, picker)
@@ -3560,7 +3562,7 @@ function NSI:ShowSpellbookPicker(targetPopup)
         titleBar:SetScript("OnMouseDown", function(_, b) if b == "LeftButton" then picker:StartMoving() end end)
         titleBar:SetScript("OnMouseUp", function() picker:StopMovingOrSizing() end)
         local titleFS = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        titleFS:SetText(T("|cFF00FFFFPick Spell|r"))
+        titleFS:SetText(NSI.UI.Style.Tint(T("|cFF00FFFFPick Spell|r")))
         titleFS:SetPoint("LEFT", titleBar, "LEFT", 8, 0)
         local xBtn = CreateFrame("Button", nil, picker)
         xBtn:SetSize(16, 16)
@@ -3720,7 +3722,7 @@ function NSI:ShowRenameNoteDialog(window, oldName)
         popup:SetFrameStrata("TOOLTIP")
 
         local titleFS = popup:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        titleFS:SetText(T("|cFF00FFFFRename Note|r"))
+        titleFS:SetText(NSI.UI.Style.Tint(T("|cFF00FFFFRename Note|r")))
         titleFS:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, -10)
 
         local nameEntry = C.CreateTextEntry(popup, nil,
@@ -3731,7 +3733,7 @@ function NSI:ShowRenameNoteDialog(window, oldName)
 
         local errorFS = popup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         errorFS:SetPoint("TOPLEFT", popup, "TOPLEFT", 12, -60)
-        errorFS:SetTextColor(1, 0.35, 0.35, 1)
+        errorFS:SetTextColor(unpack(STYLE.text_danger))
         popup.errorFS = errorFS
 
         local confirmBtn = C.CreateButton(popup, T("Rename"), function()

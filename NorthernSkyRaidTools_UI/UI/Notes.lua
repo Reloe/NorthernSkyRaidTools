@@ -1,5 +1,7 @@
 local addonId = "NorthernSkyRaidTools"
 local NSI = _G.NorthernSkyRaidTools
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 local DF = _G["DetailsFramework"]
 
 local Core                    = NSI.UI.Core
@@ -49,13 +51,15 @@ local function BuildNotesTabUI(parent, notesTable)
         for i, ro in ipairs(rowObjects) do
             if i == selectedIdx then
                 ro.sel:SetAlpha(1)
-                ro.lbl:SetTextColor(0, 1, 1, 1)
+                ro.lbl:SetTextColor(Accent(1))
             else
                 ro.sel:SetAlpha(0)
                 ro.lbl:SetTextColor(1, 1, 1, 0.85)
             end
         end
     end
+
+    STYLE.OnAccentChanged(function() refreshHighlights() end)
 
     local function selectNote(idx)
         selectedIdx = idx
@@ -94,12 +98,12 @@ local function BuildNotesTabUI(parent, notesTable)
             -- Selected background (cyan tint, manually toggled)
             local sel = btn:CreateTexture(nil, "background")
             sel:SetAllPoints()
-            sel:SetColorTexture(0, 1, 1, 0.22)
+            NSI.UI.Style.PaintAccent(sel, "SetColorTexture", 0.22)
             sel:SetAlpha(i == selectedIdx and 1 or 0)
 
             -- Row label
             local lbl = btn:CreateFontString(nil, "overlay")
-            NSI:SetUIFont(lbl, 14, "")
+            NSI:SetUIFont(lbl, "body", "")
             lbl:SetPoint("LEFT",  btn, "LEFT",  8,  0)
             lbl:SetPoint("RIGHT", btn, "RIGHT", -4, 0)
             lbl:SetJustifyH("LEFT")
@@ -126,7 +130,7 @@ local function BuildNotesTabUI(parent, notesTable)
     end
 
     -- ── Left panel: note list ─────────────────────────────────────────────────
-    local listBg = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local listBg = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, parent)
     listBg:SetPoint("TOPLEFT", parent, "TOPLEFT", 5, -8)
     listBg:SetSize(LIST_W, panelH)
     listBg:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
@@ -134,20 +138,20 @@ local function BuildNotesTabUI(parent, notesTable)
 
     -- Thin cyan right-edge divider matching the sidebar separator style
     local listDivider = listBg:CreateTexture(nil, "overlay")
-    listDivider:SetColorTexture(0, 1, 1, 0.25)
+    NSI.UI.Style.PaintAccent(listDivider, "SetColorTexture", 0.25)
     listDivider:SetWidth(1)
     listDivider:SetPoint("TOPRIGHT",    listBg, "TOPRIGHT",    0, 0)
     listDivider:SetPoint("BOTTOMRIGHT", listBg, "BOTTOMRIGHT", 0, 0)
 
     -- Header label
     local hdr = listBg:CreateFontString(nil, "overlay")
-    NSI:SetUIFont(hdr, 14, "")
-    hdr:SetTextColor(0, 1, 1, 1)
+    NSI:SetUIFont(hdr, "body", "")
+    NSI.UI.Style.PaintAccent(hdr, "SetTextColor", 1)
     SetLocalizedText(hdr, "Notes")
     hdr:SetPoint("TOPLEFT", listBg, "TOPLEFT", PAD, -PAD)
 
     local hdrSep = listBg:CreateTexture(nil, "artwork")
-    hdrSep:SetColorTexture(0, 1, 1, 0.20)
+    NSI.UI.Style.PaintAccent(hdrSep, "SetColorTexture", 0.20)
     hdrSep:SetHeight(1)
     hdrSep:SetPoint("TOPLEFT",  listBg, "TOPLEFT",  PAD,  -(PAD + 12 + 4))
     hdrSep:SetPoint("TOPRIGHT", listBg, "TOPRIGHT", -PAD, -(PAD + 12 + 4))
@@ -213,7 +217,7 @@ local function BuildNotesTabUI(parent, notesTable)
     local edX = LIST_W + 10
     local edW = content_width - LIST_W - 20
 
-    local editorBg = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    local editorBg = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, parent)
     editorBg:SetPoint("TOPLEFT", parent, "TOPLEFT", edX, -8)
     editorBg:SetSize(edW, panelH)
     editorBg:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
@@ -223,7 +227,7 @@ local function BuildNotesTabUI(parent, notesTable)
     nameBox = CreateFrame("EditBox", nil, editorBg, "InputBoxTemplate")
     nameBox:SetPoint("TOPLEFT", editorBg, "TOPLEFT", PAD, -PAD)
     nameBox:SetSize(edW - PAD * 2, 22)
-    NSI:SetUIFont(nameBox, 14, "")
+    NSI:SetUIFont(nameBox, "body", "")
     nameBox:SetAutoFocus(false)
     nameBox:SetMaxLetters(128)
     nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -236,7 +240,7 @@ local function BuildNotesTabUI(parent, notesTable)
     end)
 
     local edSep = editorBg:CreateTexture(nil, "artwork")
-    edSep:SetColorTexture(0, 1, 1, 0.20)
+    NSI.UI.Style.PaintAccent(edSep, "SetColorTexture", 0.20)
     edSep:SetHeight(1)
     edSep:SetPoint("TOPLEFT",  editorBg, "TOPLEFT",  PAD,  -(PAD + 22 + 4))
     edSep:SetPoint("TOPRIGHT", editorBg, "TOPRIGHT", -PAD, -(PAD + 22 + 4))
@@ -249,7 +253,7 @@ local function BuildNotesTabUI(parent, notesTable)
     textBox = CreateFrame("EditBox", nil, edScroll)
     textBox:SetMultiLine(true)
     textBox:SetAutoFocus(false)
-    NSI:SetUIFont(textBox, 14, "")
+    NSI:SetUIFont(textBox, "body", "")
     textBox:SetMaxLetters(0)
     textBox:SetWidth(edW - PAD * 2 - 18)  -- initial safe width; corrected by OnSizeChanged
     textBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -258,6 +262,7 @@ local function BuildNotesTabUI(parent, notesTable)
         if w > 0 then self:SetWidth(w) end
     end)
     edScroll:SetScrollChild(textBox)
+    NSI.UI.Components.EnableSmoothScroll(edScroll)
     edScroll:SetScript("OnSizeChanged", function(self, w)
         if w > 0 then textBox:SetWidth(w) end
     end)

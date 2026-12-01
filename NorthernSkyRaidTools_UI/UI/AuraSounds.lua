@@ -1,6 +1,7 @@
 local addonId = "NorthernSkyRaidTools"
 local NSI = _G.NorthernSkyRaidTools
-local DF = _G["DetailsFramework"]
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 
 local BossData = NSI.UI.BossData
 local CreateCheckButton = NSI.UI.Components.CreateCheckButton
@@ -262,77 +263,27 @@ local function PrepareAuraSoundData(screen)
     return data
 end
 
-local auraSoundsExportPopup
-local auraSoundsImportPopup
-
 local function ShowAuraSoundsExportPopup(text, label)
-    if not auraSoundsExportPopup then
-        auraSoundsExportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. T("Export Aura Sounds") .. "|r",
-            "NSRTAuraSoundsExportPopup", { UseScaleBar = false })
-        auraSoundsExportPopup:SetPoint("CENTER", UIParent, "CENTER")
-        auraSoundsExportPopup:SetFrameLevel(100)
-
-        auraSoundsExportPopup.infoLabel = CreateLabel(auraSoundsExportPopup, "", 13)
-        auraSoundsExportPopup.infoLabel:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraSoundsExportPopup.infoLabel:SetPoint("TOPLEFT", auraSoundsExportPopup, "TOPLEFT", 10, -30)
-        auraSoundsExportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraSoundsExportPopup, 280, 80, nil,
-            "NSRTAuraSoundsExportTextBox", true, false, true)
-        auraSoundsExportPopup.textbox:SetPoint("TOPLEFT", auraSoundsExportPopup, "TOPLEFT", 10, -50)
-        auraSoundsExportPopup.textbox:SetPoint("BOTTOMRIGHT", auraSoundsExportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraSoundsExportPopup.textbox)
-        DF:ReskinSlider(auraSoundsExportPopup.textbox.scroll)
-        auraSoundsExportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraSoundsExportPopup.textbox.editbox, 13, "OUTLINE")
-
-        local doneButton = CreateLocalizedButton(auraSoundsExportPopup, "Done", function() auraSoundsExportPopup:Hide() end, 280, 20)
-        doneButton:SetPoint("BOTTOM", auraSoundsExportPopup, "BOTTOM", 0, 10)
-    end
-    auraSoundsExportPopup.infoLabel:SetText(label or "")
-    auraSoundsExportPopup.textbox:SetText(text or "")
-    auraSoundsExportPopup:Show()
-    auraSoundsExportPopup.textbox:SetFocus()
+    NSI.UI.Components.CreateTextBoxDialog("AuraSoundsExport", NSI.UI.Style.AccentCode() .. T("Export Aura Sounds") .. "|r", { readOnly = true }):Open(text or "", label)
 end
 
 local function ShowAuraSoundsImportPopup(onImport)
-    if not auraSoundsImportPopup then
-        auraSoundsImportPopup = DF:CreateSimplePanel(UIParent, 800, 400, "|cFF00FFFF" .. T("Import Aura Sounds") .. "|r",
-            "NSRTAuraSoundsImportPopup", { UseScaleBar = false })
-        auraSoundsImportPopup:SetPoint("CENTER", UIParent, "CENTER")
-        auraSoundsImportPopup:SetFrameLevel(100)
-
-        auraSoundsImportPopup.statusLabel = CreateLabel(auraSoundsImportPopup, T("Paste an Aura Sounds export string below and click Import."), 13)
-        auraSoundsImportPopup.statusLabel:SetTextColor(0.8, 0.8, 0.8, 1)
-        auraSoundsImportPopup.statusLabel:SetPoint("TOPLEFT", auraSoundsImportPopup, "TOPLEFT", 10, -30)
-        auraSoundsImportPopup.textbox = DF:NewSpecialLuaEditorEntry(auraSoundsImportPopup, 280, 80, nil,
-            "NSRTAuraSoundsImportTextBox", true, false, true)
-        auraSoundsImportPopup.textbox:SetPoint("TOPLEFT", auraSoundsImportPopup, "TOPLEFT", 10, -50)
-        auraSoundsImportPopup.textbox:SetPoint("BOTTOMRIGHT", auraSoundsImportPopup, "BOTTOMRIGHT", -25, 40)
-        DF:ApplyStandardBackdrop(auraSoundsImportPopup.textbox)
-        DF:ReskinSlider(auraSoundsImportPopup.textbox.scroll)
-        auraSoundsImportPopup.textbox:SetScript("OnMouseDown", function(self) self:SetFocus() end)
-        NSI:SetUIFont(auraSoundsImportPopup.textbox.editbox, 13, "OUTLINE")
-
-        local importButton = CreateLocalizedButton(auraSoundsImportPopup, "Import", function()
-            local success, count = NSI:ImportAuraSoundString(auraSoundsImportPopup.textbox:GetText())
-            if success then
-                auraSoundsImportPopup:Hide()
-                print("|cFF00FFFFNSRT:|r " .. string.format(T("Imported %d Aura Sound(s)."), count or 0))
-                if auraSoundsImportPopup.onImport then auraSoundsImportPopup.onImport() end
-            else
-                auraSoundsImportPopup.statusLabel:SetText("|cFFFF0000" .. T("Invalid Aura Sounds import string.") .. "|r")
-            end
-        end, 280, 20)
-        importButton:SetPoint("BOTTOM", auraSoundsImportPopup, "BOTTOM", 0, 10)
-    end
-    auraSoundsImportPopup.onImport = onImport
-    auraSoundsImportPopup.statusLabel:SetText(T("Paste an Aura Sounds export string below and click Import."))
-    auraSoundsImportPopup.textbox:SetText("")
-    auraSoundsImportPopup:Show()
-    auraSoundsImportPopup.textbox:SetFocus()
+    local dialog = NSI.UI.Components.CreateTextBoxDialog("AuraSoundsImport", NSI.UI.Style.AccentCode() .. T("Import Aura Sounds") .. "|r",
+        { okText = NSI:Loc("Import"), cancelText = NSI:Loc("Cancel") })
+    dialog:Open("", T("Paste an Aura Sounds export string below and click Import."), function(text, d)
+        local success, count = NSI:ImportAuraSoundString(text)
+        if success then
+            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(T("Imported %d Aura Sound(s)."), count or 0))
+            if onImport then onImport() end
+            return true
+        end
+        d:SetStatus(T("Invalid Aura Sounds import string."), true)
+        return false
+    end)
 end
 
 local function BuildAuraSoundsUI(parent)
-    local screen = CreateFrame("Frame", "$parentAuraSounds", parent, "BackdropTemplate")
+    local screen = NSI.UI.Pixel.CreateBoxFrame("Frame", "$parentAuraSounds", parent)
     screen:SetAllPoints()
     screen.categoryType = NSI:IsForever() and "Custom" or "Raid"
     local firstCategory = GetAuraSoundCategories(screen.categoryType)[1]
@@ -404,32 +355,12 @@ local function BuildAuraSoundsUI(parent)
     end
 
     local function ConfirmResetAllAuraSounds()
-        local popup = DF:CreateSimplePanel(UIParent, 300, 150, T("Confirm Resetting ALL Aura Sounds"), "NSRTResetALLAuraSoundsPopup")
-        ApplyUIFont(popup.Title, 12)
-        popup:SetFrameStrata("FULLSCREEN_DIALOG")
-        popup:SetPoint("CENTER", UIParent, "CENTER")
-
-        local text = DF:CreateLabel(popup, T("Are you sure you want to reset all Aura Sounds?"), 12, "orange")
-        ApplyUIFont(text, 12)
-        text:SetPoint("TOP", popup, "TOP", 0, -34)
-        text:SetJustifyH("CENTER")
-        text:SetWidth(260)
-
-        local confirmButton = DF:CreateButton(popup, function()
-            ResetAllAuraSounds()
-            popup:Hide()
-        end, 100, 30, T("Confirm"))
-        ApplyUIFont(confirmButton, 12)
-        confirmButton:SetPoint("BOTTOMLEFT", popup, "BOTTOM", 5, 10)
-        confirmButton:SetTemplate(DF:GetTemplate("button", "OPTIONS_BUTTON_TEMPLATE"))
-
-        local cancelButton = DF:CreateButton(popup, function()
-            popup:Hide()
-        end, 100, 30, T("Cancel"))
-        ApplyUIFont(cancelButton, 12)
-        cancelButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOM", -5, 10)
-        cancelButton:SetTemplate(DF:GetTemplate("button", "OPTIONS_BUTTON_TEMPLATE"))
-        popup:Show()
+        -- Dialog frames are cached by name; route through a holder so a rebuilt screen is never stale.
+        NSI.UI._AuraSoundsResetFn = ResetAllAuraSounds
+        NSI.UI.Components.CreateDialog("ResetAllAuraSounds", T("Confirm Resetting ALL Aura Sounds"),
+            T("Are you sure you want to reset all Aura Sounds?"),
+            T("Confirm"), function() if NSI.UI._AuraSoundsResetFn then NSI.UI._AuraSoundsResetFn() end end,
+            T("Cancel"))
     end
 
     local leftWidth = 190
@@ -437,19 +368,29 @@ local function BuildAuraSoundsUI(parent)
     rightPanel:SetPoint("TOPLEFT", screen, "TOPLEFT", leftWidth + 36, -8)
     rightPanel:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -10, 8)
 
-    local title = CreateLabel(screen, T("|cFF00FFFFAura|r Sounds"), 14)
+    local title = CreateLabel(screen, NSI.UI.Style.Tint(T("|cFF00FFFFAura|r Sounds")), 14)
     title:SetPoint("TOPLEFT", screen, "TOPLEFT", 10, -8)
+    NSI.UI.Style.TrackAccentText(title.label or title.fontString or title)
+
+    -- list filter: narrows the categories you can select from
+    local categorySearchText = ""
+    local categorySearch = NSI.UI.Components.CreateSearchBox(screen, leftWidth, 22, "NSUIAuraSoundsCategorySearch", function(text)
+        categorySearchText = text
+        if screen.RefreshCategoryList then screen.RefreshCategoryList() end
+    end)
+    categorySearch:SetPoint("TOPLEFT", screen, "TOPLEFT", 10, -62)   -- below the Raid / Dungeons / Custom buttons
 
     local leftScroll = CreateFrame("ScrollFrame", "$parentAuraSoundCategoryScroll", screen, "UIPanelScrollFrameTemplate")
-    leftScroll:SetPoint("TOPLEFT", screen, "TOPLEFT", 10, -62)
+    NSI.UI.Components.EnableSmoothScroll(leftScroll)
+    leftScroll:SetPoint("TOPLEFT", screen, "TOPLEFT", 10, -90)
     leftScroll:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", 10, 78)
     leftScroll:SetWidth(leftWidth)
     NSI.UI.Components.ReskinScrollbar(leftScroll)
-    local leftChild = CreateFrame("Frame", nil, leftScroll, "BackdropTemplate")
+    local leftChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, leftScroll)
     leftChild:SetWidth(leftWidth)
     leftChild:SetHeight(1)
     leftChild:SetBackdrop({bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64})
-    leftChild:SetBackdropColor(0.04, 0.04, 0.04, 0.6)
+    leftChild:SetBackdropColor(unpack(STYLE.surface_inset_soft))
     leftScroll:SetScrollChild(leftChild)
 
     screen.collapsedSections = {
@@ -478,18 +419,16 @@ local function BuildAuraSoundsUI(parent)
     end
 
     local function CreateCategoryRow()
-        local row = CreateFrame("Button", nil, leftChild, "BackdropTemplate")
+        local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, leftChild)
         row:SetHeight(23)
-        DF:ApplyStandardBackdrop(row)
-        row.__background:SetVertexColor(0.4, 0.4, 0.4)
-        row.__background:SetAlpha(0.5)
+        NSI.UI.Components.StyleRow(row)
 
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(16, 16)
         row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
         row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         row.name = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.name, 13, "")
+        NSI:SetUIFont(row.name, "label", "")
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row.name:SetJustifyH("LEFT")
@@ -498,20 +437,20 @@ local function BuildAuraSoundsUI(parent)
     end
 
     local function CreateSectionRow()
-        local row = CreateFrame("Button", nil, leftChild, "BackdropTemplate")
+        local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, leftChild)
         row:SetHeight(23)
         row:SetBackdrop({bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64})
-        row:SetBackdropColor(0.05, 0.30, 0.40, 0.9)
+        row:SetBackdropColor(unpack(STYLE.selected_fill))
         row.arrow = row:CreateTexture(nil, "OVERLAY")
         row.arrow:SetSize(10, 10)
         row.arrow:SetTexture([[Interface\Buttons\Arrow-Down-Up]])
         row.arrow:SetPoint("LEFT", row, "LEFT", 4, 0)
-        row.arrow:SetVertexColor(0, 0.9, 1, 1)
+        NSI.UI.Style.PaintAccent(row.arrow, "SetVertexColor", 1)
         row.name = row:CreateFontString(nil, "OVERLAY")
-        NSI:SetUIFont(row.name, 12, "")
+        NSI:SetUIFont(row.name, "small", "")
         row.name:SetPoint("LEFT", row.arrow, "RIGHT", 4, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-        row.name:SetTextColor(0.2, 0.85, 1, 1)
+        NSI.UI.Style.PaintAccent(row.name, "SetTextColor", 1)
         row.name:SetJustifyH("LEFT")
         return row
     end
@@ -595,9 +534,31 @@ local function BuildAuraSoundsUI(parent)
             sections = {{categories = categories}}
         end
 
+        -- list filter: keep matching categories, drop sections left empty
+        local query = strtrim(categorySearchText:lower())
+        if query ~= "" then
+            local kept = {}
+            for _, section in ipairs(sections) do
+                local matches = {}
+                for _, category in ipairs(section.categories) do
+                    local name = screen.categoryType == "Raid"
+                        and NSI:Loc(NSI.BossNames[category.key] or tostring(category.key))
+                        or NSI:Loc(category.label or tostring(category.key))
+                    if name:lower():find(query, 1, true) then matches[#matches + 1] = category end
+                end
+                if #matches > 0 then
+                    local copy = {}
+                    for k, v in pairs(section) do copy[k] = v end
+                    copy.categories = matches
+                    kept[#kept + 1] = copy
+                end
+            end
+            sections = kept
+        end
+
         local categoryIndex, sectionIndex, slot = 0, 0, 0
         for _, section in ipairs(sections) do
-            local collapsed = section.key and screen.collapsedSections[section.key]
+            local collapsed = query == "" and section.key and screen.collapsedSections[section.key]
             if section.key then
                 sectionIndex = sectionIndex + 1
                 slot = slot + 1
@@ -655,8 +616,8 @@ local function BuildAuraSoundsUI(parent)
                         row.name:SetText(NSI:Loc(category.label or tostring(category.key)))
                     end
                     if screen.categoryKey == category.key then
-                        row.__background:SetVertexColor(0, 1, 1)
-                        row.__background:SetAlpha(1)
+                        row.__background:SetVertexColor(Accent())
+                        row.__background:SetAlpha(STYLE.selected_row_alpha)
                     else
                         row.__background:SetVertexColor(0.4, 0.4, 0.4)
                         row.__background:SetAlpha(0.5)
@@ -721,6 +682,7 @@ local function BuildAuraSoundsUI(parent)
     AddTypeExport(dungeonTypeButton, "Dungeons", "Dungeons")
     AddTypeExport(customTypeButton, "Custom", "Custom")
 
+    screen.RefreshCategoryList = RefreshCategoryList
     RefreshCategorySelection = function()
         RefreshCategoryList()
         if screen.scrollbox then screen.scrollbox:MasterRefresh() end
@@ -735,12 +697,12 @@ local function BuildAuraSoundsUI(parent)
         popup:SetPoint("CENTER", UIParent, "CENTER")
 
         local titleFS = CreateLabel(popup, title, 13)
-        titleFS:SetTextColor(1, 0.82, 0, 1)
+        titleFS:SetTextColor(unpack(STYLE.text_gold))
         titleFS:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -10)
         titleFS:SetPoint("RIGHT", popup, "RIGHT", -24, 0)
 
         local titleSep = popup:CreateTexture(nil, "ARTWORK")
-        titleSep:SetColorTexture(0, 1, 1, 0.20)
+        NSI.UI.Style.PaintAccent(titleSep, "SetColorTexture", 0.20)
         titleSep:SetHeight(1)
         titleSep:SetPoint("TOPLEFT", popup, "TOPLEFT", 1, -TITLE_H)
         titleSep:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -1, -TITLE_H)
@@ -962,7 +924,7 @@ local function BuildAuraSoundsUI(parent)
         end
     end, 250, 18, "$parentDefaultSounds", defaultSoundsTooltip)
     defaultSoundsCB:SetPoint("LEFT", customTypeButton.frame, "RIGHT", 14, 0)
-    NSI:SetUIFont(defaultSoundsCB.label, 11, "")
+    NSI:SetUIFont(defaultSoundsCB.label, "tiny", "")
 
     resetCategoryButton = NSI.UI.Components.CreateButton(rightPanel, T("Reset This Boss"), ResetCategory, 115, 20, nil, nil, 11)
     resetCategoryButton:SetPoint("LEFT", defaultSoundsCB.frame, "RIGHT", 18, 0)
@@ -985,7 +947,7 @@ local function BuildAuraSoundsUI(parent)
         local header = CreateLabel(columnHeaders, T(text), 10)
         header:SetPoint("LEFT", columnHeaders, "LEFT", x, 0)
         header:SetWidth(width)
-        header:SetTextColor(0, 1, 1, 1)
+        NSI.UI.Style.PaintAccent(header, "SetTextColor", 1)
         return header
     end
     AddColumnHeader("Spell Name", 28, 175)
@@ -1002,15 +964,15 @@ local function BuildAuraSoundsUI(parent)
     local scrollbox = NSI.UI.Components.CreateScrollBox(rightPanel, 760, 340)
     screen.scrollbox = scrollbox
     scrollbox:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, -76)
+    scrollbox:SetPoint("BOTTOMRIGHT", rightPanel, "BOTTOMRIGHT", 0, 108)   -- the add row sits under it
 
     local RefreshAuraScrollbox
 
     local function CreateAuraRow(index)
         local rowWidth = scrollbox.scrollChild:GetWidth()
-        local row = CreateFrame("Frame", nil, scrollbox.scrollChild, "BackdropTemplate")
+        local row = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, scrollbox.scrollChild)
         row:SetSize(rowWidth, ROW_HEIGHT)
-        row:SetBackdrop({ bgFile = [[Interface\Tooltips\UI-Tooltip-Background]], tile = true, tileSize = 64 })
-        row:SetBackdropColor(unpack(NSI.UI.Components.STYLE.bg_color))
+        row:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]] })   -- colour set per row (striping) on refresh
 
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(18, 18)
@@ -1120,11 +1082,9 @@ local function BuildAuraSoundsUI(parent)
             RefreshAuraScrollbox()
         end)
         row.deleteButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(T("Delete"))
-            GameTooltip:Show()
+            NSI.UI.Tooltip.Show(self, "Delete", "ANCHOR_TOP")
         end)
-        row.deleteButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.deleteButton:SetScript("OnLeave", NSI.UI.Tooltip.Hide)
 
         row.resetButton = CreateFrame("Button", nil, row)
         row.resetButton:SetSize(16, 16)
@@ -1139,11 +1099,9 @@ local function BuildAuraSoundsUI(parent)
             RefreshAuraScrollbox()
         end)
         row.resetButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(T("Reset"))
-            GameTooltip:Show()
+            NSI.UI.Tooltip.Show(self, "Reset", "ANCHOR_TOP")
         end)
-        row.resetButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.resetButton:SetScript("OnLeave", NSI.UI.Tooltip.Hide)
 
         return row
     end
@@ -1175,7 +1133,10 @@ local function BuildAuraSoundsUI(parent)
         end
         for i, entry in ipairs(data) do
             local row = auraRows[i]
+            row:ClearAllPoints()
             row:SetPoint("TOPLEFT", scrollbox.scrollChild, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+            row:SetPoint("TOPRIGHT", scrollbox.scrollChild, "TOPRIGHT", 0, -(i - 1) * ROW_HEIGHT)
+            row:SetBackdropColor(unpack(i % 2 == 0 and STYLE.row_stripe_light or STYLE.row_stripe_dark))
             UpdateAuraRow(row, entry)
             row:Show()
         end
@@ -1186,6 +1147,29 @@ local function BuildAuraSoundsUI(parent)
         scrollbox:UpdateScrollBar()
     end
     scrollbox.MasterRefresh = function(self) RefreshAuraScrollbox() end
+    NSI.UI.Components.RegisterRelayout(screen, function() RefreshAuraScrollbox() end)
+
+    -- Header search: jump to a spell of the selected category (name or spell ID)
+    screen.headerSearch = NSI.UI.ScopedSearch.Create(screen, "NSUIAuraSoundsSettingsSearch", {
+        placeholder = T("Search module..."),
+        collect = function(add)
+            local category = FindAuraSoundCategory(screen.categoryType, screen.categoryKey)
+            local crumb = category and (screen.categoryType == "Raid"
+                and NSI:Loc(NSI.BossNames[category.key] or tostring(category.key))
+                or NSI:Loc(category.label or tostring(category.key))) or ""
+            for i, entry in ipairs(PrepareAuraSoundData(screen)) do
+                local label = string.format("%s (%d)", entry.name or "", entry.spellID or 0)
+                add(label, crumb, nil, function()
+                    local row = auraRows[i]
+                    if not row or not row:IsShown() then return end
+                    C_Timer.After(0, function()
+                        scrollbox:ScrollToFrame(row)
+                        NSI.UI.Search.Internals.Pulse(row)
+                    end)
+                end)
+            end
+        end,
+    })
 
     local newSpellLabel = CreateLabel(rightPanel, T("SpellID:"), 11)
     newSpellLabel:SetPoint("TOPLEFT", scrollbox.frame, "BOTTOMLEFT", 0, -18)

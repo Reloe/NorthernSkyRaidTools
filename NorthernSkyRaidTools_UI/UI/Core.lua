@@ -7,17 +7,21 @@ local LDBIcon = LibStub("LibDBIcon-1.0")
 
 -- Window dimensions
 local window_width  = 1200
-local window_height = 640
+local window_height = 700
+
+-- Window shell: header (title bar + header buttons) and footer (version / author / Discord)
+local header_height = 36
+local footer_height = 20
 
 -- Vertical tab sidebar layout constants
 local sidebar_width    = 160
 local content_x        = 162   -- sidebar + 2px separator gap
 local content_width    = window_width - content_x - 2   -- 1036
-local content_height   = window_height - 45              -- 595 (25 titlebar + 20 statusbar)
+local content_height   = window_height - header_height - footer_height   -- 584
 
--- Height of the shared header strip above each tab content frame
--- (tab frames start at y = -(25 + TAB_HEADER_HEIGHT) from NSUI TOPLEFT)
-local TAB_HEADER_HEIGHT = 55
+-- Height of the strip above each tab content frame (holds the Shared/Personal Notes buttons)
+-- (tab frames start at y = -(header_height + TAB_HEADER_HEIGHT) from NSUI TOPLEFT)
+local TAB_HEADER_HEIGHT = 44
 local tab_content_height = content_height - TAB_HEADER_HEIGHT  -- 540
 
 local authorsString = "By Reloe & Rav"
@@ -29,35 +33,7 @@ local options_switch_template = DF:GetTemplate("switch", "OPTIONS_CHECKBOX_TEMPL
 local options_slider_template = DF:GetTemplate("slider", "OPTIONS_SLIDER_TEMPLATE")
 local options_button_template = DF:GetTemplate("button", "OPTIONS_BUTTON_TEMPLATE")
 
-NSI.UIFontRegistry = NSI.UIFontRegistry or {}
-
-function NSI:SetUIFont(object, size, flags)
-    if not object or not object.SetFont then return end
-    flags = flags or self:GetUIFontFlags()
-    if not size and object.GetFont then
-        local ok, _, currentSize = pcall(object.GetFont, object)
-        if ok then size = currentSize end
-    end
-    size = size or 12
-    local ok = pcall(object.SetFont, object, self:GetUIFontPath(), size, flags)
-    if not ok then
-        pcall(object.SetFont, object, self:GetFallbackUIFontPath(), size, flags)
-    end
-    self.UIFontRegistry[object] = {size = size, flags = flags}
-end
-
-function NSI:RefreshUIFonts()
-    for object, info in pairs(self.UIFontRegistry) do
-        if object and object.SetFont then
-            local ok = pcall(object.SetFont, object, self:GetUIFontPath(), info.size, info.flags or self:GetUIFontFlags())
-            if not ok then
-                pcall(object.SetFont, object, self:GetFallbackUIFontPath(), info.size, info.flags or self:GetUIFontFlags())
-            end
-        else
-            self.UIFontRegistry[object] = nil
-        end
-    end
-end
+-- Font helpers (GetWindowFontFlags, SetUIFont, RefreshUIFonts) live in NorthernSkyRaidTools_Kit/Fonts.lua.
 
 function NSI:ApplySelectedLanguage(skip)
     local languageId = self:GetSelectedLanguage()
@@ -85,45 +61,7 @@ function NSI:ApplySelectedLanguage(skip)
     end
 end
 
--- Create main panel
-local NSUI_panel_options = {
-    UseStatusBar = true,
-}
-local NSUI = DF:CreateSimplePanel(UIParent, window_width, window_height, "|cFF00FFFFNorthern Sky|r Raid Tools", "NSUI",
-    NSUI_panel_options)
-NSUI:SetPoint("CENTER")
-NSUI:SetFrameStrata("HIGH")
-NSUI:SetFrameLevel(1)
-NSUI:Hide()
-DF:BuildStatusbarAuthorInfo(NSUI.StatusBar, addonId, "x |cFF00FFFFbird|r")
-NSUI.StatusBar.discordTextEntry:SetText("https://discord.gg/3B6QHURmBy")
-
--- Title bar icons
-local northernSkyIconFrame = CreateFrame("Frame", "NSUINorthernSkyTitleIconFrame", NSUI)
-northernSkyIconFrame:SetSize(20, 20)
-northernSkyIconFrame:SetPoint("RIGHT", _G["NSUITitle"], "LEFT", -4, 0)
-northernSkyIconFrame:SetFrameLevel(3)
-
-local velocityIconFrame = CreateFrame("Frame", "NSUIVelocityTitleIconFrame", NSUI)
-velocityIconFrame:SetSize(16, 16)
-velocityIconFrame:SetPoint("LEFT", _G["NSUITitle"], "RIGHT", 4, 0)
-velocityIconFrame:SetFrameLevel(3)
-
-local northernSkyIcon = northernSkyIconFrame:CreateTexture(nil, "OVERLAY")
-northernSkyIcon:SetTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo]])
-northernSkyIcon:SetSize(20, 20)
-northernSkyIcon:SetPoint("CENTER")
-
-local velocityIcon = velocityIconFrame:CreateTexture(nil, "OVERLAY")
-velocityIcon:SetTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\VelocityLogo.png]])
-velocityIcon:SetSize(16, 16)
-velocityIcon:SetPoint("CENTER")
-
-NSUI.OptionsChanged = {
-    ["general"] = {},
-    ["nicknames"] = {},
-    ["versions"] = {},
-}
+-- The main window itself is created in MainWindow.lua (see Window.lua).
 
 -- Shared helper functions
 local function build_media_options(typename, settingname, isTexture, isReminder, Personal, GlobalFont)
@@ -250,9 +188,11 @@ end
 -- Export to namespace
 NSI.UI = NSI.UI or {}
 NSI.UI.Core = {
-    NSUI = NSUI,
+    -- NSUI (the main window) is added by MainWindow.lua
     window_width        = window_width,
     window_height       = window_height,
+    header_height       = header_height,
+    footer_height       = footer_height,
     sidebar_width       = sidebar_width,
     content_x           = content_x,
     content_width       = content_width,
@@ -272,9 +212,3 @@ NSI.UI.Core = {
     build_sound_dropdown = build_sound_dropdown,
     LDBIcon = LDBIcon,
 }
-
--- Make NSUI accessible globally through NSI
-NSI.NSUI = NSUI
-if NSI.UIBootstrap then
-    NSI.UIBootstrap.NSUI = NSUI
-end

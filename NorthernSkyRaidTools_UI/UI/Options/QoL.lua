@@ -1,5 +1,7 @@
 local addonId = "NorthernSkyRaidTools"
 local NSI = _G.NorthernSkyRaidTools
+local STYLE = NSI.UI.Style
+local Accent = STYLE.Accent
 local DF = _G["DetailsFramework"]
 local Core = NSI.UI.Core
 local NSUI = Core.NSUI
@@ -75,7 +77,7 @@ function NSI:ToggleBreakTimerSettingsWindow(frame)
     end
 
     local settings = NSRT.BreakTimer
-    local window = CreateFrame("Frame", "NSRTBreakTimerSettings", frame, "BackdropTemplate")
+    local window = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTBreakTimerSettings", frame)
     window:SetFrameStrata("DIALOG")
     window:SetFrameLevel(frame:GetFrameLevel() + 10)
     window:SetSize(frame:GetWidth() + 16, 100)
@@ -84,13 +86,13 @@ function NSI:ToggleBreakTimerSettingsWindow(frame)
         edgeFile = "Interface\\Buttons\\WHITE8x8",
         edgeSize = 1,
     })
-    window:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
-    window:SetBackdropBorderColor(0, 1, 1, 0.9)
+    window:SetBackdropColor(unpack(STYLE.surface_panel))
+    NSI.UI.Style.PaintAccent(window, "SetBackdropBorderColor", 0.9)
     window:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", -8, -11)
 
     local title = window:CreateFontString(nil, "OVERLAY")
-    NSI:SetUIFont(title, 11, "")
-    title:SetTextColor(0, 1, 1, 0.85)
+    NSI:SetUIFont(title, "tiny", "")
+    NSI.UI.Style.PaintAccent(title, "SetTextColor", 0.85)
     title:SetText(NSI:Loc("Break Timer"))
     title:SetPoint("TOPLEFT", window, "TOPLEFT", 8, -7)
 
@@ -99,9 +101,9 @@ function NSI:ToggleBreakTimerSettingsWindow(frame)
     closeButton:SetPoint("TOPRIGHT", window, "TOPRIGHT", -3, -3)
     closeButton:SetNormalFontObject("GameFontNormalSmall")
     closeButton:SetText("×")
-    closeButton:GetFontString():SetTextColor(0.7, 0.7, 0.7)
+    closeButton:GetFontString():SetTextColor(unpack(STYLE.text_soft))
     closeButton:SetScript("OnEnter", function(button) button:GetFontString():SetTextColor(1, 0.3, 0.3) end)
-    closeButton:SetScript("OnLeave", function(button) button:GetFontString():SetTextColor(0.7, 0.7, 0.7) end)
+    closeButton:SetScript("OnLeave", function(button) button:GetFontString():SetTextColor(unpack(STYLE.text_soft)) end)
     closeButton:SetScript("OnClick", function() window:Hide() end)
 
     local function RefreshDisplay()
@@ -372,9 +374,12 @@ local function BuildQoLOptions()
             icontexture = 134520,
             iconsize = {16, 16},
         },
-        {
-            type = "breakline",
-        },
+    }
+end
+
+-- Raid Manager tab: raid group tools, the setup manager and the break timer.
+local function BuildRaidManagerOptions()
+    return {
         {
             type = "label",
             get = function() return "Raid Group Tools" end,
@@ -651,5 +656,6 @@ NSI.UI = NSI.UI or {}
 NSI.UI.Options = NSI.UI.Options or {}
 NSI.UI.Options.QoL = {
     BuildOptions = BuildQoLOptions,
+    BuildRaidManagerOptions = BuildRaidManagerOptions,
     BuildCallback = BuildQoLCallback,
 }

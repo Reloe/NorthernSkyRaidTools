@@ -3,6 +3,18 @@ local L = DetailsFramework.Language.RegisterLanguage(addonId, "enUS")
 
 if not L then return end
 
+-- UI polish: search placeholder, sidebar groups, accent colour
+L["Search module..."] = "Search module..."
+L["Core"] = "Core"
+L["Combat"] = "Combat"
+L["Auras"] = "Auras"
+L["Tools"] = "Tools"
+L["Raid Manager"] = "Raid Manager"
+L["Accent Color"] = "Accent Color"
+L["Reset Accent Color"] = "Reset Accent Color"
+L["Roles, Classes & Specs"] = "Roles, Classes & Specs"
+L["The colour used across the addon's interface for highlights, borders, hover and selection. The whole interface updates as you pick."] = "The colour used across the addon's interface for highlights, borders, hover and selection. The whole interface updates as you pick."
+
 -- ============================================================================
 -- NSUI.lua — Tab names & misc
 -- ============================================================================
@@ -1841,3 +1853,10 @@ L["Encounter: %s (locked)"] = "Encounter: %s (locked)"
 L["Enable All Built-in Boss Trackings"] = "Enable All Built-in Boss Trackings"
 L["Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."] = "Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."
 L["This built-in display uses encounter-specific aura tracking. Its trigger is controlled by the addon and cannot be edited or copied."] = "This built-in display uses encounter-specific aura tracking. Its trigger is controlled by the addon and cannot be edited or copied."
+
+-- ============================================================================
+-- UI/Options/LootCouncil.lua - disabled overlay
+-- ============================================================================
+L["The Loot Council module is disabled."] = "The Loot Council module is disabled."
+L["Enable Addon"] = "Enable Addon"
+L["This enables the addon and reloads your UI."] = "This enables the addon and reloads your UI."
