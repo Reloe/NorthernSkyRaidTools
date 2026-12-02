@@ -1,4 +1,4 @@
-## Interface: 120107
+## Interface: 120200, 120107
 ## Title: |cFF00FFFFNorthern Sky Raid Tools - Loot Council|r
 ## Notes: Loot council for raid groups. Turn it on or off in the AddOns list.
 ## Author: Reloe, Rav

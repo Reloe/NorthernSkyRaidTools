@@ -1191,7 +1191,7 @@ function NSI:CreateTimelineWindow()
         table.sort(groupOrder, function(a, b) return groups[a].order < groups[b].order end)
 
         if #groupOrder > 0 then
-
+            local previousSeason
             for _, key in ipairs(groupOrder) do
                 local group = groups[key]
                 local subItems = {}
@@ -1236,15 +1236,12 @@ function NSI:CreateTimelineWindow()
                     })
                 end
 
-                if group.encID == 3176 then
+                local season = NSI.EncounterSeasons[group.encID]
+                if season and season ~= previousSeason then
+                    previousSeason = season
                     items[#items + 1] = {
                         type  = "separator",
-                        label = T("Season 1 (Midnight) "),
-                    }
-                elseif group.encID == 3379 then
-                    items[#items + 1] = {
-                        type  = "separator",
-                        label = T("Season 2 (Midnight) "),
+                        label = T("Season " .. season .. " (Midnight) "),
                     }
                 end
 

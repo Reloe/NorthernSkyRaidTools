@@ -2364,11 +2364,11 @@ function NSI:DeleteOldEncounterAlertData()
             NSRT.EncounterAlerts[encID] = nil
             self:FireCallback("NSRT_ALERT_ENCOUNTER_UPDATE", encID)
         end
-        for groupKey in pairs((NSRT.Alerts and NSRT.Alerts.Groups) or {}) do
-            local groupencID = tostring(groupKey):match("^(%d+)|")
-            if groupencID and groupencID == encID then
-                NSRT.Alerts.Groups[groupKey] = nil
-            end
+    end
+    for groupKey in pairs((NSRT.Alerts and NSRT.Alerts.Groups) or {}) do
+        local groupencID = tonumber(tostring(groupKey):match("^(%d+)|"))
+        if groupencID and not self.CurrentEncounterIDs[groupencID] then
+            NSRT.Alerts.Groups[groupKey] = nil
         end
     end
 end

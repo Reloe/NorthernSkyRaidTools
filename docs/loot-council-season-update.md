@@ -2,6 +2,12 @@
 
 Season data lives in `NorthernSkyRaidTools_LootCouncil/Data/Season.lua`. The loot council uses Blizzard's item specialization data for armor, weapons and trinkets, and reads printed class restrictions for tokens. There are no class proficiency or weapon-stat tables to maintain.
 
+On patch 12.2, the Season 3 configuration becomes `LC.Season` and the complete Season 2 configuration remains available as `LC.PreviousSeason`. Season 2 keeps its existing `current` history key; Season 3 uses `midnight-s3`. Existing history stays in place without conversion.
+
+Fill the Season 3 tables in the 12.2 branch when the PTR data is available. Its encounter names follow `NSI.CurrentEncounterIDList` and `NSI.BossNames` from the core addon. Item tables are intentionally empty until confirmed: new token recognition and upgrade-bonus difficulty labels need the new IDs, and current-tier counts stay at zero until the new set IDs are supplied.
+
+Previous-season tokens, encounter token fallbacks and item difficulty bonuses remain usable for visits to old raids. Previous-season tier pieces are recognized as loot but excluded from current-tier counts and highlighting, including while the new tier-set list is empty. Retain the expansion's old encounter IDs, alert definitions and Loot Council item data through its seasons; remove that retained data as part of the next expansion update.
+
 ## Seasonal checklist
 
 | Data | Field | Purpose |
@@ -24,7 +30,7 @@ List each current class set as `[setID] = true` in `tierSetIDs`. An equipped tie
 /dump select(16, C_Item.GetItemInfo(<item link>))
 ```
 
-An empty list accepts any item-set piece in a tier slot. A populated list accepts only the listed sets. Replace the list when the season changes.
+An empty list accepts any item-set piece in a tier slot only when no previous-season configuration is retained. During the Season 3 rollover, an empty list counts nothing as current tier. A populated list accepts only the listed current sets. Keep the old list in the previous-season configuration when the season changes.
 
 ## Tier tokens
 

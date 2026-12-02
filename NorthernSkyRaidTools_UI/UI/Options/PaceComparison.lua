@@ -106,7 +106,10 @@ local function BuildPaceComparisonEditorUI(parent)
     rightPanel:SetPoint("TOPLEFT", screen, "TOPLEFT", leftWidth + 42, -8)
     rightPanel:SetPoint("BOTTOMRIGHT", screen, "BOTTOMRIGHT", -10, 10)
 
-    screen.collapsedSections = { Season2 = false, Season1 = true }
+    screen.collapsedSections = {}
+    for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
+        screen.collapsedSections["Season" .. season] = season ~= NSI.CurrentMidnightSeason
+    end
     local bossRows, sectionRows = {}, {}
     local RefreshBossList
 
@@ -181,18 +184,18 @@ local function BuildPaceComparisonEditorUI(parent)
     local bossLabel = cardActions.title
 
     RefreshBossList = function()
-        local current, previous = {}, {}
-        for encID, order in pairs(NSI.EncounterOrder) do
-            local list = NSI.CurrentEncounterIDs[encID] and current or previous
-            list[#list + 1] = { encID = encID, order = order }
+        local sections = {}
+        for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
+            local bosses = {}
+            for encounterIndex, encID in ipairs(NSI.EncounterIDsBySeason[season]) do
+                bosses[#bosses + 1] = { encID = encID }
+            end
+            sections[#sections + 1] = {
+                key = "Season" .. season,
+                label = NSI:Loc("Season " .. season),
+                bosses = bosses,
+            }
         end
-        table.sort(current, function(a, b) return a.order < b.order end)
-        table.sort(previous, function(a, b) return a.order < b.order end)
-
-        local sections = {
-            { key = "Season2", label = NSI:Loc("Season 2"), bosses = current },
-            { key = "Season1", label = NSI:Loc("Season 1"), bosses = previous },
-        }
         local slot, sectionIndex, bossIndex = 0, 0, 0
         for _, section in ipairs(sections) do
             sectionIndex = sectionIndex + 1

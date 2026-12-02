@@ -359,10 +359,12 @@ function Items.DifficultyLabel(item)
     local diff = d and Items.ContextToDifficulty[d.context]
     if not diff and d then
         -- not a raid drop (Catalyst, upgraded, crafted): read it from the bonus IDs, upgrade track first
-        local season = LC.Season or {}
-        for _, map in ipairs({ season.trackBonus or {}, season.difficultyTagBonus or {} }) do
-            for _, b in ipairs(d.bonusIDs) do
-                if map[b] then diff = map[b] break end
+        for seasonIndex, season in ipairs({ LC.Season, LC.PreviousSeason }) do
+            for mapIndex, map in ipairs({ season.trackBonus or {}, season.difficultyTagBonus or {} }) do
+                for bonusIndex, bonusID in ipairs(d.bonusIDs) do
+                    if map[bonusID] then diff = map[bonusID] break end
+                end
+                if diff then break end
             end
             if diff then break end
         end
@@ -370,27 +372,31 @@ function Items.DifficultyLabel(item)
     return diff and Items.DifficultyShort[diff] or nil
 end
 
--- Is this equippable item a piece of a class tier set? With Season.tierSetIDs filled in, only those sets
--- count; while it is empty, any item set piece in a tier slot does.
-function Items.IsTier(item)
+function Items.IsTier(item, includePrevious)
     if not item then return false end
     local _, _, _, loc = C_Item.GetItemInfoInstant(item)
     if not (loc and TIER_SLOT_OF_LOC[loc]) then return false end
     local setID = select(16, C_Item.GetItemInfo(item))
     if not setID or setID == 0 then return false end
     local ids = LC.Season and LC.Season.tierSetIDs
-    if ids and next(ids) then return ids[setID] == true end
-    return true
+    if ids and ids[setID] then return true end
+    local previousIDs = LC.PreviousSeason and LC.PreviousSeason.tierSetIDs
+    if previousIDs and previousIDs[setID] then return includePrevious == true end
+    return not LC.PreviousSeason and not (ids and next(ids))
 end
 
-local TokenSeason, TokenSlots
+local TokenSeason, PreviousTokenSeason, TokenSlots
 
 function Items.TierSlotOfDrop(dropID, item, itemID)
     local season = LC.Season or {}
-    if TokenSeason ~= season then
-        TokenSeason, TokenSlots = season, {}
-        for slot, ids in pairs(season.tokensBySlot or {}) do
-            for _, id in ipairs(ids) do TokenSlots[id] = slot end
+    if TokenSeason ~= season or PreviousTokenSeason ~= LC.PreviousSeason then
+        TokenSeason, PreviousTokenSeason, TokenSlots = season, LC.PreviousSeason, {}
+        for seasonIndex, tokenSeason in ipairs({ season, LC.PreviousSeason }) do
+            for slot, ids in pairs(tokenSeason.tokensBySlot or {}) do
+                for tokenIndex, id in ipairs(ids) do
+                    if not TokenSlots[id] then TokenSlots[id] = slot end
+                end
+            end
         end
     end
     itemID = itemID or tonumber(item) or Items.IDFromLink(item)
@@ -398,14 +404,17 @@ function Items.TierSlotOfDrop(dropID, item, itemID)
     if exact then return exact end
     local _, _, _, loc, _, classID = C_Item.GetItemInfoInstant(item or itemID)
     if loc and loc ~= "" then
-        if TIER_SLOT_OF_LOC[loc] and Items.IsTier(item) then return TIER_SLOT_OF_LOC[loc] end
+        if TIER_SLOT_OF_LOC[loc] and Items.IsTier(item, true) then return TIER_SLOT_OF_LOC[loc] end
         return nil
     end
     if classID ~= 15 then return nil end                      -- tokens are miscellaneous items
     local enc = tonumber(tostring(dropID or ""):match("^(%d+):"))
     if not enc then return nil end
-    if season.omniTokenBosses and season.omniTokenBosses[enc] then return "ANY" end
-    return season.tokenSlotByBoss and season.tokenSlotByBoss[enc] or nil
+    for seasonIndex, tokenSeason in ipairs({ season, LC.PreviousSeason }) do
+        if tokenSeason.omniTokenBosses and tokenSeason.omniTokenBosses[enc] then return "ANY" end
+        local slot = tokenSeason.tokenSlotByBoss and tokenSeason.tokenSlotByBoss[enc]
+        if slot then return slot end
+    end
 end
 
 -- What the player has in the five tier slots: { HEAD = "item:...", ... } (empty slots left out). Sent with the

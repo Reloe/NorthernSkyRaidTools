@@ -166,6 +166,24 @@ local function GetAuraSoundCategories(categoryType)
         table.sort(categories, function(a, b)
             return (NSI.EncounterOrder[a.key] or 9999) < (NSI.EncounterOrder[b.key] or 9999)
         end)
+    elseif categoryType == "Dungeons" then
+        local ordered, seen = {}, {}
+        for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
+            for categoryIndex, category in ipairs(categories) do
+                local categorySeasons = NSI.AuraSoundDungeonSeasonKeys[category.key] or 1
+                local matchesSeason = categorySeasons == season
+                if type(categorySeasons) == "table" then
+                    for categorySeasonIndex, categorySeason in ipairs(categorySeasons) do
+                        if categorySeason == season then matchesSeason = true; break end
+                    end
+                end
+                if matchesSeason and not seen[category.key] then
+                    ordered[#ordered + 1] = category
+                    seen[category.key] = true
+                end
+            end
+        end
+        categories = ordered
     elseif categoryType == "Custom" then
         table.sort(categories, function(a, b)
             return strlower(a.label) < strlower(b.label)
@@ -393,13 +411,11 @@ local function BuildAuraSoundsUI(parent)
     leftChild:SetBackdropColor(unpack(STYLE.surface_inset_soft))
     leftScroll:SetScrollChild(leftChild)
 
-    screen.collapsedSections = {
-        RaidSeason1 = true,
-        RaidSeason2 = false,
-        DungeonsSeason1 = true,
-        DungeonsSeason2 = NSI:IsMidnightSeason3(),
-        DungeonsSeason3 = not NSI:IsMidnightSeason3(),
-    }
+    screen.collapsedSections = {}
+    for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
+        screen.collapsedSections["RaidSeason" .. season] = season ~= NSI.CurrentMidnightSeason
+        screen.collapsedSections["DungeonsSeason" .. season] = season ~= NSI.CurrentMidnightSeason
+    end
 
     local categoryRows, sectionRows = {}, {}
     local RefreshCategorySelection
@@ -459,8 +475,8 @@ local function BuildAuraSoundsUI(parent)
         local categories = GetAuraSoundCategories(screen.categoryType)
         local sections
         if screen.categoryType == "Raid" or screen.categoryType == "Dungeons" then
+            local seasons = {{}, {}, {}}
             if screen.categoryType == "Dungeons" then
-                local seasons = {{}, {}, {}}
                 for _, category in ipairs(categories) do
                     local categorySeasons = NSI.AuraSoundDungeonSeasonKeys[category.key] or 1
                     if type(categorySeasons) == "table" then
@@ -471,27 +487,18 @@ local function BuildAuraSoundsUI(parent)
                         table.insert(seasons[categorySeasons], category)
                     end
                 end
-                if NSI:IsMidnightSeason3() then
-                    sections = {
-                        {key = "DungeonsSeason3", label = T("Season 3"), categories = seasons[3]},
-                        {key = "DungeonsSeason2", label = T("Season 2"), categories = seasons[2]},
-                        {key = "DungeonsSeason1", label = T("Season 1"), categories = seasons[1]},
-                    }
-                else
-                    sections = {
-                        {key = "DungeonsSeason2", label = T("Season 2"), categories = seasons[2]},
-                        {key = "DungeonsSeason1", label = T("Season 1"), categories = seasons[1]},
-                        {key = "DungeonsSeason3", label = T("Season 3"), categories = seasons[3]},
-                    }
-                end
             else
-                local current, previous = {}, {}
                 for _, category in ipairs(categories) do
-                    table.insert(NSI.CurrentEncounterIDs[category.key] and current or previous, category)
+                    local season = NSI.EncounterSeasons[category.key]
+                    table.insert(seasons[season], category)
                 end
-                sections = {
-                    {key = screen.categoryType .. "Season2", label = T("Season 2"), categories = current},
-                    {key = screen.categoryType .. "Season1", label = T("Season 1"), categories = previous},
+            end
+            sections = {}
+            for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
+                sections[#sections + 1] = {
+                    key = screen.categoryType .. "Season" .. season,
+                    label = T("Season " .. season),
+                    categories = seasons[season],
                 }
             end
         elseif screen.categoryType == "Custom" then

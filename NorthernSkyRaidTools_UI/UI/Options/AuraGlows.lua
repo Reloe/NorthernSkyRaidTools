@@ -300,13 +300,19 @@ local function BuildAuraGlowsUI(screen)
                 end)
             end
         end
+        local seasonOrder = {}
+        for order, season in ipairs(NSI.MidnightSeasonOrder) do
+            seasonOrder[season] = order
+        end
         table.sort(groupOrder, function(a, b)
             if a == b then return false end
             if a == "" then return true end
             if b == "" then return false end
             local aSeason = tonumber(a:match("^Season (%d+)$"))
             local bSeason = tonumber(b:match("^Season (%d+)$"))
-            if aSeason and bSeason then return aSeason < bSeason end
+            if aSeason and bSeason then
+                return (seasonOrder[aSeason] or aSeason + 3) < (seasonOrder[bSeason] or bSeason + 3)
+            end
             if aSeason then return true end
             if bSeason then return false end
             return a < b

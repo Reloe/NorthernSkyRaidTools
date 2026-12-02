@@ -3,7 +3,7 @@
 --  Nothing else in the module hard-codes a season: Items, History and the council window read LC.Season.
 --  At the start of a new season, update the sections below and nothing else.
 --
---  Currently: Midnight Season 2 (patch 12.1), raid "The Venomous Abyss".
+--  Midnight Season 2 (patch 12.1) and Season 3 (patch 12.2, data pending).
 --  Entries marked TODO could not be confirmed and are left empty: the module still works without them
 --  (it falls back as described next to each one).
 -- ============================================================
@@ -90,3 +90,22 @@ LC.Season = {
     -- Fallback when no track bonus is present: the serverside difficulty tags on the item.
     difficultyTagBonus = { [13334] = 15, [13335] = 16 },   -- Heroic, Mythic
 }
+
+if LC.NSI:IsMidnightSeason3() then
+    LC.PreviousSeason = LC.Season
+    LC.Season = {
+        key = "midnight-s3",
+        name = LC.Loc("Midnight Season 3"),
+        encounters = {},
+        tierSetIDs = {},
+        tokenSlotByBoss = {},
+        omniTokenBosses = {},
+        tokensBySlot = {},
+        tracks = {},
+        trackBonus = {},
+        difficultyTagBonus = {},
+    }
+    for encounterIndex, encID in ipairs(LC.NSI.CurrentEncounterIDList) do
+        LC.Season.encounters[encID] = LC.NSI.BossNames[encID]
+    end
+end

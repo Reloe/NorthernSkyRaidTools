@@ -1,10 +1,8 @@
 ## Changelog
 
+- Prepare patch 12.2: treat Season 3 as current, keep Season 1 and 2 alert imports manual, and order seasonal sounds, glows, pace comparison and timeline notes accordingly
+- Prepare Season 3 Loot Council data and separate history; retain previous-season loot recognition without counting old tier as current
 - Keep Loot Council windows above the main settings window and their popups above the Loot Council windows
-- Add Bar, Text and Circle display types alongside Icon in Aura Tracking
-- Add aura name text and two customizable text fields to Aura Tracking
-- Add option to "attach" one aura tracking to another. This means the new one will belong to the same "dynamic group" but can use different settings.
-- Add Encounter Alert Version Check through right click context Menu & Selection in Version Check Menu
 - Rework the Version Check tab with the new card layout, striped response list, built-in addon-name suggestions and a restyled preset manager
 - Add spec-based auto-loading for personal notes
 - Add X/Y offset controls for reminder displays and note frames

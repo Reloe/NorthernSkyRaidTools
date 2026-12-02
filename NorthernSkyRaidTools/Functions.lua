@@ -74,7 +74,7 @@ end
 
 function NSI:IsMidnightSeason3()
     local interfaceVersion = select(4, GetBuildInfo())
-    return interfaceVersion >= 120200
+    return interfaceVersion >= 120200 and interfaceVersion < 130000
 end
 
 function NSI:GetPrimaryPhase(phase)
