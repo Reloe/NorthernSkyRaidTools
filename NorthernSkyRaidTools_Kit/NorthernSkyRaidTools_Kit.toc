@@ -1,4 +1,4 @@
-## Interface: 120105, 16001
+## Interface: 120107, 16001
 ## AllowLoadGameType: standard, camelot
 ## Title: |cFF00FFFFNorthern Sky Raid Tools - Kit|r
 ## Notes: Shared UI kit (pixel helpers, design tokens, components, window shell) used by the options UI and optional modules.

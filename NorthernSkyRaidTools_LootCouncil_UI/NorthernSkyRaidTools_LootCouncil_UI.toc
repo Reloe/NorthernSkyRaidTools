@@ -1,4 +1,4 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: |cFF00FFFFNorthern Sky Raid Tools - Loot Council UI|r
 ## Notes: Council windows for the loot council. Loaded on demand by the Loot Council module.
 ## Author: Reloe, Rav
