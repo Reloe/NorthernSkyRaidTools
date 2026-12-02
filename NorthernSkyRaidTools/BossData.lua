@@ -27,7 +27,18 @@ NSI.EncounterIDsBySeason = {
         3492, -- Ula'tek
         3513, -- Kith'ix
     },
-    [3] = {},
+    [3] = {
+        -- Encounter IDs and raid order pending confirmation; names follow the testing schedule.
+        -- EncounterID, -- Azhemoth
+        -- EncounterID, -- Keth'rezar, Oblivion's Grasp
+        -- EncounterID, -- Forgewatcher Eccutus
+        -- EncounterID, -- Vixilath
+        -- EncounterID, -- Gemellus Prime
+        -- EncounterID, -- The Oracle
+        -- EncounterID, -- Echo of Archaedas
+        -- EncounterID, -- Noctinaxx (The Gearhold; separate instance, same tier)
+        -- EncounterID, -- Xal'atath
+    },
 }
 
 NSI.CurrentMidnightSeason = NSI:IsMidnightSeason3() and 3 or 2
@@ -70,6 +81,17 @@ NSI.BossNames = {
     [3429] = "The Coiled Altar",
     [3492] = "Ula'tek",
     [3513] = "Kith'ix",
+
+    -- Season 3: replace EncounterID once each encounter ID is confirmed.
+    -- [EncounterID] = "Azhemoth",
+    -- [EncounterID] = "Keth'rezar, Oblivion's Grasp",
+    -- [EncounterID] = "Forgewatcher Eccutus",
+    -- [EncounterID] = "Vixilath",
+    -- [EncounterID] = "Gemellus Prime",
+    -- [EncounterID] = "The Oracle",
+    -- [EncounterID] = "Echo of Archaedas",
+    -- [EncounterID] = "Noctinaxx",
+    -- [EncounterID] = "Xal'atath",
 }
 
 NSI.PrePullEncounterZones = {

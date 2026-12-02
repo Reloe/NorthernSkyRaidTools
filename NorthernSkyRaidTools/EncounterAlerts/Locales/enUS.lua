@@ -4,6 +4,17 @@ NSI.EncounterAlertLocales = NSI.EncounterAlertLocales or {}
 local L = {}
 NSI.EncounterAlertLocales["enUS"] = L
 
+-- MidnightS3: replace EncounterID/AlertID and fill name/text when real alerts are added.
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Azhemoth"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Keth'rezar, Oblivion's Grasp"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Forgewatcher Eccutus"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Vixilath"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
+-- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
+
 -- English reference data for encounter alert translators.
 -- Keep encounter IDs and internal IDs unchanged when translating.
 
