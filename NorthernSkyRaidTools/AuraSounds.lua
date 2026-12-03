@@ -134,6 +134,25 @@ NSI.AuraSoundCategories = {
             {spellID = 1304045, sound = "RunOut"}, -- Unspeakable Horrors
             {spellID = 1304526, sound = "Safe"}, -- Light's Embrace
         }},
+        -- Season 3
+        {key = 3540, entries = { -- Azhemoth
+        }},
+        {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
+        }},
+        {key = 3542, entries = { -- Forgewatcher Eccutus
+        }},
+        {key = 3543, entries = { -- Vixilath
+        }},
+        {key = 3545, entries = { -- Gemellus Prime
+        }},
+        {key = 3544, entries = { -- The Oracle
+        }},
+        {key = 3546, entries = { -- Echo of Archaedas
+        }},
+        {key = 3547, entries = { -- Xal'atath
+        }},
+        {key = 3549, entries = { -- Noctinaxx
+        }},
     },
     Dungeons = {
         -- Season 1
