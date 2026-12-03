@@ -289,6 +289,7 @@ NSI.AuraSoundDungeonIcons = {
     seat_of_the_triumvirate = 1711340,
     skyreach = 1002596,
     algethar_academy = 4578414,
+    thraegars_stand = 8500165,
     uldaman = 4578418,
     sanguine_depths = 3601540,
     the_underrot = 2011151,

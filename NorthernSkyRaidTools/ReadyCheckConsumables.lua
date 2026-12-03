@@ -42,11 +42,20 @@ local ConsumableCategories = {
         label     = "Food / Feast",
         icon      = 136000, -- always show the generic "Well Fed" icon
         items     = {
-            255845, -- Silvermoon Parade (Feast)      -- TODO verify / add a personal food fallback
-            242275,
-            255847,
-            255848,
-            242274,
+            255845, -- Silvermoon Parade
+            242272, -- Quel'dorei Medley
+            242273, -- Blooming Feast
+            242744, -- Hearty Quel'dorei Medley
+            242745, -- Hearty Blooming Feast
+            255846, -- Harandar Celebration
+            266985, -- Hearty Silvermoon Parade
+            266996, -- Hearty Harandar Celebration
+            275264, -- Amani Cornucopia
+            275265, -- Loa's Gathering
+            275266, -- Feast of Knowledge
+            275267, -- Hearty Amani Cornucopia
+            275268, -- Hearty Loa's Gathering
+            275269, -- Hearty Feast of Knowledge
         },
         -- 136000 = generic "Well Fed" icon: detects any food buff without a spellID.
         buffIcons = { [136000] = true },
@@ -58,19 +67,19 @@ local ConsumableCategories = {
         variants = {
             {
                 buffs = { 1235111 },                        -- Flask of the Shattered Sun (Crit)
-                items = { 245929, 245928, 241326, 241327 }, -- Max Fleeting, Fleeting, Max Personal, Personal
+                items = { 245929, 289025, 241326 }, -- Quality 2: Fleeting, Constructed, Personal
             },
             {
                 buffs = { 1235108 },                        -- Flask of the Magisters (Mastery)
-                items = { 245933, 245932, 241322, 241323 }, -- Max Fleeting, Fleeting, Max Personal, Personal
+                items = { 245933, 288772, 241322 }, -- Quality 2: Fleeting, Constructed, Personal
             },
             {
                 buffs = { 1235110 },                        -- Flask of the Blood Knights (Haste)
-                items = { 245931, 245930, 241324, 241325 }, -- Max Fleeting, Fleeting, Max Personal, Personal
+                items = { 245931, 289027, 241324 }, -- Quality 2: Fleeting, Constructed, Personal
             },
             {
-                buffs = { 1235057 },                        -- Flask of the Resistance (Vers)
-                items = { 245926, 245927, 241320, 241321 }, -- Max Fleeting, Fleeting, Max Personal, Personal
+                buffs = { 1235057 },                        -- Flask of Thalassian Resistance (Vers)
+                items = { 245926, 289028, 241320 }, -- Quality 2: Fleeting, Constructed, Personal
             },
             -- { buffs = { <otherStatFlaskBuff> }, items = { <items...> } },
         },
@@ -83,8 +92,20 @@ local ConsumableCategories = {
         -- enchant ID(s) it applies (used only to remember which oil you last had on).
         variants      = {
             {
-                enchants = {},                 -- TODO add the weapon-enchant ID(s) for remembering
-                items    = { 243734, 243733 }, -- Refulgent Whetstone / Weightstone  -- TODO verify
+                enchants = { 8052, 8051 }, -- Thalassian Phoenix Oil Q2/Q1
+                items    = { 243734, 243733 },
+            },
+            {
+                enchants = { 8054, 8053 }, -- Oil of Dawn Q2/Q1
+                items    = { 243736, 243735 },
+            },
+            {
+                enchants = { 7905, 7906 }, -- Refulgent Whetstone Q2/Q1
+                items    = { 237371, 237370 },
+            },
+            {
+                enchants = { 7908, 7907 }, -- Refulgent Weightstone Q2/Q1
+                items    = { 237369, 237367 },
             },
         },
     },
@@ -92,10 +113,12 @@ local ConsumableCategories = {
         key   = "rune",
         label = "Augment Rune",
         items = {
-            259085,
+            289753, -- Radiant Augment Rune (reusable)
+            259085, -- Void-Touched Augment Rune
         },
         buffs = {
-            1264426
+            1330530, -- Radiant Augmentation
+            1264426, -- Void-Touched Augmentation
         },
     },
     {
