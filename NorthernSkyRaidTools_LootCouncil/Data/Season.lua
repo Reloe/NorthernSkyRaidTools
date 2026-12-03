@@ -32,7 +32,6 @@ LC.Season = {
     -- ---- 2. Tier sets ------------------------------------------------------------------------------------
     -- The item set IDs of this season's class tier sets, as [setID] = true (one per class, 13 of them).
     -- Find them with: /dump select(16, C_Item.GetItemInfo(<link of any piece of the set>))
-    -- Source: the ItemSet table (build 12.1.7.70892); IDs 2055-2067, 5 pieces each. Only these sets count as tier.
     tierSetIDs = {
         [2055] = true, -- Baleful Grave-Knight's Crucible
         [2056] = true, -- Abyssal Doomhound's Pursuit
@@ -79,7 +78,6 @@ LC.Season = {
     -- ---- 4. Difficulty of items whose item string has no raid context ------------------------------------
     -- Catalyst, upgraded and crafted pieces carry another item context, so the difficulty letter in the tier
     -- column is read from their bonus IDs instead: first the upgrade track, then the Heroic/Mythic tag.
-    -- Source: Raidbots bonuses.json, upgrade groups 614-618 (Midnight Season 2, 6 ranks per track).
     -- [bonusID] = DifficultyID: Veteran = LFR (17), Champion = Normal (14), Hero = Heroic (15), Myth = Mythic (16).
     trackBonus = {
         [12825] = 17, [12826] = 17, [12827] = 17, [12828] = 17, [12829] = 17, [12830] = 17,   -- Veteran 1-6/6
@@ -97,7 +95,6 @@ if LC.NSI:IsMidnightSeason3() then
         key = "midnight-s3",
         name = LC.Loc("Midnight Season 3"),
         encounters = {},
-        -- Source: 12.2.0.71269 ItemSet, item effects, Journal loot, and bonus trees.
         tierSetIDs = {
             [2116] = true, -- Death Knight: Undying Plaguefiend's Grasp
             [2117] = true, -- Demon Hunter: Dance of the Shivarra
