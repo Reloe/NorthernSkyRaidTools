@@ -35,7 +35,7 @@ UI\Options\LootCouncil.lua
 UI\Options\AuraTracking.lua
 UI\Options\AuraGlows.lua
 UI\Options\PaceComparison.lua
-UI\Options\QoL.lua [AllowLoadGameType standard]
+UI\Options\QoL.lua
 UI\AnchorWindow.lua
 Timeline.lua
 UI\Search.lua

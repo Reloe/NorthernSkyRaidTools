@@ -53,6 +53,7 @@ AuraSounds.lua
 AuraTracking.lua
 AuraGlows.lua
 PaceComparison.lua
+RaidManager.lua
 QoL.lua [AllowLoadGameType standard]
 QoLDisplay.lua [AllowLoadGameType standard]
 PlayerStatsDisplay.lua

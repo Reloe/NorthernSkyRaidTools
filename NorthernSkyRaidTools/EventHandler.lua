@@ -76,6 +76,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         end
         self:CreateGenericDisplays()
         self:InitLDB()
+        self:InitRaidManager()
         if self.InitQoL then self:InitQoL() end
         self:InitPlayerStatsDisplay()
         self:RestoreBreakTimer()
