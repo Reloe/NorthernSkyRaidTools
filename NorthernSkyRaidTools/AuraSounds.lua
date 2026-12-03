@@ -135,6 +135,8 @@ NSI.AuraSoundCategories = {
             {spellID = 1304526, sound = "Safe"}, -- Light's Embrace
         }},
         -- Season 3
+        {key = 3549, entries = { -- Noctinaxx
+        }},
         {key = 3540, entries = { -- Azhemoth
         }},
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
@@ -150,8 +152,6 @@ NSI.AuraSoundCategories = {
         {key = 3546, entries = { -- Echo of Archaedas
         }},
         {key = 3547, entries = { -- Xal'atath
-        }},
-        {key = 3549, entries = { -- Noctinaxx
         }},
     },
     Dungeons = {

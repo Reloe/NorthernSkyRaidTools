@@ -28,6 +28,7 @@ NSI.EncounterIDsBySeason = {
         3513, -- Kith'ix
     },
     [3] = {
+        3549, -- Noctinaxx (The Gearhold; separate instance, same tier)
         3540, -- Azhemoth
         3541, -- Keth'rezar, Oblivion's Grasp
         3542, -- Forgewatcher Eccutus
@@ -36,7 +37,6 @@ NSI.EncounterIDsBySeason = {
         3544, -- The Oracle
         3546, -- Echo of Archaedas
         3547, -- Xal'atath
-        3549, -- Noctinaxx (The Gearhold; separate instance, same tier)
     },
 }
 
@@ -81,6 +81,7 @@ NSI.BossNames = {
     [3492] = "Ula'tek",
     [3513] = "Kith'ix",
 
+    [3549] = "Noctinaxx",
     [3540] = "Azhemoth",
     [3541] = "Keth'rezar, Oblivion's Grasp",
     [3542] = "Forgewatcher Eccutus",
@@ -89,7 +90,6 @@ NSI.BossNames = {
     [3544] = "The Oracle",
     [3546] = "Echo of Archaedas",
     [3547] = "Xal'atath",
-    [3549] = "Noctinaxx",
 }
 
 NSI.PrePullEncounterZones = {

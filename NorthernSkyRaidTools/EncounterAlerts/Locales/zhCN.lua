@@ -6,6 +6,7 @@ local L = {}
 NSI.EncounterAlertLocales["zhCN"] = L
 
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
+-- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 -- L[3540] = { ["AlertID"] = {text = "", name = "", group = "Azhemoth"} }
 -- L[3541] = { ["AlertID"] = {text = "", name = "", group = "Keth'rezar, Oblivion's Grasp"} }
 -- L[3542] = { ["AlertID"] = {text = "", name = "", group = "Forgewatcher Eccutus"} }
@@ -14,7 +15,6 @@ NSI.EncounterAlertLocales["zhCN"] = L
 -- L[3544] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
 -- L[3546] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }
 -- L[3547] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
--- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 
 -- ============================================================================
 -- MidnightS1
