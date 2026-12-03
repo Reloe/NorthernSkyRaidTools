@@ -4,7 +4,7 @@ local languageTable = DetailsFramework.Language.RegisterLanguage(addonId, "koKR"
 local L = languageTable
 
 -- UI polish: search placeholder, sidebar groups, accent colour
-L["Search module..."] = "모듈 검색..."
+L["Search module..."] = "모듈을 검색하세요..."
 L["Core"] = "핵심"
 L["Combat"] = "전투"
 L["Auras"] = "오라"
@@ -13,7 +13,7 @@ L["Raid Manager"] = "공격대 관리자"
 L["Accent Color"] = "강조 색상"
 L["Reset Accent Color"] = "강조 색상 초기화"
 L["Roles, Classes & Specs"] = "역할, 직업 및 전문화"
-L["The colour used across the addon's interface for highlights, borders, hover and selection. The whole interface updates as you pick."] = "강조, 테두리, 마우스오버 및 선택에 애드온 전체에서 사용되는 색상입니다. 선택하는 즉시 전체 인터페이스가 갱신됩니다."
+L["The colour used across the addon's interface for highlights, borders, hover and selection. The whole interface updates as you pick."] = "애드온 인터페이스 전반적으로 사용되는 색상으로 강조, 테두리, 마우스오버 및 선택에 쓰입니다. 선택하는 즉시 인터페이스 전체가 업데이트됩니다."
 
 -- ============================================================================
 -- NSUI.lua — Tab names & misc
@@ -976,6 +976,7 @@ L["Shows the source name attached to visible aura icons."] = "시전자 이름�
 L["Season 1"] = "1시즌"
 L["Season 2"] = "2시즌"
 L["Season 3"] = "3시즌"
+L["Midnight Season 3"] = "한밤 3시즌"
 L["Rename"] = "이름 변경"
 L["Move"] = "이동"
 L["Name Position"] = "이름 위치"
@@ -1703,6 +1704,9 @@ L["Rename"] = "이름 변경"
 L["+ New Note"] = "+ 새 메모"
 L["Season 1 (Midnight) "] = "1시즌 (한밤) "
 L["Season 2 (Midnight) "] = "2시즌 (한밤) "
+L["Season 3 (Midnight) "] = "3시즌 (한밤) "
+L["Echo of Archaedas"] = "아카에다스의 메아리"
+L["Xal'atath"] = "잘아타스"
 L["Show Boss Abilities"] = "보스 스킬 표시"
 L["Important Healer"] = "주요 힐러"
 L["Important Tank"] = "주요 탱커"
@@ -1846,3 +1850,10 @@ L["Encounter: %s (locked)"] = "보스전: %s (잠김)"
 L["Enable All Built-in Boss Trackings"] = "모든 내장 보스 트래킹 활성화"
 L["Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."] = "자동으로 현재 및 향후 추가될 모든 보스 오라 트래킹을 활성화합니다. 직접 수정해서 활성화 상태인 설정들은 유지됩니다."
 L["This built-in display uses encounter-specific aura tracking. Its trigger is controlled by the addon and cannot be edited or copied."] = "이 내장 디스플레이는 보스전 전용 오라 트래킹을 사용합니다. 디스플레이의 트리거는 애드온이 제어하며 수정하거나 복사할 수 없습니다."
+
+-- ============================================================================
+-- UI/Options/LootCouncil.lua - disabled overlay
+-- ============================================================================
+L["The Loot Council module is disabled."] = "Loot Council 모듈이 비활성화 됐습니다."
+L["Enable Addon"] = "애드온 활성화"
+L["This enables the addon and reloads your UI."] = "애드온을 활성화하고 UI를 리로드합니다."
