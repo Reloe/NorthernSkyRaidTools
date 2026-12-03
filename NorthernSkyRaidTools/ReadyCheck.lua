@@ -470,6 +470,21 @@ local validsets = {
     [2065] = true, -- Shaman
     [2066] = true, -- Warlock
     [2067] = true, -- Warrior
+
+    -- Midnight S3
+    [2116] = true, -- Death Knight
+    [2117] = true, -- Demon Hunter
+    [2118] = true, -- Druid
+    [2119] = true, -- Evoker
+    [2120] = true, -- Hunter
+    [2121] = true, -- Mage
+    [2122] = true, -- Monk
+    [2123] = true, -- Paladin
+    [2124] = true, -- Priest
+    [2125] = true, -- Rogue
+    [2126] = true, -- Shaman
+    [2127] = true, -- Warlock
+    [2128] = true, -- Warrior
 }
 
 function NSI:TierCheck(Slot)
