@@ -1,12 +1,9 @@
 local addonName, NSI = ...
 
 -- Echo of Archaedas
--- TODO: Replace EncounterID with the confirmed encounter ID and uncomment the initializer.
---[[
-local encID = EncounterID
+local encID = 3546
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 end
-]]
 

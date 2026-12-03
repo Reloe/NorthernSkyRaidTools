@@ -1,12 +1,9 @@
 local addonName, NSI = ...
 
 -- Forgewatcher Eccutus
--- TODO: Replace EncounterID with the confirmed encounter ID and uncomment the initializer.
---[[
-local encID = EncounterID
+local encID = 3542
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 end
-]]
 

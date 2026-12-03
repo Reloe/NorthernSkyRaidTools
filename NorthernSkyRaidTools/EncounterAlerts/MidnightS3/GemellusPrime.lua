@@ -1,12 +1,9 @@
 local addonName, NSI = ...
 
 -- Gemellus Prime
--- TODO: Replace EncounterID with the confirmed encounter ID and uncomment the initializer.
---[[
-local encID = EncounterID
+local encID = 3545
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 end
-]]
 
