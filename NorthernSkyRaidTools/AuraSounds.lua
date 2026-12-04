@@ -138,18 +138,47 @@ NSI.AuraSoundCategories = {
         {key = 3549, entries = { -- Noctinaxx
         }},
         {key = 3540, entries = { -- Azhemoth
+            {spellID = 1313462, sound = "Fixate"},
+            {spellID = 1310960, sound = "DropPool"},
+            {spellID = 1308553, sound = "Targeted"},
         }},
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
+            {spellID = 1305273, sound = "Orb"},
+            {spellID = 1305273, sound = "Orb", eventType = "stackGain"},
+            {spellID = 1308109, sound = "Targeted"},
         }},
         {key = 3542, entries = { -- Forgewatcher Eccutus
+            {spellID = 1321121, sound = "Targeted"},
+            {spellID = 1326794, sound = "Targeted"},
+            {spellID = 1326795, sound = "Targeted"},
+            {spellID = 1326797, sound = "Targeted"},
+            {spellID = 1323845, sound = "Beam"},
+            {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5},
         }},
         {key = 3543, entries = { -- Vixilath
+            {spellID = 1307527, sound = "Pillar"},
+            {spellID = 1324208, sound = "Pillar"},
+            {spellID = 1324212, sound = "Pillar"},
+            {spellID = 1324214, sound = "Pillar"},
+            {spellID = 1324218, sound = "Pillar"},
+            {spellID = 1308158, sound = "Targeted"},
+            {spellID = 1308611, sound = "Safe"},
         }},
         {key = 3545, entries = { -- Gemellus Prime
+            {spellID = 1327119, sound = "Large"},
+            {spellID = 1327159, sound = "Solo"},
+            {spellID = 1327136, sound = "Small"},
         }},
         {key = 3544, entries = { -- The Oracle
+            {spellID = 1326654, sound = "Fixate"},
+            {spellID = 1326658, sound = "Fixate"},
         }},
         {key = 3546, entries = { -- Echo of Archaedas
+            {spellID = 1321541, sound = "Spread"},
+            {spellID = 1325254, sound = "Spread"},
+            {spellID = 1330866, sound = "DropStar"},
+            {spellID = 1321860, sound = "Targeted"},
+            {spellID = 1323435, sound = "Targeted"},
         }},
         {key = 3547, entries = { -- Xal'atath
         }},
@@ -415,6 +444,7 @@ local function BuildAuraSoundDefaultList(categoryType)
                     unit = unit,
                     eventType = eventType,
                     sound = entry.sound,
+                    throttleSeconds = entry.throttleSeconds,
                 }
             end
         end
@@ -559,8 +589,8 @@ function NSI:ApplyDefaultAuraSounds(changed, mplus, enabled) -- only registers/u
                 if changed then self:AddAuraSound(spellID, nil, defaultInfo.key, defaultInfo.unit, defaultInfo.eventType) end
             elseif spellID then
                 local appliedSound = enabled and ("|cFF4BAAC8"..sound.."|r") or nil
-                NSRT.AuraSounds[defaultInfo.key] = {spellID = spellID, unit = defaultInfo.unit or "player", eventType = defaultInfo.eventType or "applied", sound = appliedSound, edited = false}
-                if changed then self:AddAuraSound(spellID, appliedSound, defaultInfo.key, defaultInfo.unit, defaultInfo.eventType) end
+                NSRT.AuraSounds[defaultInfo.key] = {spellID = spellID, unit = defaultInfo.unit or "player", eventType = defaultInfo.eventType or "applied", sound = appliedSound, throttleSeconds = defaultInfo.throttleSeconds, edited = false}
+                if changed then self:AddAuraSound(spellID, appliedSound, defaultInfo.key, defaultInfo.unit, defaultInfo.eventType, defaultInfo.throttleSeconds) end
             end
         end
     end

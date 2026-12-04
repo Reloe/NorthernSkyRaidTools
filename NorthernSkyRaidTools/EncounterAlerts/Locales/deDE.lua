@@ -6,10 +6,26 @@ NSI.EncounterAlertLocales["deDE"] = L
 
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
 -- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
--- L[3540] = { ["AlertID"] = {text = "", name = "", group = "Azhemoth"} }
--- L[3541] = { ["AlertID"] = {text = "", name = "", group = "Keth'rezar, Oblivion's Grasp"} }
--- L[3542] = { ["AlertID"] = {text = "", name = "", group = "Forgewatcher Eccutus"} }
--- L[3543] = { ["AlertID"] = {text = "", name = "", group = "Vixilath"} }
+L[3540] = {
+}
+-- Keth'rezar, Oblivion's Grasp (3541)
+L[3541] = {
+    -- ["FirstSoak"] = {text = "First Soak", name = "First Soak", group = "Keth'rezar"},
+    -- ["SecondSoak"] = {text = "Second Soak", name = "Second Soak", group = "Keth'rezar"},
+    -- ["FirstTankSoak"] = {text = "Slam", name = "First Tank-Soak", group = "Keth'rezar"},
+    -- ["SecondTankSoak"] = {text = "Slam", name = "Second Tank-Soak", group = "Keth'rezar"},
+    -- ["AddSpawns"] = {text = "Add Spawns", name = "Add Spawns", group = "Keth'rezar"},
+    -- ["Lines"] = {text = "Lines", name = "Lines", group = "Keth'rezar"},
+    -- ["TankSoak"] = {text = "Slam", name = "P2 Tank-Soak", group = "Keth'rezar"},
+}
+L[3543] = {
+    -- ["TankHit"] = {text = "Tank-Hit", name = "Tank-Hit", group = "Vixilath"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Vixilath"},
+    -- ["Beam"] = {text = "Beam", name = "Beam", group = "Vixilath"},
+    -- ["Debuffs"] = {text = "Pillars", name = "Pillars", group = "Vixilath"},
+    -- ["Soak"] = {text = "Soak", name = "Soak", group = "Vixilath"},
+    -- ["CannonReady"] = {text = "Cannon", name = "Cannon Ready", group = "Vixilath"},
+}
 -- L[3545] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
 -- L[3544] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
 -- L[3546] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }

@@ -5,5 +5,70 @@ local encID = 3541
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
+
+    local data = {group = "Keth'rezar", internalID = "FirstSoak", name = "First Soak", text = "First Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1306631,
+        textColors = {0, 1, 0, 1},
+        phaseTimers = {
+            [15] = {[1] = {17.0, 117.0}},
+            [16] = {[1] = {17.0, 117.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "SecondSoak", name = "Second Soak", text = "Second Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1306631,
+        textColors = {1, 0, 0, 1},
+        phaseTimers = {
+            [15] = {[1] = {57.0, 157.0}},
+            [16] = {[1] = {57.0, 157.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "FirstTankSoak", name = "First Tank-Soak", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1325041,
+        phaseTimers = {
+            [15] = {[1] = {21.5, 26.2, 31.0, 35.7, 121.5, 126.2, 131.0, 135.7}},
+            [16] = {[1] = {21.5, 26.2, 31.0, 35.7, 121.5, 126.2, 131.0, 135.7}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "SecondTankSoak", name = "Second Tank-Soak", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1325041,
+        phaseTimers = {
+            [15] = {[1] = {61.5, 66.2, 71.0, 75.7, 161.5, 166.2, 171.0, 175.7}},
+            [16] = {[1] = {61.5, 66.2, 71.0, 75.7, 161.5, 166.2, 171.0, 175.7}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "AddSpawns", name = "Add Spawns", text = "Add Spawns", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308191,
+        phaseTimers = {
+            [15] = {[1] = {85.0, 185.0}},
+            [16] = {[1] = {85.0, 185.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "Lines", name = "Lines", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1308484,
+        phaseTimers = {
+            [15] = {[1] = {101.0, 201.0}},
+            [16] = {[1] = {101.0, 201.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "TankSoak", name = "P2 Tank-Soak", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1325041,
+        phaseTimers = {
+            [15] = {[2] = {14.5, 28.6, 35.5, 49.7, 56.5, 70.7, 77.5, 91.7, 98.5, 112.7, 119.5}},
+            [16] = {[2] = {14.5, 28.6, 35.5, 49.7, 56.5, 70.7, 77.5, 91.7, 98.5, 112.7, 119.5}},
+        },
+    }
+    self:AddEncounterAlert(data)
 end
 
+NSI.DetectPhaseChange[encID] = function(self, event, info)
+    if event ~= "ENCOUNTER_TIMELINE_EVENT_ADDED" or self.Phase ~= 1 or info.duration ~= 8 then return end
+
+    self.Phase = 2
+    self.PhaseSwapTime = GetTime()
+    self:StartReminders(self.Phase)
+end
