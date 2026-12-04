@@ -28,16 +28,15 @@ NSI.EncounterIDsBySeason = {
         3513, -- Kith'ix
     },
     [3] = {
-        -- Encounter IDs and raid order pending confirmation; names follow the testing schedule.
-        -- EncounterID, -- Azhemoth
-        -- EncounterID, -- Keth'rezar, Oblivion's Grasp
-        -- EncounterID, -- Forgewatcher Eccutus
-        -- EncounterID, -- Vixilath
-        -- EncounterID, -- Gemellus Prime
-        -- EncounterID, -- The Oracle
-        -- EncounterID, -- Echo of Archaedas
-        -- EncounterID, -- Noctinaxx (The Gearhold; separate instance, same tier)
-        -- EncounterID, -- Xal'atath
+        3549, -- Noctinaxx (The Gearhold; separate instance, same tier)
+        3540, -- Azhemoth
+        3541, -- Keth'rezar, Oblivion's Grasp
+        3542, -- Forgewatcher Eccutus
+        3543, -- Vixilath
+        3545, -- Gemellus Prime
+        3544, -- The Oracle
+        3546, -- Echo of Archaedas
+        3547, -- Xal'atath
     },
 }
 
@@ -82,16 +81,15 @@ NSI.BossNames = {
     [3492] = "Ula'tek",
     [3513] = "Kith'ix",
 
-    -- Season 3: replace EncounterID once each encounter ID is confirmed.
-    -- [EncounterID] = "Azhemoth",
-    -- [EncounterID] = "Keth'rezar, Oblivion's Grasp",
-    -- [EncounterID] = "Forgewatcher Eccutus",
-    -- [EncounterID] = "Vixilath",
-    -- [EncounterID] = "Gemellus Prime",
-    -- [EncounterID] = "The Oracle",
-    -- [EncounterID] = "Echo of Archaedas",
-    -- [EncounterID] = "Noctinaxx",
-    -- [EncounterID] = "Xal'atath",
+    [3549] = "Noctinaxx",
+    [3540] = "Azhemoth",
+    [3541] = "Keth'rezar, Oblivion's Grasp",
+    [3542] = "Forgewatcher Eccutus",
+    [3543] = "Vixilath",
+    [3545] = "Gemellus Prime",
+    [3544] = "The Oracle",
+    [3546] = "Echo of Archaedas",
+    [3547] = "Xal'atath",
 }
 
 NSI.PrePullEncounterZones = {

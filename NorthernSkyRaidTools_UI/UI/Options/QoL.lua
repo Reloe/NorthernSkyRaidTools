@@ -379,7 +379,7 @@ end
 
 -- Raid Manager tab: raid group tools, the setup manager and the break timer.
 local function BuildRaidManagerOptions()
-    return {
+    local options = {
         {
             type = "label",
             get = function() return "Raid Group Tools" end,
@@ -393,8 +393,8 @@ local function BuildRaidManagerOptions()
             get = function() return NSRT.QoL.AutoInvite end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.AutoInvite = value
-                NSI:ToggleQoLEvent("CHAT_MSG_WHISPER", value)
-                NSI:ToggleQoLEvent("CHAT_MSG_BN_WHISPER", value)
+                NSI:ToggleRaidManagerEvent("CHAT_MSG_WHISPER", value)
+                NSI:ToggleRaidManagerEvent("CHAT_MSG_BN_WHISPER", value)
             end,
             icontexture = 133460,
             iconsize = {16, 16},
@@ -448,7 +448,7 @@ local function BuildRaidManagerOptions()
             get = function() return NSRT.QoL.AutoAcceptGuildInvite end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.AutoAcceptGuildInvite = value
-                NSI:ToggleQoLEvent("PARTY_INVITE_REQUEST", value)
+                NSI:ToggleRaidManagerEvent("PARTY_INVITE_REQUEST", value)
             end,
         },
         {
@@ -502,6 +502,10 @@ local function BuildRaidManagerOptions()
             end,
             spacement = true
         },
+    }
+    if NSI:IsForever() then return options end
+
+    local retailOptions = {
         { type = "label", get = function() return "Setup Manager" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") },
         {
             type = "button",
@@ -643,6 +647,10 @@ local function BuildRaidManagerOptions()
             end,
         },
     }
+    for index, option in ipairs(retailOptions) do
+        options[#options + 1] = option
+    end
+    return options
 end
 
 local function BuildQoLCallback()
@@ -655,7 +663,7 @@ end
 NSI.UI = NSI.UI or {}
 NSI.UI.Options = NSI.UI.Options or {}
 NSI.UI.Options.QoL = {
-    BuildOptions = BuildQoLOptions,
+    BuildOptions = not NSI:IsForever() and BuildQoLOptions or nil,
     BuildRaidManagerOptions = BuildRaidManagerOptions,
     BuildCallback = BuildQoLCallback,
 }

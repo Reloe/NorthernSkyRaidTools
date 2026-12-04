@@ -21,6 +21,15 @@ local BossIcons = {
     [3429] = 7966625, -- The Coiled Altar
     [3492] = 7966624, -- Ula'tek
     [3513] = 8214194, -- Kith'ix
+    [3549] = 8471828, -- Noctinaxx
+    [3540] = 8471829, -- Azhemoth
+    [3541] = 8471840, -- Keth'rezar, Oblivion's Grasp
+    [3542] = 8471831, -- Forgewatcher Eccutus
+    [3543] = 8471842, -- Vixilath
+    [3545] = 8471839, -- Gemellus Prime
+    [3544] = 8471841, -- The Oracle
+    [3546] = 8471830, -- Echo of Archaedas
+    [3547] = 8593048, -- Xal'atath
 }
 
 function NSI:CanDeleteEncounterAlert(alert, encID)

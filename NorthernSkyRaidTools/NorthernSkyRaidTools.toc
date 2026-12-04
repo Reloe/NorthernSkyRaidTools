@@ -53,6 +53,7 @@ AuraSounds.lua
 AuraTracking.lua
 AuraGlows.lua
 PaceComparison.lua
+RaidManager.lua
 QoL.lua [AllowLoadGameType standard]
 QoLDisplay.lua [AllowLoadGameType standard]
 PlayerStatsDisplay.lua
@@ -83,6 +84,7 @@ EncounterAlerts/MidnightS2/TheTwinFangs.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS2/TheCoiledAltar.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS2/Ulatek.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS2/Kithix.lua [AllowLoadGameType standard]
+EncounterAlerts/MidnightS3/Noctinaxx.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/Azhemoth.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/Kethrezar.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/ForgewatcherEccutus.lua [AllowLoadGameType standard]
@@ -90,7 +92,6 @@ EncounterAlerts/MidnightS3/Vixilath.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/GemellusPrime.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/TheOracle.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/EchoOfArchaedas.lua [AllowLoadGameType standard]
-EncounterAlerts/MidnightS3/Noctinaxx.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/Xalatath.lua [AllowLoadGameType standard]
 
 # Encounter Alerts Localization

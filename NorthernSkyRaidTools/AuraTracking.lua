@@ -304,6 +304,8 @@ function NSI:CreateAuraTrackingSettingsDefaults(overrides)
 end
 
 function NSI:EvaluateAuraTrackingLoad(settings, ignoreEncounter)
+    local definition = settings.builtin and self.AuraTrackingBossBuiltins[settings.builtin]
+    if not ignoreEncounter and definition and definition.isActive and not definition.isActive(self) then return false end
     local conditions = settings.loadConditions
     local encounters = conditions and conditions.EncounterIDs
     local ignoreDifficulty = ignoreEncounter or not encounters or not next(encounters)
@@ -3466,6 +3468,9 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
             candidateFilters = BuildAuraTrackingCandidateFilters(settings)
         elseif isCustom then
             candidateFilters = { includeSpellIDs = group.spellIDMap }
+            if self.AuraTrackingBossBuiltins[settings.builtin] then
+                candidateFilters.isFromPlayerOrPlayerPet = settings.CandidateFilters.isFromPlayerOrPlayerPet
+            end
         elseif group.spellIDMap then
             candidateFilters = { includeSpellIDs = group.spellIDMap }
         elseif group.useLongDurationFilter then

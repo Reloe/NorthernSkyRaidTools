@@ -4,16 +4,51 @@ NSI.EncounterAlertLocales = NSI.EncounterAlertLocales or {}
 local L = {}
 NSI.EncounterAlertLocales["enUS"] = L
 
--- MidnightS3: replace EncounterID/AlertID and fill name/text when real alerts are added.
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Azhemoth"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Keth'rezar, Oblivion's Grasp"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Forgewatcher Eccutus"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Vixilath"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
--- L[EncounterID] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
+-- MidnightS3: replace AlertID and fill name/text when real alerts are added.
+-- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
+L[3540] = {
+    ["TankHit"] = {text = "Tank-Hit", name = "Tank-Hit", group = "Azhemoth"},
+    ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Azhemoth"},
+    ["Pool"] = {text = "Bait Pool", name = "Bait Pool", group = "Azhemoth"},
+    ["Debuffs"] = {text = "Debuffs", name = "Debuffs", group = "Azhemoth"},
+    ["CrystalSpawn"] = {text = "Crystals", name = "Crystal-Spawn", group = "Azhemoth"},
+    ["CrystalShoot"] = {text = "Lines", name = "Crystal-Shoot", group = "Azhemoth"},
+    ["Dodge"] = {text = "Dodge", name = "Dodge", group = "Azhemoth"},
+    ["GetSafe"] = {text = "Get Safe", name = "Get Safe", group = "Azhemoth"},
+}
+-- Keth'rezar, Oblivion's Grasp (3541)
+L[3541] = {
+    ["FirstSoak"] = {text = "First Soak", name = "First Soak", group = "Keth'rezar"},
+    ["SecondSoak"] = {text = "Second Soak", name = "Second Soak", group = "Keth'rezar"},
+    ["FirstTankSoak"] = {text = "Slam", name = "First Tank-Soak", group = "Keth'rezar"},
+    ["SecondTankSoak"] = {text = "Slam", name = "Second Tank-Soak", group = "Keth'rezar"},
+    ["AddSpawns"] = {text = "Add Spawns", name = "Add Spawns", group = "Keth'rezar"},
+    ["Lines"] = {text = "Lines", name = "Lines", group = "Keth'rezar"},
+    ["TankSoak"] = {text = "Slam", name = "P2 Tank-Soak", group = "Keth'rezar"},
+}
+L[3542] = {
+    ["Frontal"] = {text = "Frontal", name = "Frontal", group = "Forgewatcher Eccutus"},
+    ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Forgewatcher Eccutus"},
+    ["Debuffs"] = {text = "Matrices", name = "Matrices", group = "Forgewatcher Eccutus"},
+    ["Blades"] = {text = "Blades", name = "Blades", group = "Forgewatcher Eccutus"},
+    ["Arrows"] = {text = "Arrows", name = "Arrows", group = "Forgewatcher Eccutus"},
+    ["Staff"] = {text = "Staff", name = "Staff", group = "Forgewatcher Eccutus"},
+    ["DmgAmp"] = {text = "Dmg amp inc", name = "Dmg amp inc", group = "Forgewatcher Eccutus"},
+    ["DmgAmpTimer"] = {text = "Dmg amp", name = "Dmg amp Timer", group = "Forgewatcher Eccutus"},
+    ["Lines"] = {text = "Lines", name = "Lines", group = "Forgewatcher Eccutus"},
+}
+L[3543] = {
+    ["TankHit"] = {text = "Tank-Hit", name = "Tank-Hit", group = "Vixilath"},
+    ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Vixilath"},
+    ["Beam"] = {text = "Beam", name = "Beam", group = "Vixilath"},
+    ["Debuffs"] = {text = "Pillars", name = "Pillars", group = "Vixilath"},
+    ["Soak"] = {text = "Soak", name = "Soak", group = "Vixilath"},
+    ["CannonReady"] = {text = "Cannon", name = "Cannon Ready", group = "Vixilath"},
+}
+-- L[3545] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
+-- L[3544] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
+-- L[3546] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }
+-- L[3547] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
 
 -- English reference data for encounter alert translators.
 -- Keep encounter IDs and internal IDs unchanged when translating.
