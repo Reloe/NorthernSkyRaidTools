@@ -9,6 +9,7 @@
 ## LoadOnDemand: 1
 ## AllowLoadGameType: standard
 ## Category: Dungeons & Raids
+## Group: NorthernSkyRaidTools
 
 UI\PlayerHistory.lua
 UI\VotingFrame.lua
