@@ -7,6 +7,7 @@ local p3WavesSoakGlowKey = "UlatekP3WavesSoak"
 
 NSI:RegisterBuiltinAuraGlow(p3WavesSoakGlowKey, {
     name = NSI:Loc("Ula'tek P3 Waves & Soak-dot"),
+    triggerDescription = NSI:Loc("Glows on debuffs with a maximum total duration of 20 seconds. Excludes boss or role auras. Activates 400 seconds into the encounter for Phase 3."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1316356,

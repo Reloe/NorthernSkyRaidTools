@@ -26,6 +26,7 @@ NSI.LSM:Register("sound", color .. "Skull|r", [[Interface\Addons\NorthernSkyRaid
 NSI.LSM:Register("sound", color .. "Gate|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Gate.ogg]])
 NSI.LSM:Register("sound", color .. "Soak|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Soak.ogg]])
 NSI.LSM:Register("sound", color .. "Fixate|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Fixate.ogg]])
+NSI.LSM:Register("sound", color .. "Go Light|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\GoLight.ogg]])
 NSI.LSM:Register("sound", color .. "Next|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Next.ogg]])
 NSI.LSM:Register("sound", color .. "Interrupt|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Interrupt.ogg]])
 NSI.LSM:Register("sound", color .. "Spread|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Spread.ogg]])

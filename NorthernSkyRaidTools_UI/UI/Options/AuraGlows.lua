@@ -375,6 +375,7 @@ local function BuildAuraGlowsUI(screen)
                 row.label:SetPoint("LEFT", row.check.frame, "RIGHT", 5, 0)
                 row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
                 row.label:SetJustifyH("LEFT")
+                row.label:SetWordWrap(true)
                 row.lock = row:CreateTexture(nil, "OVERLAY")
                 row.lock:SetSize(14, 14)
                 row.lock:SetPoint("RIGHT", row, "RIGHT", -4, 0)
@@ -419,6 +420,7 @@ local function BuildAuraGlowsUI(screen)
                 row.label:SetPoint("LEFT", row.check.frame, "RIGHT", 5, 0)
                 row.label:SetPoint("RIGHT", row, "RIGHT", -24, 0)
             end
+            row:SetHeight(math.max(22, math.ceil(row.label:GetStringHeight()) + 6))
             local willLoad = entry.defaultSettings or NSI:EvaluateLoad(entry.settings, true, true)
             row.check:SetValue(entry.settings.enabled)
             row.check.frame:SetShown(not entry.defaultSettings)
@@ -450,7 +452,7 @@ local function BuildAuraGlowsUI(screen)
             end)
             row.trash:SetScript("OnClick", function() ConfirmDelete(row.entry.key, row.entry.settings.Name) end)
             row:Show()
-            offset = offset + 22
+            offset = offset + row:GetHeight()
             end
             end
         end
@@ -567,7 +569,10 @@ local function BuildAuraGlowsUI(screen)
 
     local function BuildTriggerDefs(settings, builtin, key)
         if builtin then
-            return { { Type = "Label", text = "This built-in glow uses a fixed aura filter and cannot be edited.", height = 36 } }
+            return {
+                { Type = "Label", text = "This built-in glow uses a fixed aura filter and cannot be edited.", height = 22, textSize = STYLE.type.small + 4 },
+                { Type = "Label", getText = function() return NSI.AuraGlowBuiltins[key].triggerDescription end, height = 60, textSize = STYLE.type.small + 4 },
+            }
         end
         settings.AuraType = settings.AuraType or "Debuffs"
         settings.BuffFiltering = settings.BuffFiltering or "SpellIDs"

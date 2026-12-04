@@ -28,6 +28,7 @@ local guillotineGlowKey = "CoiledAltarGuillotine"
 
 NSI:RegisterBuiltinAuraGlow(gloombombOrbGlowKey, {
     name = NSI:Loc("Gloombomb/Orb"),
+    triggerDescription = NSI:Loc("Glows on debuffs with a maximum total duration of 5.5 seconds. Excludes boss auras. Disabled during the transition from Phase 2 to Phase 3, then reactivated 6 seconds into Phase 3."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1286895,
@@ -38,6 +39,7 @@ NSI:RegisterBuiltinAuraGlow(gloombombOrbGlowKey, {
 
 NSI:RegisterBuiltinAuraGlow(guillotineGlowKey, {
     name = NSI:Loc("Guillotine"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 5.5 seconds. Only active in Phases 1 and 3, from 7 seconds before until 2 seconds after each scheduled Guillotine."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1283485,
@@ -48,6 +50,7 @@ NSI:RegisterBuiltinAuraGlow(guillotineGlowKey, {
 
 NSI:RegisterBuiltinAuraGlow("CoiledAltarGraveboundGlow", {
     name = NSI:Loc("Gravebound"),
+    triggerDescription = NSI:Loc("Glows on debuffs marked Important with a maximum total duration of 20 seconds."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1286840,

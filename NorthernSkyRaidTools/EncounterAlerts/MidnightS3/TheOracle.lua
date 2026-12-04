@@ -5,6 +5,7 @@ local encID = 3544
 
 NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
     name = NSI:Loc("The Oracle: Consume & Shattered Mind"),
+    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 10 seconds."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -16,6 +17,7 @@ NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
 
 NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterDevourSoul", {
     name = NSI:Loc("The Oracle: Mindshatter & Devour Soul"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 12 seconds."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -26,6 +28,7 @@ NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterDevourSoul", {
 
 NSI:RegisterBuiltinAuraGlow("TheOracleArdentLeap", {
     name = NSI:Loc("The Oracle: Ardent Leap"),
+    triggerDescription = NSI:Loc("Glows on Bleed debuffs with a maximum total duration of 10 seconds."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -34,7 +37,209 @@ NSI:RegisterBuiltinAuraGlow("TheOracleArdentLeap", {
     candidateFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Bleed = "Enabled"}, MaxDuration = 10},
 })
 
+NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterAssault", {
+    name = NSI:Loc("The Oracle: Mindshatter Assault"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 6 seconds. Only active in Phase 2."),
+    encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
+    group = "Season 3",
+    menuIcon = 1319370,
+    color = {0, 1, 0, 1},
+    candidateFilters = {isFromPlayerOrPlayerPet = false, isBossAura = true, MaxDuration = 6},
+})
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
+
+    local tankConditions = self:DefaultLoadConditions()
+    tankConditions.Roles.TANK = true
+    local healerConditions = self:DefaultLoadConditions()
+    healerConditions.Roles.HEALER = true
+
+    local data = {group = "The Oracle", internalID = "Riftshred", name = "Riftshred", text = "Soaks", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1318075,
+        phaseTimers = {
+            [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {22.0, 57.0, 92.0}},
+            [16] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {22.0, 57.0, 92.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "DevourSoul", name = "Devour Soul", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317648,
+        phaseTimers = {
+            [15] = {[1] = {28.0, 88.0}, [2] = {44.0, 114.0}},
+            [16] = {[1] = {28.0, 88.0}, [2] = {44.0, 114.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "RavenousShade", name = "Ravenous Shade", text = "Fixate Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326654,
+        phaseTimers = {
+            [15] = {[1] = {48.0, 108.0}, [2] = {62.0}},
+            [16] = {[1] = {48.0, 108.0}, [2] = {62.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "DarkDischarge", name = "Dark Discharge", text = "Tank-Debuff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1322173,
+        textColors = {1, 0, 0, 1},
+        isConditional = {
+            text = "This Alert only shows if you have threat on boss1.",
+            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
+        },
+        phaseTimers = {
+            [15] = {[1] = {15.0, 45.0, 75.0, 105.0}},
+            [16] = {[1] = {15.0, 45.0, 75.0, 105.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 8,
+        textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
+        isConditional = {
+            text = "This Alert only shows if you do not have threat on boss1.",
+            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
+        },
+        phaseTimers = {
+            [15] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
+            [16] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "CalamityForetold", name = "Calamity Foretold", text = "Transition", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1322333,
+        phaseTimers = {
+            [15] = {[1] = {126.1}},
+            [16] = {[1] = {126.1}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "CosmicThreads", name = "Cosmic Threads", text = "Beams", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1316609,
+        phaseTimers = {
+            [15] = {[1] = {19.0, 79.0}},
+            [16] = {[1] = {19.0, 79.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "AtonementStrike", name = "Atonement Strike", text = "Frontal", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319530,
+        phaseTimers = {
+            [15] = {[1.5] = {22.0, 42.0, 62.0}},
+            [16] = {[1.5] = {22.0, 42.0, 62.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "LightsHammer", name = "Light's Hammer", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317592,
+        phaseTimers = {
+            [15] = {[1.5] = {14.0, 34.0, 54.0}},
+            [16] = {[1.5] = {14.0, 34.0, 54.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "RallyTheLight", name = "Rally the Light", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1322753,
+        phaseTimers = {
+            [15] = {[1.5] = {6.5, 26.5, 46.5}},
+            [16] = {[1.5] = {6.5, 26.5, 46.5}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "FutureMaterialized", name = "Future Materialized", text = "Time to Kill", DisplayType = "Text", encID = encID, TTS = false, dur = 64, spellID = 1322765,
+        phaseTimers = {
+            [15] = {[1.5] = {64.0}, [1.6] = {64.0}},
+            [16] = {[1.5] = {64.0}, [1.6] = {64.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "WavesOfAgony", name = "Waves of Agony", text = "Dodge", DisplayType = "Bar", encID = encID, TTS = false, dur = 8, spellID = 1320608,
+        phaseTimers = {
+            [15] = {[1.6] = {12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0, 64.0}},
+            [16] = {[1.6] = {12.0, 16.0, 20.0, 24.0, 28.0, 32.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0, 64.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "LonelinessManifest", name = "Loneliness Manifest", text = "Healer Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321231,
+        loadConditions = healerConditions,
+        phaseTimers = {
+            [15] = {[1.6] = {10.0, 30.0, 50.0}},
+            [16] = {[1.6] = {10.0, 30.0, 50.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "DesolationBeam", name = "Desolation Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1319578,
+        phaseTimers = {
+            [15] = {[2] = {9.6, 79.6, 149.6, 219.6}},
+            [16] = {[2] = {9.6, 79.6, 149.6, 219.6}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "MindCrush", name = "Mind Crush", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326343,
+        textColors = {1, 0, 0, 1},
+        isConditional = {
+            text = "This Alert only shows if you have threat on boss1.",
+            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
+        },
+        phaseTimers = {
+            [15] = {[2] = {29.0, 99.0, 169.0, 239.0}},
+            [16] = {[2] = {29.0, 99.0, 169.0, 239.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "MindshatterAssault", name = "Mindshatter Assault", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1319370,
+        phaseTimers = {
+            [15] = {[2] = {35.8, 105.8, 175.8, 245.8}},
+            [16] = {[2] = {35.8, 105.8, 175.8, 245.8}},
+        },
+    }
+    self:AddEncounterAlert(data)
+end
+
+NSI.EncounterAlertStart[encID] = function(self)
+    self.OraclePhaseEvents = nil
+    self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
+    self.RegisterCallback("NSRT_TheOracle", "NSRT_PHASE", function(event, phase, encounterID, testrun)
+        if encounterID ~= encID or testrun then return end
+        self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", phase == 2)
+    end)
+end
+
+NSI.EncounterAlertStop[encID] = function(self)
+    self.OraclePhaseEvents = nil
+    self.UnregisterCallback("NSRT_TheOracle", "NSRT_PHASE")
+    self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
+end
+
+NSI.DetectPhaseChange[encID] = function(self, event, info)
+    if event ~= "ENCOUNTER_TIMELINE_EVENT_ADDED" or (self.Phase ~= 1 and self.Phase ~= 1.5 and self.Phase ~= 1.6) then return end
+
+    local now = GetTime()
+    if now < self.PhaseSwapTime + 10 then return end
+    if not self.OraclePhaseEvents or now - self.OraclePhaseEvents.startTime > 0.3 then
+        self.OraclePhaseEvents = {startTime = now, count = 0, durationMatched = false}
+    end
+    local events = self.OraclePhaseEvents
+    events.count = events.count + 1
+    local requiredDuration = self.Phase == 1.6 and 60 or 64
+    if info.duration == requiredDuration then events.durationMatched = true end
+    local requiredCount = self.Phase == 1 and 5 or 4
+    if events.count < requiredCount or not events.durationMatched then return end
+
+    if self.Phase == 1 then
+        self.Phase = 1.5
+    elseif self.Phase == 1.5 then
+        self.Phase = 1.6
+    else
+        self.Phase = 2
+    end
+    self.PhaseSwapTime = now
+    self.OraclePhaseEvents = nil
+    self:StartReminders(self.Phase)
 end
 

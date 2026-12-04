@@ -5,6 +5,7 @@ local encID = 3470
 
 NSI:RegisterBuiltinAuraGlow("NekzaliEssenceRendDispel", {
     name = NSI:Loc("Essence Rend Dispel"),
+    triggerDescription = NSI:Loc("Glows on dispellable Magic debuffs."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1287426,

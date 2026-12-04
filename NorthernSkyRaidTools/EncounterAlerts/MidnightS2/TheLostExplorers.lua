@@ -5,6 +5,7 @@ local encID = 3497
 
 NSI:RegisterBuiltinAuraGlow("LostExplorersBlinkNovaGlow", {
     name = NSI:Loc("Blink Nova"),
+    triggerDescription = NSI:Loc("Glows on priority debuffs with a maximum total duration of 12 seconds."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1290743,

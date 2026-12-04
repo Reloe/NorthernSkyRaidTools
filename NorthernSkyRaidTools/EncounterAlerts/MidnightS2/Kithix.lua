@@ -5,6 +5,7 @@ local encID = 3513
 
 NSI:RegisterBuiltinAuraGlow("KithixDispels", {
     name = NSI:Loc("Overwhelming Fear"),
+    triggerDescription = NSI:Loc("Glows on debuffs dispellable by the player through the raid dispel filter."),
     enabled = false,
     encounterID = encID,
     group = "Season 2",
@@ -17,6 +18,7 @@ NSI:RegisterBuiltinAuraGlow("KithixDispels", {
 
 NSI:RegisterBuiltinAuraGlow("KithixMindsting", {
     name = NSI:Loc("Mindsting"),
+    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 5 seconds."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1304040,
@@ -28,6 +30,7 @@ NSI:RegisterBuiltinAuraGlow("KithixMindsting", {
 
 NSI:RegisterBuiltinAuraGlow("KithixNullGate", {
     name = NSI:Loc("Null Gate"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 5 seconds."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1308873,
@@ -38,6 +41,7 @@ NSI:RegisterBuiltinAuraGlow("KithixNullGate", {
 
 NSI:RegisterBuiltinAuraGlow("KithixUnspeakableHorrors", {
     name = NSI:Loc("Unspeakable Horrors"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 6 seconds."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1304045,
