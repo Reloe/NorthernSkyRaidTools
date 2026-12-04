@@ -6,6 +6,7 @@ local encID = 3542
 NSI:RegisterBuiltinAuraGlow("ForgewatcherDispel", {
     name = NSI:Loc("Forgewatcher Eccutus: Dispel"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1321121,
     color = {0.10, 0.74, 0.61, 1},

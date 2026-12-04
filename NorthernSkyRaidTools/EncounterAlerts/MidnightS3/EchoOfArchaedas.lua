@@ -6,6 +6,7 @@ local encID = 3546
 NSI:RegisterBuiltinAuraGlow("ArchaedasTitanicBarrage", {
     name = NSI:Loc("Archaedas: Titanic Barrage"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1319739,
     color = {0.10, 0.74, 0.61, 1},
@@ -15,6 +16,7 @@ NSI:RegisterBuiltinAuraGlow("ArchaedasTitanicBarrage", {
 NSI:RegisterBuiltinAuraGlow("ArchaedasLockdownDarkLightningDarkenedCosmos", {
     name = NSI:Loc("Archaedas: Lockdown&Dark Lightning&Darkened Cosmos"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1321568,
     color = {1, 1, 1, 1},
@@ -25,6 +27,7 @@ NSI:RegisterBuiltinAuraGlow("ArchaedasLockdownDarkLightningDarkenedCosmos", {
 NSI:RegisterBuiltinAuraGlow("ArchaedasDirectiveEradicate", {
     name = NSI:Loc("Archaedas: Directive: Eradicate"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1333721,
     color = {1, 0, 0, 1},

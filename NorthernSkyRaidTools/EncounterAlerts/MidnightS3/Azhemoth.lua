@@ -9,6 +9,7 @@ local CrystalShootTimers = {[15] = {24.2, 56.0, 88.0}, [16] = {24.2, 56.0, 88.0}
 NSI:RegisterBuiltinAuraGlow("AzhemothRupturingSpikes", {
     name = NSI:Loc("Azhemoth: Rupturing Spikes"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1310959,
     color = {1, 1, 1, 1},
@@ -18,6 +19,7 @@ NSI:RegisterBuiltinAuraGlow("AzhemothRupturingSpikes", {
 NSI:RegisterBuiltinAuraGlow("AzhemothCrystallineSling", {
     name = NSI:Loc("Azhemoth: Crystalline Sling"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1308555,
     color = {1, 0, 0, 1},

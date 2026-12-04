@@ -6,6 +6,7 @@ local encID = 3544
 NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
     name = NSI:Loc("The Oracle: Consume & Shattered Mind"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1326672,
     color = {1, 0, 0, 1},
@@ -16,6 +17,7 @@ NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
 NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterDevourSoul", {
     name = NSI:Loc("The Oracle: Mindshatter & Devour Soul"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1319371,
     color = {1, 1, 1, 1},
@@ -25,6 +27,7 @@ NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterDevourSoul", {
 NSI:RegisterBuiltinAuraGlow("TheOracleArdentLeap", {
     name = NSI:Loc("The Oracle: Ardent Leap"),
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1317555,
     color = {1, 0.5, 0, 1},

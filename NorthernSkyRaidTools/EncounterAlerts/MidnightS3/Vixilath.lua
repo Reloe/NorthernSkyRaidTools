@@ -7,6 +7,7 @@ NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
     name = NSI:Loc("Vixilath: Targeted"),
     menuIcon = 1308158,
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     color = {0, 1, 0, 1},
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
