@@ -8,24 +8,43 @@ NSI.EncounterAlertLocales["koKR"] = L
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
 -- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 L[3540] = {
+    ["TankHit"] = {text = "탱커 공격", name = "탱커 공격", group = "아제모스"},
+    ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
+    ["Pool"] = {text = "바닥 유도", name = "바닥 유도", group = "아제모스"},
+    ["Debuffs"] = {text = "디버프", name = "디버프", group = "아제모스"},
+    ["CrystalSpawn"] = {text = "수정", name = "수정 나옴", group = "아제모스"},
+    ["CrystalShoot"] = {text = "선 나옴", name = "수정 발사", group = "아제모스"},
+    ["Dodge"] = {text = "피하기", name = "피하기", group = "아제모스"},
+    ["GetSafe"] = {text = "안전", name = "안전", group = "아제모스"},
 }
 -- Keth'rezar, Oblivion's Grasp (3541)
 L[3541] = {
-    -- ["FirstSoak"] = {text = "First Soak", name = "First Soak", group = "Keth'rezar"},
-    -- ["SecondSoak"] = {text = "Second Soak", name = "Second Soak", group = "Keth'rezar"},
-    -- ["FirstTankSoak"] = {text = "Slam", name = "First Tank-Soak", group = "Keth'rezar"},
-    -- ["SecondTankSoak"] = {text = "Slam", name = "Second Tank-Soak", group = "Keth'rezar"},
-    -- ["AddSpawns"] = {text = "Add Spawns", name = "Add Spawns", group = "Keth'rezar"},
-    -- ["Lines"] = {text = "Lines", name = "Lines", group = "Keth'rezar"},
-    -- ["TankSoak"] = {text = "Slam", name = "P2 Tank-Soak", group = "Keth'rezar"},
+    ["FirstSoak"] = {text = "1조 맞기", name = "1조 맞기", group = "케스레자르"},
+    ["SecondSoak"] = {text = "2조 맞기", name = "2조 맞기", group = "케스레자르"},
+    ["FirstTankSoak"] = {text = "강타", name = "1조 탱 스킬 맞기", group = "케스레자르"},
+    ["SecondTankSoak"] = {text = "강타", name = "2조 탱 스킬 맞기", group = "케스레자르"},
+    ["AddSpawns"] = {text = "쫄 등장", name = "쫄 등장", group = "케스레자르"},
+    ["Lines"] = {text = "선 나옴", name = "선", group = "케스레자르"},
+    ["TankSoak"] = {text = "강타", name = "2페 탱 스킬 맞기", group = "케스레자르"},
+}
+L[3542] = {
+    ["Frontal"] = {text = "전방스킬", name = "전방스킬", group = "가열로지기 에쿠투스"},
+    ["Taunt"] = {text = "도발", name = "도발", group = "가열로지기 에쿠투스"},
+    ["Debuffs"] = {text = "행렬", name = "행렬", group = "가열로지기 에쿠투스"},
+    ["Blades"] = {text = "칼날", name = "칼날", group = "가열로지기 에쿠투스"},
+    ["Arrows"] = {text = "화살", name = "화살", group = "가열로지기 에쿠투스"},
+    ["Staff"] = {text = "지팡이", name = "지팡이", group = "가열로지기 에쿠투스"},
+    ["DmgAmp"] = {text = "곧 약화됨", name = "곧 약화됨", group = "가열로지기 에쿠투스"},
+    ["DmgAmpTimer"] = {text = "약화", name = "약화 타이머", group = "가열로지기 에쿠투스"},
+    ["Lines"] = {text = "선 나옴", name = "선", group = "가열로지기 에쿠투스"},
 }
 L[3543] = {
-    -- ["TankHit"] = {text = "Tank-Hit", name = "Tank-Hit", group = "Vixilath"},
-    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Vixilath"},
-    -- ["Beam"] = {text = "Beam", name = "Beam", group = "Vixilath"},
-    -- ["Debuffs"] = {text = "Pillars", name = "Pillars", group = "Vixilath"},
-    -- ["Soak"] = {text = "Soak", name = "Soak", group = "Vixilath"},
-    -- ["CannonReady"] = {text = "Cannon", name = "Cannon Ready", group = "Vixilath"},
+    ["TankHit"] = {text = "탱커 공격", name = "탱커 공격", group = "빅실라스"},
+    ["Taunt"] = {text = "도발", name = "도발", group = "빅실라스"},
+    ["Beam"] = {text = "광선", name = "광선", group = "빅실라스"},
+    ["Debuffs"] = {text = "기둥", name = "기둥", group = "빅실라스"},
+    ["Soak"] = {text = "스킬 맞기", name = "스킬 맞기", group = "빅실라스"},
+    ["CannonReady"] = {text = "대포", name = "대포 준비", group = "빅실라스"},
 }
 -- L[3545] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
 -- L[3544] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
