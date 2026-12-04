@@ -7,6 +7,12 @@ local encID = 3429
 
 local eternalNightfallDuration = 17
 local eternalNightfallPreviewAbsorb = 5200000
+local WrapEternalNightfallPreviewAbsorb = secretwrap
+if NSI:IsMidnightSeason3() then
+    WrapEternalNightfallPreviewAbsorb = function(value)
+        return secretwrapwithtag(Enum.SecretTag.Quantity, value)
+    end
+end
 local p1SoakTimers = {
     [15] = {48, 133},
     [16] = {48, 133},
@@ -1014,7 +1020,7 @@ local function ShowCoiledAltarEternalNightfall(self, preview, maxAbsorb)
     local alert = self.CoiledAltarEternalNightfallAlert
     if not frame or not alert then return end
     ApplyCoiledAltarEternalNightfallSettings(self, frame, alert)
-    maxAbsorb = maxAbsorb or (preview and secretwrap(eternalNightfallPreviewAbsorb) or UnitGetTotalAbsorbs("boss2"))
+    maxAbsorb = maxAbsorb or (preview and WrapEternalNightfallPreviewAbsorb(eternalNightfallPreviewAbsorb) or UnitGetTotalAbsorbs("boss2"))
     frame:SetMinMaxValues(0, maxAbsorb)
     frame:SetValue(maxAbsorb)
     frame.EternalNightfallStart = frame.EternalNightfallStart or GetTime()
@@ -1031,7 +1037,7 @@ function NSI:UpdateCoiledAltarEternalNightfall()
     if not frame or not alert then return end
     ApplyCoiledAltarEternalNightfallSettings(self, frame, alert)
     if frame:IsShown() then
-        frame:SetMinMaxValues(0, frame.EternalNightfallMaxAbsorb or secretwrap(eternalNightfallPreviewAbsorb))
+        frame:SetMinMaxValues(0, frame.EternalNightfallMaxAbsorb or WrapEternalNightfallPreviewAbsorb(eternalNightfallPreviewAbsorb))
     end
 end
 
@@ -1066,7 +1072,7 @@ function NSI:PreviewCoiledAltarEternalNightfall()
                 return
             end
             local previewProgress = math.min(1, elapsed / eternalNightfallDuration * 1.05)
-            local absorb = self.CoiledAltarEternalNightfallPreview and secretwrap(eternalNightfallPreviewAbsorb * (1 - previewProgress)) or UnitGetTotalAbsorbs("boss2")
+            local absorb = self.CoiledAltarEternalNightfallPreview and WrapEternalNightfallPreviewAbsorb(eternalNightfallPreviewAbsorb * (1 - previewProgress)) or UnitGetTotalAbsorbs("boss2")
             display:SetValue(absorb)
             display.AbsorbText:SetText(AbbreviateNumbers(absorb))
             display.Tick:ClearAllPoints()
