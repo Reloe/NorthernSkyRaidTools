@@ -86,6 +86,8 @@ L[3546] = {
     ["CorruptedMass"] = {text = "Soaks", name = "Corrupted Mass", group = "Echo of Archaedas"},
     ["DarkenedCosmos"] = {text = "Debuffs", name = "Darkened Cosmos", group = "Echo of Archaedas"},
     ["DirectiveEradicate"] = {text = "Beams", name = "Directive: Eradicate", group = "Echo of Archaedas"},
+    ["WarderEnergy"] = {text = "Warder Energy", name = "Warder Energy", group = "Echo of Archaedas"},
+    ["ReverberatingSlams"] = {text = "Slam", name = "Reverberating Slams", group = "Echo of Archaedas"},
 }
 -- L[3547] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
 
