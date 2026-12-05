@@ -8,47 +8,86 @@ NSI.EncounterAlertLocales["koKR"] = L
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
 -- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 L[3540] = {
-    ["TankHit"] = {text = "탱커 공격", name = "탱커 공격", group = "아제모스"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
-    ["Pool"] = {text = "바닥 유도", name = "바닥 유도", group = "아제모스"},
-    ["Debuffs"] = {text = "디버프", name = "디버프", group = "아제모스"},
-    ["CrystalSpawn"] = {text = "수정", name = "수정 나옴", group = "아제모스"},
-    ["CrystalShoot"] = {text = "선 나옴", name = "수정 발사", group = "아제모스"},
-    ["Dodge"] = {text = "피하기", name = "피하기", group = "아제모스"},
-    ["GetSafe"] = {text = "안전", name = "안전", group = "아제모스"},
+    -- ["CrystalShoot"] = {text = "Lines", name = "Crystalline Sling (Shoot)", group = "Azhemoth"},
+    -- ["CrystalSpawn"] = {text = "Crystals", name = "Crystalline Sling (Spawn)", group = "Azhemoth"},
+    -- ["Debuffs"] = {text = "Debuffs", name = "Rupturing Spikes", group = "Azhemoth"},
+    -- ["TankHit"] = {text = "Tank-Hit", name = "Bonecrumble Slam", group = "Azhemoth"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Azhemoth"},
+    -- ["Pool"] = {text = "Bait Pool", name = "Earthfracture Stomp", group = "Azhemoth"},
+    -- ["Dodge"] = {text = "Dodge", name = "Crystalline Rebound", group = "Azhemoth"},
+    -- ["GetSafe"] = {text = "Get Safe", name = "Shattering Descent", group = "Azhemoth"},
 }
 -- Keth'rezar, Oblivion's Grasp (3541)
 L[3541] = {
-    ["FirstSoak"] = {text = "1조 맞기", name = "1조 맞기", group = "케스레자르"},
-    ["SecondSoak"] = {text = "2조 맞기", name = "2조 맞기", group = "케스레자르"},
-    ["FirstTankSoak"] = {text = "강타", name = "1조 탱 스킬 맞기", group = "케스레자르"},
-    ["SecondTankSoak"] = {text = "강타", name = "2조 탱 스킬 맞기", group = "케스레자르"},
-    ["AddSpawns"] = {text = "쫄 등장", name = "쫄 등장", group = "케스레자르"},
-    ["Lines"] = {text = "선 나옴", name = "선", group = "케스레자르"},
-    ["TankSoak"] = {text = "강타", name = "2페 탱 스킬 맞기", group = "케스레자르"},
+    -- ["FirstSoak"] = {text = "First Soak", name = "Abyssal Domain (First Soak)", group = "Keth'rezar"},
+    -- ["SecondSoak"] = {text = "Second Soak", name = "Abyssal Domain (Second Soak)", group = "Keth'rezar"},
+    -- ["FirstTankSoak"] = {text = "Slam", name = "Abyssal Domain (First Tank-Soak)", group = "Keth'rezar"},
+    -- ["SecondTankSoak"] = {text = "Slam", name = "Abyssal Domain (Second Tank-Soak)", group = "Keth'rezar"},
+    -- ["AddSpawns"] = {text = "Add Spawns", name = "Add Spawns", group = "Keth'rezar"},
+    -- ["Lines"] = {text = "Lines", name = "Phantasmal Oblivion", group = "Keth'rezar"},
+    -- ["TankSoak"] = {text = "Slam", name = "Abyssal Assault (P2)", group = "Keth'rezar"},
 }
 L[3542] = {
-    ["Frontal"] = {text = "전방스킬", name = "전방스킬", group = "가열로지기 에쿠투스"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "가열로지기 에쿠투스"},
-    ["Debuffs"] = {text = "행렬", name = "행렬", group = "가열로지기 에쿠투스"},
-    ["Blades"] = {text = "칼날", name = "칼날", group = "가열로지기 에쿠투스"},
-    ["Arrows"] = {text = "화살", name = "화살", group = "가열로지기 에쿠투스"},
-    ["Staff"] = {text = "지팡이", name = "지팡이", group = "가열로지기 에쿠투스"},
-    ["DmgAmp"] = {text = "곧 약화됨", name = "곧 약화됨", group = "가열로지기 에쿠투스"},
-    ["DmgAmpTimer"] = {text = "약화", name = "약화 타이머", group = "가열로지기 에쿠투스"},
-    ["Lines"] = {text = "선 나옴", name = "선", group = "가열로지기 에쿠투스"},
+    -- ["Frontal"] = {text = "Frontal", name = "Hammer of Conviction", group = "Forgewatcher Eccutus"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Forgewatcher Eccutus"},
+    -- ["Debuffs"] = {text = "Matrices", name = "Titanic Matrices", group = "Forgewatcher Eccutus"},
+    -- ["Blades"] = {text = "Blades", name = "Alignment Blade", group = "Forgewatcher Eccutus"},
+    -- ["Arrows"] = {text = "Arrows", name = "Constellating Arrow", group = "Forgewatcher Eccutus"},
+    -- ["Staff"] = {text = "Staff", name = "Cynosure Staff", group = "Forgewatcher Eccutus"},
+    -- ["DmgAmp"] = {text = "Dmg amp inc", name = "Protocol: Forge Order", group = "Forgewatcher Eccutus"},
+    -- ["DmgAmpTimer"] = {text = "Dmg amp", name = "Protocol: Forge Order duration", group = "Forgewatcher Eccutus"},
+    -- ["Lines"] = {text = "Lines", name = "Containment Field", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {
-    ["TankHit"] = {text = "탱커 공격", name = "탱커 공격", group = "빅실라스"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "빅실라스"},
-    ["Beam"] = {text = "광선", name = "광선", group = "빅실라스"},
-    ["Debuffs"] = {text = "기둥", name = "기둥", group = "빅실라스"},
-    ["Soak"] = {text = "스킬 맞기", name = "스킬 맞기", group = "빅실라스"},
-    ["CannonReady"] = {text = "대포", name = "대포 준비", group = "빅실라스"},
+    -- ["TankHit"] = {text = "Tank-Hit", name = "Voidclaw Slam", group = "Vixilath"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Vixilath"},
+    -- ["Beam"] = {text = "Beam", name = "Omega Beam", group = "Vixilath"},
+    -- ["Debuffs"] = {text = "Pillars", name = "Unstable Energy", group = "Vixilath"},
+    -- ["Soak"] = {text = "Soak", name = "Cosmic Collision", group = "Vixilath"},
+    -- ["CannonReady"] = {text = "Cannon", name = "Cannon Primed!", group = "Vixilath"},
 }
--- L[3545] = { ["AlertID"] = {text = "", name = "", group = "Gemellus Prime"} }
--- L[3544] = { ["AlertID"] = {text = "", name = "", group = "The Oracle"} }
--- L[3546] = { ["AlertID"] = {text = "", name = "", group = "Echo of Archaedas"} }
+L[3545] = {
+    -- ["CosmicRip"] = {text = "Spread", name = "Cosmic Rip", group = "Gemellus Prime"},
+    -- ["GravityPulse"] = {text = "Push", name = "Gravity Pulse", group = "Gemellus Prime"},
+    -- ["CosmicRipTransition"] = {text = "Spread", name = "Cosmic Rip (Transition)", group = "Gemellus Prime"},
+    -- ["GravityPulseTransition"] = {text = "Push", name = "Gravity Pulse (Transition)", group = "Gemellus Prime"},
+    -- ["AstralCinders"] = {text = "Dispels", name = "Astral Cinders", group = "Gemellus Prime"},
+    -- ["PsychicSear"] = {text = "Spread", name = "Psychic Sear", group = "Gemellus Prime"},
+    -- ["GalacticBlast"] = {text = "Hit+Knock", name = "Galactic Blast", group = "Gemellus Prime"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Gemellus Prime"},
+    -- ["MercurialGemellus"] = {text = "Interrupt Adds", name = "Mercurial Gemellus", group = "Gemellus Prime"},
+    -- ["Proliferate"] = {text = "Star Formation", name = "Proliferate", group = "Gemellus Prime"},
+}
+L[3544] = {
+    -- ["Riftshred"] = {text = "Soaks", name = "Riftshred", group = "The Oracle"},
+    -- ["DevourSoul"] = {text = "Interrupt Adds", name = "Devour Soul", group = "The Oracle"},
+    -- ["RavenousShade"] = {text = "Fixate Adds", name = "Ravenous Shade", group = "The Oracle"},
+    -- ["DarkDischarge"] = {text = "Tank-Debuff", name = "Dark Discharge", group = "The Oracle"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "The Oracle"},
+    -- ["CalamityForetold"] = {text = "Transition", name = "Calamity Foretold", group = "The Oracle"},
+    -- ["CosmicThreads"] = {text = "Beams", name = "Cosmic Threads", group = "The Oracle"},
+    -- ["AtonementStrike"] = {text = "Frontal", name = "Atonement Strike", group = "The Oracle"},
+    -- ["LightsHammer"] = {text = "Debuffs", name = "Light's Hammer", group = "The Oracle"},
+    -- ["RallyTheLight"] = {text = "Adds", name = "Rally the Light", group = "The Oracle"},
+    -- ["FutureMaterialized"] = {text = "Time to Kill", name = "Future Materialized", group = "The Oracle"},
+    -- ["WavesOfAgony"] = {text = "Dodge", name = "Waves of Agony", group = "The Oracle"},
+    -- ["LonelinessManifest"] = {text = "Healer Adds", name = "Loneliness Manifest", group = "The Oracle"},
+    -- ["DesolationBeam"] = {text = "Beam", name = "Desolation Beam", group = "The Oracle"},
+    -- ["MindCrush"] = {text = "Tank-Hit", name = "Mind Crush", group = "The Oracle"},
+    -- ["MindshatterAssault"] = {text = "Soak", name = "Mindshatter Assault", group = "The Oracle"},
+}
+L[3546] = {
+    -- ["Lockdown"] = {text = "Puzzle", name = "Lockdown", group = "Echo of Archaedas"},
+    -- ["ForgingStrike"] = {text = "Hit+Knock", name = "Forging Strike", group = "Echo of Archaedas"},
+    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Echo of Archaedas"},
+    -- ["DeployConstructs"] = {text = "Adds", name = "Deploy Constructs", group = "Echo of Archaedas"},
+    -- ["CorruptedCustodian"] = {text = "Adds", name = "Corrupted Custodian", group = "Echo of Archaedas"},
+    -- ["DarkLightning"] = {text = "Debuffs", name = "Dark Lightning", group = "Echo of Archaedas"},
+    -- ["EclipsedVerdict"] = {text = "Tank-Hit", name = "Eclipsed Verdict", group = "Echo of Archaedas"},
+    -- ["CorruptedMass"] = {text = "Soaks", name = "Corrupted Mass", group = "Echo of Archaedas"},
+    -- ["DarkenedCosmos"] = {text = "Debuffs", name = "Darkened Cosmos", group = "Echo of Archaedas"},
+    -- ["DirectiveEradicate"] = {text = "Beams", name = "Directive: Eradicate", group = "Echo of Archaedas"},
+}
 -- L[3547] = { ["AlertID"] = {text = "", name = "", group = "Xal'atath"} }
 
 -- ============================================================================

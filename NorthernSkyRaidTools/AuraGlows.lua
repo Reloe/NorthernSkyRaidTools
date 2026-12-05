@@ -196,7 +196,7 @@ local function CreateBuiltinAuraGlowSettings(self, key, useDefaultDisplaySetting
         Color = definition.color and CopyTable(definition.color) or nil,
         AuraFilters = CopyTable(definition.auraFilters or {}),
         CandidateFilters = CopyTable(definition.candidateFilters or {}),
-        loadConditions = { Roles = CopyTable(definition.roles or {HEALER = true}), Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = encounterIDs, Difficulties = { [16] = true } },
+        loadConditions = { Roles = CopyTable(definition.roles or {HEALER = true}), Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = encounterIDs, Difficulties = CopyTable(definition.difficulties or { [16] = true }) },
     })
     if useDefaultDisplaySettings then
         CopyAuraGlowDisplaySettings(settings, GetAuraGlowDefaultSettings(self))

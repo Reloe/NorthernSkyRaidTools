@@ -5,6 +5,7 @@ local encID = 3445
 
 NSI:RegisterBuiltinAuraGlow("SentinelsProtovenomGlow", {
     name = NSI:Loc("Protovenom"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs that are neither role auras nor marked Important."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1296878,

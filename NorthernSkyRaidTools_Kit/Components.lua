@@ -1837,14 +1837,14 @@ end
 --    :SetPoint(…)
 --    :SetSize(w, h)
 -- ============================================================
-local function CreateLabel(parent, text, width, height, name, highlighted, textColor)
+local function CreateLabel(parent, text, width, height, name, highlighted, textColor, textSize)
     local totalW = width  or 220
     local totalH = height or 16
 
     local container = CreateFrame("Frame", name, parent)
     container:SetSize(totalW, totalH)
 
-    local lbl = MakeFontString(container, highlighted and "body" or "small")
+    local lbl = MakeFontString(container, textSize or (highlighted and "body" or "small"))
     if highlighted then
         STYLE.PaintAccent(lbl, "SetTextColor", 1)
     elseif textColor then
@@ -2389,7 +2389,7 @@ local function BuildSet(parent, definitions, width, gap)
         elseif t == "Label" then
             local text = def.text
             if def.getText then text = NSI:Loc(def.getText() or "") end
-            ctrl = C.CreateLabel(parent, text, width, h, nil, def.highlight, def.textColor)
+            ctrl = C.CreateLabel(parent, text, width, h, nil, def.highlight, def.textColor, def.textSize)
 
         elseif t == "Breakline" then
             ctrl = C.CreateBreakline(parent, width, h, nil)

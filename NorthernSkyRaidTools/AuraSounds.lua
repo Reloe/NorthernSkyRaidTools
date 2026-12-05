@@ -138,47 +138,54 @@ NSI.AuraSoundCategories = {
         {key = 3549, entries = { -- Noctinaxx
         }},
         {key = 3540, entries = { -- Azhemoth
-            {spellID = 1313462, sound = "Fixate"},
-            {spellID = 1310960, sound = "DropPool"},
-            {spellID = 1308553, sound = "Targeted"},
+            {spellID = 1313462, sound = "Fixate"}, -- Fixate
+            {spellID = 1310960, sound = "DropPool"}, -- Rupturing Spikes
+            {spellID = 1308553, sound = "Targeted"}, -- Crystalline Sling
         }},
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
-            {spellID = 1305273, sound = "Orb"},
-            {spellID = 1305273, sound = "Orb", eventType = "stackGain"},
-            {spellID = 1308109, sound = "Targeted"},
+            {spellID = 1305273, sound = "Orb"}, -- Writhing Madness
+            {spellID = 1305273, sound = "Orb", eventType = "stackGain"}, -- Writhing Madness
+            {spellID = 1308109, sound = "Targeted"}, -- Phantasmal Oblivion
         }},
         {key = 3542, entries = { -- Forgewatcher Eccutus
-            {spellID = 1321121, sound = "Targeted"},
-            {spellID = 1326794, sound = "Targeted"},
-            {spellID = 1326795, sound = "Targeted"},
-            {spellID = 1326797, sound = "Targeted"},
-            {spellID = 1323845, sound = "Beam"},
-            {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5},
+            {spellID = 1321121, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326794, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326795, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326797, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1323845, sound = "Beam"}, -- Energy Beam
+            {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5}, -- Energy Beam
         }},
         {key = 3543, entries = { -- Vixilath
-            {spellID = 1307527, sound = "Pillar"},
-            {spellID = 1324208, sound = "Pillar"},
-            {spellID = 1324212, sound = "Pillar"},
-            {spellID = 1324214, sound = "Pillar"},
-            {spellID = 1324218, sound = "Pillar"},
-            {spellID = 1308158, sound = "Targeted"},
-            {spellID = 1308611, sound = "Safe"},
+            {spellID = 1307527, sound = "Pillar"}, -- Umbral Formation
+            {spellID = 1324208, sound = "Pillar"}, -- Unstable Energy
+            {spellID = 1324212, sound = "Pillar"}, -- Unstable Energy
+            {spellID = 1324214, sound = "Pillar"}, -- Unstable Energy
+            {spellID = 1324218, sound = "Pillar"}, -- Unstable Energy
+            {spellID = 1308158, sound = "Targeted"}, -- Cosmic Collision
+            {spellID = 1308611, sound = "Safe"}, -- Aegisguard Canister
         }},
         {key = 3545, entries = { -- Gemellus Prime
-            {spellID = 1327119, sound = "Large"},
-            {spellID = 1327159, sound = "Solo"},
-            {spellID = 1327136, sound = "Small"},
+            {spellID = 1315863, sound = "Spread"}, -- Psychic Sear
+            {spellID = 1327119, sound = "Large"}, -- Hunger: Star (Large)
+            {spellID = 1327159, sound = "Solo"}, -- Hunger: Entropy (No Star)
+            {spellID = 1327136, sound = "Small"}, -- Hunger: Mote (Small)
         }},
         {key = 3544, entries = { -- The Oracle
-            {spellID = 1326654, sound = "Fixate"},
-            {spellID = 1326658, sound = "Fixate"},
+            {spellID = 1326654, sound = "Fixate"}, -- Ravenous Shade
+            {spellID = 1326658, sound = "Fixate"}, -- Fixate
+            {spellID = 1317908, sound = "Targeted"}, -- Devour Soul
+            {spellID = 1317910, sound = "Targeted"}, -- Devour Soul
+            {spellID = 1317648, sound = "Targeted"}, -- Devour Soul
+            {spellID = 1317861, sound = "Targeted"}, -- Devour Soul
         }},
         {key = 3546, entries = { -- Echo of Archaedas
-            {spellID = 1321541, sound = "Spread"},
-            {spellID = 1325254, sound = "Spread"},
-            {spellID = 1330866, sound = "DropStar"},
-            {spellID = 1321860, sound = "Targeted"},
-            {spellID = 1323435, sound = "Targeted"},
+            {spellID = 1321541, sound = "Spread"}, -- Lockdown
+            {spellID = 1325254, sound = "Spread"}, -- Dark Lightning
+            {spellID = 1330866, sound = "DropStar"}, -- Darkened Cosmos
+            {spellID = 1321860, sound = "Targeted"}, -- Forging Strike
+            {spellID = 1323435, sound = "Targeted"}, -- Eclipsed Verdict
+            {spellID = 1326106, sound = "Go Light", eventType = "removed"}, -- Unauthorized Access
+            {spellID = 1326854, sound = "Fixate"}, -- Containment
         }},
         {key = 3547, entries = { -- Xal'atath
         }},

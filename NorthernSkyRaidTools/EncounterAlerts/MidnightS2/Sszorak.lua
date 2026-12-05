@@ -5,6 +5,7 @@ local encID = 3420
 
 NSI:RegisterBuiltinAuraGlow("SszorakVenomousSurge", {
     name = NSI:Loc("Venomous Surge"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 12 seconds. Excludes role auras."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1305963,

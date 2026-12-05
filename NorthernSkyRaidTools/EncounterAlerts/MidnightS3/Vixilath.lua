@@ -4,9 +4,11 @@ local addonName, NSI = ...
 local encID = 3543
 
 NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
-    name = NSI:Loc("Vixilath: Targeted"),
+    name = NSI:Loc("Vixilath: Cosmic Collision"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 8 seconds."),
     menuIcon = 1308158,
     encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     color = {0, 1, 0, 1},
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
@@ -22,29 +24,30 @@ bossBuffedSettings.CustomTexts[2].Enabled = true
 bossBuffedSettings.CustomTexts[2].Text = NSI:Loc("Boss Buffed")
 bossBuffedSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathBossBuffed", {
-    name = NSI:Loc("Vixilath Boss Buffed"), encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
+    name = NSI:Loc("Vixilath Aegisguard Canister"), encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
 })
 
 local dmgAmpSettings = NSI:CreateAuraTrackingSettingsDefaults({
     DisplayType = "Bar", BarShowIcon = false,
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308577}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
-    Width = 200, Height = 30, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
-    DurationFontSize = 20, DurationAnchorPoint = "RIGHT", DurationXOffset = -4,
+    Width = 360, Height = 54, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
+    DurationColor = {1, 1, 1, 1}, DurationFontSize = 20, DurationAnchorPoint = "RIGHT", DurationXOffset = -4,
 })
 dmgAmpSettings.CustomTexts[1].Enabled = true
 dmgAmpSettings.CustomTexts[1].Text = NSI:Loc("Dmg amp")
 dmgAmpSettings.CustomTexts[1].FontSize = 20
 NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
-    name = NSI:Loc("Vixilath Dmg amp"), encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
+    name = NSI:Loc("Vixilath Colossal Titanshell"), encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
 })
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", SpellIDs = {1307616},
+    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1324208,
     AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {1, 0, 0, 1}, HideDurationText = false, HideStackText = true,
+    DurationColor = {1, 1, 1, 1},
     DurationAnchorPoint = "CENTER", DurationXOffset = 0, DurationYOffset = 0,
 })
 pillarSettings.CustomTexts[1].Enabled = true
@@ -53,15 +56,16 @@ pillarSettings.CustomTexts[1].relativeTo = "BOTTOM"
 pillarSettings.CustomTexts[1].YOffset = -4
 pillarSettings.CustomTexts[1].Text = NSI:Loc("Drop Pillar")
 NSI:RegisterBuiltinAuraTracking("VixilathDropPillar", {
-    name = NSI:Loc("Vixilath Drop Pillar"), encounterID = encID, group = "Season 3", defaults = pillarSettings,
+    name = NSI:Loc("Vixilath Unstable Energy"), encounterID = encID, group = "Season 3", defaults = pillarSettings,
 })
 
 local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", SpellIDs = {1308158},
+    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1308158,
     AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {0, 1, 0, 1}, HideDurationText = false, HideStackText = true,
+    DurationColor = {1, 1, 1, 1},
     DurationAnchorPoint = "CENTER", DurationXOffset = 0, DurationYOffset = 0,
 })
 soakSettings.CustomTexts[1].Enabled = true
@@ -70,7 +74,7 @@ soakSettings.CustomTexts[1].relativeTo = "BOTTOM"
 soakSettings.CustomTexts[1].YOffset = -4
 soakSettings.CustomTexts[1].Text = NSI:Loc("Soak")
 NSI:RegisterBuiltinAuraTracking("VixilathTargeted", {
-    name = NSI:Loc("Vixilath Soak"), encounterID = encID, group = "Season 3", defaults = soakSettings,
+    name = NSI:Loc("Vixilath Cosmic Collision"), encounterID = encID, group = "Season 3", defaults = soakSettings,
 })
 
 NSI.InitializeAlerts[encID] = function(self)
@@ -81,7 +85,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
 
-    local data = {group = "Vixilath", internalID = "TankHit", name = "Tank-Hit", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
+    local data = {group = "Vixilath", internalID = "TankHit", name = "Voidclaw Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -107,7 +111,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Vixilath", internalID = "Beam", name = "Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1308392,
+    local data = {group = "Vixilath", internalID = "Beam", name = "Omega Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1308392,
         textColors = {1, 0, 0, 1},
         phaseTimers = {
             [15] = {[1] = {47.1, 215.5, 386.4}},
@@ -116,7 +120,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Vixilath", internalID = "Debuffs", name = "Pillars", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
+    local data = {group = "Vixilath", internalID = "Debuffs", name = "Unstable Energy", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
         phaseTimers = {
             [15] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},
             [16] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},
@@ -124,7 +128,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Vixilath", internalID = "Soak", name = "Soak", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1308158,
+    local data = {group = "Vixilath", internalID = "Soak", name = "Cosmic Collision", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1308158,
         phaseTimers = {
             [15] = {[1] = {29.9, 90.3, 132.9, 174.7, 235.4, 279.2, 321.3, 362.9, 423.5}},
             [16] = {[1] = {29.9, 90.3, 132.9, 174.7, 235.4, 279.2, 321.3, 362.9, 423.5}},
@@ -132,7 +136,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Vixilath", internalID = "CannonReady", name = "Cannon Ready", text = "Cannon", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308560,
+    local data = {group = "Vixilath", internalID = "CannonReady", name = "Cannon Primed!", text = "Cannon", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308560,
         phaseTimers = {
             [15] = {[1] = {19.8, 96.5, 184.6, 264.3, 355.3, 435.3}},
             [16] = {[1] = {19.8, 96.5, 184.6, 264.3, 355.3, 435.3}},

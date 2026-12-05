@@ -12,6 +12,7 @@ local spitIchorGlowKey = "TwinFangsSpitIchor"
 
 NSI:RegisterBuiltinAuraGlow(spitIchorGlowKey, {
     name = NSI:Loc("Spit & Ichor"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 14 seconds. Excludes role auras. Disabled from 10 seconds before until 10 seconds after each scheduled soak."),
     encounterID = encID,
     group = "Season 2",
     menuIcon = 1290809,
