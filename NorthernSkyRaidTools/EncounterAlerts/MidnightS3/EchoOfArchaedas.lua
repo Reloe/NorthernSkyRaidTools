@@ -31,10 +31,16 @@ NSI.InitializeAlerts[encID] = function(self)
 
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
+    local phaseOneGroup = "Echo of Archaedas (P1)"
+    local phaseTwoGroup = "Echo of Archaedas (P2)"
+    local tauntCondition = {
+        text = "This Alert only shows if you do not have threat on boss1.",
+        func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
+    }
 
-    local data = {group = "Echo of Archaedas", internalID = "WarderEnergy", name = "Warder Energy", text = "Warder Energy", DisplayType = "Text", encID = encID, phase = 1, TTS = false,
+    local data = {group = phaseOneGroup, internalID = "WarderEnergy", name = "Warder Energy", text = "Warder Energy", DisplayType = "Text", encID = encID, phase = 1, TTS = false,
         difficulties = {15, 16}, enabled = true, isSpecialDisplay = true, BlockCopy = true, NoEdit = true, loadConditions = tankConditions,
-        Font = "Expressway", FontSize = 32, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 200,
+        Font = "Expressway", FontSize = 32, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 500,
         Preview = [[return function(NSI)
             if NSI.ArchaedasWarderEnergyPreview then
                 NSI:StopArchaedasWarderEnergy()
@@ -64,7 +70,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "ReverberatingSlams", name = "Reverberating Slams", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1331541,
+    local data = {group = phaseOneGroup, internalID = "ReverberatingSlams", name = "Reverberating Slams", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1331541,
         phaseTimers = {
             [15] = {[1] = {51.7, 67.5, 114.2, 130.4, 178.2, 193.3}},
             [16] = {[1] = {51.7, 67.5, 114.2, 130.4, 178.2, 193.3}},
@@ -72,7 +78,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "Lockdown", name = "Lockdown", text = "Puzzle", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321568,
+    local data = {group = phaseOneGroup, internalID = "Lockdown", name = "Lockdown", text = "Puzzle", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321568,
         phaseTimers = {
             [15] = {[1] = {6.0, 69.0, 132.0}},
             [16] = {[1] = {6.0, 69.0, 132.0}},
@@ -80,7 +86,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "ForgingStrike", name = "Forging Strike", text = "Hit+Knock", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317329,
+    local data = {group = phaseOneGroup, internalID = "ForgingStrike", name = "Forging Strike", text = "Hit+Knock", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317329,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -93,20 +99,17 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 8,
+    local data = {group = phaseOneGroup, internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
         textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
-        isConditional = {
-            text = "This Alert only shows if you do not have threat on boss1.",
-            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
-        },
+        isConditional = tauntCondition,
         phaseTimers = {
-            [15] = {[1] = {29.7, 55.4, 86.7, 118.4, 149.7, 181.4, 196.8}, [2] = {19.0, 49.0, 79.0, 109.0, 139.0, 169.0}},
-            [16] = {[1] = {29.7, 55.4, 86.7, 118.4, 149.7, 181.4, 196.8}, [2] = {19.0, 49.0, 79.0, 109.0, 139.0, 169.0}},
+            [15] = {[1] = {29.7, 55.4, 86.7, 118.4, 149.7, 181.4, 196.8}},
+            [16] = {[1] = {29.7, 55.4, 86.7, 118.4, 149.7, 181.4, 196.8}},
         },
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "DeployConstructs", name = "Deploy Constructs", text = "Adds", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1321060,
+    local data = {group = phaseOneGroup, internalID = "DeployConstructs", name = "Deploy Constructs", text = "Adds", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1321060,
         phaseTimers = {
             [15] = {[1] = {41.1, 103.7, 167.3}},
             [16] = {[1] = {41.1, 103.7, 167.3}},
@@ -114,7 +117,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "CorruptedCustodian", name = "Corrupted Custodian", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 4, spellID = 1326117,
+    local data = {group = phaseOneGroup, internalID = "CorruptedCustodian", name = "Corrupted Custodian", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 4, spellID = 1326117,
         phaseTimers = {
             [15] = {[1] = {213.3, 221.3, 229.3, 237.3}},
             [16] = {[1] = {213.3, 221.3, 229.3, 237.3}},
@@ -122,7 +125,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "DarkLightning", name = "Dark Lightning", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325258,
+    local data = {group = phaseOneGroup, internalID = "DarkLightning", name = "Dark Lightning", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325258,
         phaseTimers = {
             [15] = {[1] = {216.0, 226.0, 236.0}},
             [16] = {[1] = {216.0, 226.0, 236.0}},
@@ -130,7 +133,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "EclipsedVerdict", name = "Eclipsed Verdict", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318047,
+    local data = {group = phaseTwoGroup, internalID = "EclipsedVerdict", name = "Eclipsed Verdict", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318047,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -143,7 +146,17 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "CorruptedMass", name = "Corrupted Mass", text = "Soaks", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323561,
+    local data = {group = phaseTwoGroup, internalID = "TauntP2", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
+        textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
+        isConditional = tauntCondition,
+        phaseTimers = {
+            [15] = {[2] = {19.0, 49.0, 79.0, 109.0, 139.0, 169.0}},
+            [16] = {[2] = {19.0, 49.0, 79.0, 109.0, 139.0, 169.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = phaseTwoGroup, internalID = "CorruptedMass", name = "Corrupted Mass", text = "Soaks", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323561,
         phaseTimers = {
             [15] = {[2] = {24.5, 54.5, 84.5, 114.5, 144.5, 174.5}},
             [16] = {[2] = {24.5, 54.5, 84.5, 114.5, 144.5, 174.5}},
@@ -151,7 +164,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "DarkenedCosmos", name = "Darkened Cosmos", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1330345,
+    local data = {group = phaseTwoGroup, internalID = "DarkenedCosmos", name = "Darkened Cosmos", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1330345,
         phaseTimers = {
             [15] = {[2] = {32.7, 62.5, 93.8, 122.5, 153.0, 182.5}},
             [16] = {[2] = {32.7, 62.5, 93.8, 122.5, 153.0, 182.5}},
@@ -159,7 +172,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Echo of Archaedas", internalID = "DirectiveEradicate", name = "Directive: Eradicate", text = "Beams", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1333721,
+    local data = {group = phaseTwoGroup, internalID = "DirectiveEradicate", name = "Directive: Eradicate", text = "Beams", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1333721,
         phaseTimers = {
             [15] = {[2] = {29.9, 59.5, 79.5, 106.0, 134.5, 153.9, 178.6}},
             [16] = {[2] = {29.9, 59.5, 79.5, 106.0, 134.5, 153.9, 178.6}},

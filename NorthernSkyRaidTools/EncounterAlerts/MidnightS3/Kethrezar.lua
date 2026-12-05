@@ -40,10 +40,10 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Keth'rezar", internalID = "AddSpawns", name = "Add Spawns", text = "Add Spawns", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308191,
+    local data = {group = "Keth'rezar", internalID = "AddSpawns", name = "Phantasmal Echoes", text = "Add Spawns", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308191,
         phaseTimers = {
             [15] = {[1] = {85.0, 185.0}},
-            [16] = {[1] = {85.0, 185.0}},
+            [16] = {[1] = {85.0, 185.0}, [2] = {}}, -- Awaiting Mythic P2 timings.
         },
     }
     self:AddEncounterAlert(data)
@@ -51,7 +51,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "Keth'rezar", internalID = "Lines", name = "Phantasmal Oblivion", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1308484,
         phaseTimers = {
             [15] = {[1] = {101.0, 201.0}},
-            [16] = {[1] = {101.0, 201.0}},
+            [16] = {[1] = {101.0, 201.0}, [2] = {}}, -- Awaiting Mythic P2 timings.
         },
     }
     self:AddEncounterAlert(data)

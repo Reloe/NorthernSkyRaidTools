@@ -196,7 +196,7 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     local dodgeTimers = {[15] = {103.0}, [16] = {103.0}}
-    local data = {group = "Azhemoth", internalID = "Dodge", name = "Crystalline Rebound", text = "Dodge", DisplayType = "Bar", encID = encID, TTS = false, dur = 5, spellID = 1308615,
+    local data = {group = "Azhemoth", internalID = "Dodge", name = "Crystalline Rebound", text = "Dodge", DisplayType = "Bar", encID = encID, TTS = true, dur = 5, spellID = 1308615,
         Ticks = {2.5},
         phaseTimers = BuildAzhemothPhaseTimers(dodgeTimers),
     }

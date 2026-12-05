@@ -69,14 +69,6 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Gemellus Prime", internalID = "GravityPulse", name = "Gravity Pulse", text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318160,
-        phaseTimers = {
-            [15] = {[1] = {23.9, 70.2, 142.3, 189.0, 248.7, 350.4}},
-            [16] = {[1] = {23.9, 70.2, 142.3, 189.0, 248.7, 350.4}},
-        },
-    }
-    self:AddEncounterAlert(data)
-
     local transitionCondition = {
         text = "This alert only shows while boss2 exists.",
         func = [[return function() return UnitExists("boss2") end]],
@@ -91,15 +83,30 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    -- Check for boss2 six seconds before impact because it appears less than eight seconds before Gravity Pulse.
-    local data = {group = "Gemellus Prime", internalID = "GravityPulseTransition", name = "Gravity Pulse (Transition)", text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1318160,
-        isConditional = transitionCondition,
-        phaseTimers = {
-            [15] = {[1] = {109.3, 210.9, 313.9}},
-            [16] = {[1] = {109.3, 210.9, 313.9}},
-        },
+    local gravityPulses = {
+        {suffix = "", nameSuffix = "", leadTime = 8, times = {23.9, 70.2, 142.3, 189.0, 248.7, 350.4}},
+        -- boss2 can appear less than eight seconds before the transition push.
+        {suffix = "Transition", nameSuffix = " (Transition)", leadTime = 6, times = {109.3, 210.9, 313.9}, condition = transitionCondition},
     }
-    self:AddEncounterAlert(data)
+    local channelDuration = 2
+    for _, pulse in ipairs(gravityPulses) do
+        local channelEnds = {}
+        for index, time in ipairs(pulse.times) do
+            channelEnds[index] = time + channelDuration
+        end
+        self:AddEncounterAlert({
+            group = "Gemellus Prime", internalID = "GravityPulse"..pulse.suffix, name = "Gravity Pulse"..pulse.nameSuffix,
+            text = "Push in: %p", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Pushback"), dur = pulse.leadTime,
+            spellID = 1318160, HideTimer = true, isConditional = pulse.condition,
+            phaseTimers = {[15] = {[1] = pulse.times}, [16] = {[1] = CopyTable(pulse.times)}},
+        })
+        self:AddEncounterAlert({
+            group = "Gemellus Prime", internalID = "GravityPulseChannel"..pulse.suffix, name = "Gravity Pulse Channel"..pulse.nameSuffix,
+            text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = channelDuration,
+            spellID = 1318160, isConditional = pulse.condition,
+            phaseTimers = {[15] = {[1] = channelEnds}, [16] = {[1] = CopyTable(channelEnds)}},
+        })
+    end
 
     local data = {group = "Gemellus Prime", internalID = "AstralCinders", name = "Astral Cinders", text = "Dispels", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315895,
         loadConditions = healerConditions,
@@ -131,7 +138,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Gemellus Prime", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 8,
+    local data = {group = "Gemellus Prime", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
         textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
         isConditional = {
             text = "This Alert only shows if you do not have threat on boss1.",
