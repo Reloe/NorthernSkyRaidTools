@@ -77,11 +77,35 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
+    local transitionCondition = {
+        text = "This alert only shows while boss2 exists.",
+        func = [[return function() return UnitExists("boss2") end]],
+    }
+
+    local data = {group = "Gemellus Prime", internalID = "CosmicRipTransition", name = "Cosmic Rip (Transition)", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
+        isConditional = transitionCondition,
+        phaseTimers = {
+            [15] = {[1] = {116.0, 218.1, 321.0}},
+            [16] = {[1] = {116.0, 218.1, 321.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    -- Check for boss2 six seconds before impact because it appears less than eight seconds before Gravity Pulse.
+    local data = {group = "Gemellus Prime", internalID = "GravityPulseTransition", name = "Gravity Pulse (Transition)", text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1318160,
+        isConditional = transitionCondition,
+        phaseTimers = {
+            [15] = {[1] = {109.3, 210.9, 313.9}},
+            [16] = {[1] = {109.3, 210.9, 313.9}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
     local data = {group = "Gemellus Prime", internalID = "AstralCinders", name = "Astral Cinders", text = "Dispels", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315895,
         loadConditions = healerConditions,
         phaseTimers = {
-            [15] = {[1] = {130.9, 152.7, 173.8, 237.3, 259.1, 279.9, 339.0, 360.9}},
-            [16] = {[1] = {130.9, 152.7, 173.8, 237.3, 259.1, 279.9, 339.0, 360.9}},
+            [15] = {[1] = {12.0, 33.8, 54.6, 81.3, 130.9, 152.7, 173.8, 237.3, 259.1, 279.9, 339.0, 360.9}},
+            [16] = {[1] = {12.0, 33.8, 54.6, 81.3, 130.9, 152.7, 173.8, 237.3, 259.1, 279.9, 339.0, 360.9}},
         },
     }
     self:AddEncounterAlert(data)

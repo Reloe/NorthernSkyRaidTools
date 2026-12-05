@@ -27,8 +27,8 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() if UnitGroupRolesAssigned("player") ~= "TANK" then return true end local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
         },
         phaseTimers = {
-            [15] = {[1] = {}, [2] = {}, [3] = {}},
-            [16] = {[1] = {}, [2] = {}, [3] = {}},
+            [15] = {[1] = {44.0, 74.0}, [2] = {44.0, 74.0}, [3] = {44.0, 74.0}},
+            [16] = {[1] = {44.0, 74.0}, [2] = {44.0, 74.0}, [3] = {44.0, 74.0}},
         },
     }
     self:AddEncounterAlert(data)
@@ -40,13 +40,14 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
         },
         phaseTimers = {
-            [15] = {[1] = {}, [2] = {}, [3] = {}},
-            [16] = {[1] = {}, [2] = {}, [3] = {}},
+            [15] = {[1] = {44.5, 74.5}, [2] = {44.5, 74.5}, [3] = {44.5, 74.5}},
+            [16] = {[1] = {44.5, 74.5}, [2] = {44.5, 74.5}, [3] = {44.5, 74.5}},
         },
     }
     self:AddEncounterAlert(data)
 
     local data = {group = "Forgewatcher Eccutus", internalID = "Debuffs", name = "Titanic Matrices", text = "Matrices", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323408,
+        -- The player debuff applies during the cast and is absent from the combat log.
         phaseTimers = {
             [15] = {[1] = {13.0}, [2] = {13.0}, [3] = {13.0}},
             [16] = {[1] = {13.0}, [2] = {13.0}, [3] = {13.0}},
@@ -70,7 +71,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Staff", name = "Cynosure Staffe", text = "Staff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325999,
+    local data = {group = "Forgewatcher Eccutus", internalID = "Staff", name = "Cynosure Staff", text = "Staff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325999,
         phaseTimers = {
             [15] = {[3] = {20.0, 50.0, 78.0}},
             [16] = {[3] = {20.0, 50.0, 78.0}},
@@ -125,7 +126,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     if events.count < 5 or not events.durationMatched then return end
 
     self.Phase = self.Phase + 1
-    self.PhaseSwapTime = now
+    self.PhaseSwapTime = events.startTime
     self.ForgewatcherPhaseEvents = nil
     self:StartReminders(self.Phase)
 end

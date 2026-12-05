@@ -56,7 +56,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Keth'rezar", internalID = "TankSoak", name = "Abyssal Crush (P2)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1325041,
+    local data = {group = "Keth'rezar", internalID = "TankSoak", name = "Abyssal Assault (P2)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1309589,
         phaseTimers = {
             [15] = {[2] = {14.5, 28.6, 35.5, 49.7, 56.5, 70.7, 77.5, 91.7, 98.5, 112.7, 119.5}},
             [16] = {[2] = {14.5, 28.6, 35.5, 49.7, 56.5, 70.7, 77.5, 91.7, 98.5, 112.7, 119.5}},

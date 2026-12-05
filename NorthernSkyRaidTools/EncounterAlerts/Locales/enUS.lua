@@ -10,7 +10,7 @@ L[3540] = {
     ["TankHit"] = {text = "Tank-Hit", name = "Bonecrumble Slam", group = "Azhemoth"},
     ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Azhemoth"},
     ["Pool"] = {text = "Bait Pool", name = "Earthfracture Stomp", group = "Azhemoth"},
-    ["Debuffs"] = {text = "Debuffs", name = "Rupturing Strikes", group = "Azhemoth"},
+    ["Debuffs"] = {text = "Debuffs", name = "Rupturing Spikes", group = "Azhemoth"},
     ["CrystalSpawn"] = {text = "Crystals", name = "Crystalline Sling (Spawn)", group = "Azhemoth"},
     ["CrystalShoot"] = {text = "Lines", name = "Crystalline Sling (Shoot)", group = "Azhemoth"},
     ["Dodge"] = {text = "Dodge", name = "Crystalline Rebound", group = "Azhemoth"},
@@ -24,7 +24,7 @@ L[3541] = {
     ["SecondTankSoak"] = {text = "Slam", name = "Abyssal Domain (Second Tank-Soak)", group = "Keth'rezar"},
     ["AddSpawns"] = {text = "Add Spawns", name = "Add Spawns", group = "Keth'rezar"},
     ["Lines"] = {text = "Lines", name = "Phantasmal Oblivion", group = "Keth'rezar"},
-    ["TankSoak"] = {text = "Slam", name = "Abyssal Crush (P2)", group = "Keth'rezar"},
+    ["TankSoak"] = {text = "Slam", name = "Abyssal Assault (P2)", group = "Keth'rezar"},
 }
 L[3542] = {
     ["Frontal"] = {text = "Frontal", name = "Hammer of Conviction", group = "Forgewatcher Eccutus"},
@@ -32,7 +32,7 @@ L[3542] = {
     ["Debuffs"] = {text = "Matrices", name = "Titanic Matrices", group = "Forgewatcher Eccutus"},
     ["Blades"] = {text = "Blades", name = "Alignment Blade", group = "Forgewatcher Eccutus"},
     ["Arrows"] = {text = "Arrows", name = "Constellating Arrow", group = "Forgewatcher Eccutus"},
-    ["Staff"] = {text = "Staff", name = "Cynosure Staffe", group = "Forgewatcher Eccutus"},
+    ["Staff"] = {text = "Staff", name = "Cynosure Staff", group = "Forgewatcher Eccutus"},
     ["DmgAmp"] = {text = "Dmg amp inc", name = "Protocol: Forge Order", group = "Forgewatcher Eccutus"},
     ["DmgAmpTimer"] = {text = "Dmg amp", name = "Protocol: Forge Order duration", group = "Forgewatcher Eccutus"},
     ["Lines"] = {text = "Lines", name = "Containment Field", group = "Forgewatcher Eccutus"},
@@ -41,13 +41,15 @@ L[3543] = {
     ["TankHit"] = {text = "Tank-Hit", name = "Voidclaw Slam", group = "Vixilath"},
     ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Vixilath"},
     ["Beam"] = {text = "Beam", name = "Omega Beam", group = "Vixilath"},
-    ["Debuffs"] = {text = "Pillars", name = "Umbral Formation", group = "Vixilath"},
+    ["Debuffs"] = {text = "Pillars", name = "Unstable Energy", group = "Vixilath"},
     ["Soak"] = {text = "Soak", name = "Cosmic Collision", group = "Vixilath"},
     ["CannonReady"] = {text = "Cannon", name = "Cannon Primed!", group = "Vixilath"},
 }
 L[3545] = {
     ["CosmicRip"] = {text = "Spread", name = "Cosmic Rip", group = "Gemellus Prime"},
     ["GravityPulse"] = {text = "Push", name = "Gravity Pulse", group = "Gemellus Prime"},
+    ["CosmicRipTransition"] = {text = "Spread", name = "Cosmic Rip (Transition)", group = "Gemellus Prime"},
+    ["GravityPulseTransition"] = {text = "Push", name = "Gravity Pulse (Transition)", group = "Gemellus Prime"},
     ["AstralCinders"] = {text = "Dispels", name = "Astral Cinders", group = "Gemellus Prime"},
     ["PsychicSear"] = {text = "Spread", name = "Psychic Sear", group = "Gemellus Prime"},
     ["GalacticBlast"] = {text = "Hit+Knock", name = "Galactic Blast", group = "Gemellus Prime"},

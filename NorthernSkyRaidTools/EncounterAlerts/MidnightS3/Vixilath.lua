@@ -38,12 +38,12 @@ dmgAmpSettings.CustomTexts[1].Enabled = true
 dmgAmpSettings.CustomTexts[1].Text = NSI:Loc("Dmg amp")
 dmgAmpSettings.CustomTexts[1].FontSize = 20
 NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
-    name = NSI:Loc("Vixilath Dmg amp"), encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
+    name = NSI:Loc("Vixilath Colossal Titanshell"), encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
 })
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", SpellIDs = {1307616},
+    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1324208,
     AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {1, 0, 0, 1}, HideDurationText = false, HideStackText = true,
@@ -56,12 +56,12 @@ pillarSettings.CustomTexts[1].relativeTo = "BOTTOM"
 pillarSettings.CustomTexts[1].YOffset = -4
 pillarSettings.CustomTexts[1].Text = NSI:Loc("Drop Pillar")
 NSI:RegisterBuiltinAuraTracking("VixilathDropPillar", {
-    name = NSI:Loc("Vixilath Umbral Formation"), encounterID = encID, group = "Season 3", defaults = pillarSettings,
+    name = NSI:Loc("Vixilath Unstable Energy"), encounterID = encID, group = "Season 3", defaults = pillarSettings,
 })
 
 local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", SpellIDs = {1308158},
+    DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1308158,
     AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {0, 1, 0, 1}, HideDurationText = false, HideStackText = true,
@@ -120,7 +120,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {group = "Vixilath", internalID = "Debuffs", name = "Umbral Formation", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
+    local data = {group = "Vixilath", internalID = "Debuffs", name = "Unstable Energy", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
         phaseTimers = {
             [15] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},
             [16] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},

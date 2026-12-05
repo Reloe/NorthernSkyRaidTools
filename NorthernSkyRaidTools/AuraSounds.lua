@@ -139,7 +139,7 @@ NSI.AuraSoundCategories = {
         }},
         {key = 3540, entries = { -- Azhemoth
             {spellID = 1313462, sound = "Fixate"}, -- Fixate
-            {spellID = 1310960, sound = "DropPool"}, -- Rupturing Strikes
+            {spellID = 1310960, sound = "DropPool"}, -- Rupturing Spikes
             {spellID = 1308553, sound = "Targeted"}, -- Crystalline Sling
         }},
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
@@ -148,10 +148,10 @@ NSI.AuraSoundCategories = {
             {spellID = 1308109, sound = "Targeted"}, -- Phantasmal Oblivion
         }},
         {key = 3542, entries = { -- Forgewatcher Eccutus
-            {spellID = 1321121, sound = "Targeted"}, -- Alignment Blade
-            {spellID = 1326794, sound = "Targeted"}, -- Alignment Blade
-            {spellID = 1326795, sound = "Targeted"}, -- Alignment Blade
-            {spellID = 1326797, sound = "Targeted"}, -- Alignment Blade
+            {spellID = 1321121, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326794, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326795, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+            {spellID = 1326797, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
             {spellID = 1323845, sound = "Beam"}, -- Energy Beam
             {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5}, -- Energy Beam
         }},
@@ -184,8 +184,8 @@ NSI.AuraSoundCategories = {
             {spellID = 1330866, sound = "DropStar"}, -- Darkened Cosmos
             {spellID = 1321860, sound = "Targeted"}, -- Forging Strike
             {spellID = 1323435, sound = "Targeted"}, -- Eclipsed Verdict
-            {spellID = 1326106, sound = "Go Light", eventType = "removed"},
-            {spellID = 1326854, sound = "Fixate"},
+            {spellID = 1326106, sound = "Go Light", eventType = "removed"}, -- Unauthorized Access
+            {spellID = 1326854, sound = "Fixate"}, -- Containment
         }},
         {key = 3547, entries = { -- Xal'atath
         }},

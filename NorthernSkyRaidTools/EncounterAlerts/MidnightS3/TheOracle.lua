@@ -2,6 +2,12 @@ local addonName, NSI = ...
 
 -- The Oracle
 local encID = 3544
+local DevourSoulGlowKey = "TheOracleDevourSoul"
+local PhaseTransitions = {
+    [1] = {nextPhase = 1.5, durations = {64, 18, 5, 13}},
+    [1.5] = {nextPhase = 1.6, durations = {64, 10, 4}},
+    [1.6] = {nextPhase = 2, durations = {60, 28, 40, 20}},
+}
 
 NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
     name = NSI:Loc("The Oracle: Consume & Shattered Mind"),
@@ -15,15 +21,15 @@ NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 10},
 })
 
-NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterDevourSoul", {
-    name = NSI:Loc("The Oracle: Mindshatter & Devour Soul"),
-    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 12 seconds."),
+NSI:RegisterBuiltinAuraGlow(DevourSoulGlowKey, {
+    name = NSI:Loc("The Oracle: Devour Soul"),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
-    menuIcon = 1319371,
+    menuIcon = 1317648,
     color = {1, 1, 1, 1},
-    candidateFilters = {isFromPlayerOrPlayerPet = false, isBossAura = true, MaxDuration = 12},
+    candidateFilters = {isFromPlayerOrPlayerPet = false, isBossAura = true, MaxDuration = 20},
 })
 
 NSI:RegisterBuiltinAuraGlow("TheOracleArdentLeap", {
@@ -206,6 +212,7 @@ NSI.EncounterAlertStart[encID] = function(self)
     self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
     self.RegisterCallback("NSRT_TheOracle", "NSRT_PHASE", function(event, phase, encounterID, testrun)
         if encounterID ~= encID or testrun then return end
+        self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, phase == 1)
         self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", phase == 2)
     end)
 end
@@ -213,32 +220,28 @@ end
 NSI.EncounterAlertStop[encID] = function(self)
     self.OraclePhaseEvents = nil
     self.UnregisterCallback("NSRT_TheOracle", "NSRT_PHASE")
+    self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, false)
     self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
 end
 
 NSI.DetectPhaseChange[encID] = function(self, event, info)
-    if event ~= "ENCOUNTER_TIMELINE_EVENT_ADDED" or (self.Phase ~= 1 and self.Phase ~= 1.5 and self.Phase ~= 1.6) then return end
+    if event ~= "ENCOUNTER_TIMELINE_EVENT_ADDED" then return end
+    local transition = PhaseTransitions[self.Phase]
+    if not transition then return end
 
     local now = GetTime()
     if now < self.PhaseSwapTime + 10 then return end
     if not self.OraclePhaseEvents or now - self.OraclePhaseEvents.startTime > 0.3 then
-        self.OraclePhaseEvents = {startTime = now, count = 0, durationMatched = false}
+        self.OraclePhaseEvents = {startTime = now, durations = {}}
     end
     local events = self.OraclePhaseEvents
-    events.count = events.count + 1
-    local requiredDuration = self.Phase == 1.6 and 60 or 64
-    if info.duration == requiredDuration then events.durationMatched = true end
-    local requiredCount = self.Phase == 1 and 5 or 4
-    if events.count < requiredCount or not events.durationMatched then return end
-
-    if self.Phase == 1 then
-        self.Phase = 1.5
-    elseif self.Phase == 1.5 then
-        self.Phase = 1.6
-    else
-        self.Phase = 2
+    events.durations[info.duration] = true
+    for _, duration in ipairs(transition.durations) do
+        if not events.durations[duration] then return end
     end
-    self.PhaseSwapTime = now
+
+    self.Phase = transition.nextPhase
+    self.PhaseSwapTime = events.startTime
     self.OraclePhaseEvents = nil
     self:StartReminders(self.Phase)
 end

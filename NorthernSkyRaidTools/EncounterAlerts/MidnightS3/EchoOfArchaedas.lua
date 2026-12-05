@@ -5,7 +5,7 @@ local encID = 3546
 
 NSI:RegisterBuiltinAuraGlow("ArchaedasTitanicBarrage", {
     name = NSI:Loc("Archaedas: Titanic Barrage"),
-    triggerDescription = NSI:Loc("Glows on Magic debuffs with a maximum total duration of 20 seconds."),
+    triggerDescription = NSI:Loc("Glows on Magic debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -16,7 +16,7 @@ NSI:RegisterBuiltinAuraGlow("ArchaedasTitanicBarrage", {
 
 NSI:RegisterBuiltinAuraGlow("ArchaedasDirectiveEradicate", {
     name = NSI:Loc("Archaedas: Directive: Eradicate"),
-    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 6 seconds."),
+    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 6 seconds. Only active in Phase 2."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -130,10 +130,12 @@ end
 
 NSI.EncounterAlertStart[encID] = function(self)
     self.ArchaedasPhaseEvents = nil
+    self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", false)
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
     self.ArchaedasPhaseEvents = nil
+    self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", false)
 end
 
 NSI.DetectPhaseChange[encID] = function(self, event, info)
@@ -150,8 +152,10 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     if events.count < 3 or not events.durationMatched then return end
 
     self.Phase = 2
-    self.PhaseSwapTime = now
+    self.PhaseSwapTime = events.startTime
     self.ArchaedasPhaseEvents = nil
+    self:SetBuiltinAuraGlowActive("ArchaedasTitanicBarrage", false)
+    self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", true)
     self:StartReminders(self.Phase)
 end
 

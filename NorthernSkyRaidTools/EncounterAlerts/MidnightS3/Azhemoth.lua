@@ -7,7 +7,7 @@ local CrystalSpawnTimers = {[15] = {16.3, 48.2, 80.3}, [16] = {16.3, 48.2, 80.3}
 local CrystalShootTimers = {[15] = {24.2, 56.0, 88.0}, [16] = {24.2, 56.0, 88.0}}
 
 NSI:RegisterBuiltinAuraGlow("AzhemothRupturingSpikes", {
-    name = NSI:Loc("Azhemoth: Rupturing Strikes"),
+    name = NSI:Loc("Azhemoth: Rupturing Spikes"),
     triggerDescription = NSI:Loc("Glows on debuffs with a maximum total duration of 6 seconds."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
@@ -29,7 +29,7 @@ NSI:RegisterBuiltinAuraGlow("AzhemothCrystallineSling", {
 })
 
 NSI:RegisterBuiltinAuraTracking("AzhemothRupturingSpikes", {
-    name = NSI:Loc("Azhemoth Rupturing Strikes"),
+    name = NSI:Loc("Azhemoth Rupturing Spikes"),
     encounterID = encID,
     group = "Season 3",
     defaults = {
@@ -77,7 +77,7 @@ NSI:RegisterBuiltinAuraTracking("AzhemothCrystallineSling", {
         TrackingMode = "Filters",
         PreviewSpellID = 1308555,
         AuraFilters = {Harmful = "Enabled"},
-        CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 12, isBossOrRoleAura = true},
+        CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 12},
         CustomTexts = {
             {Enabled = true, Text = NSI:Loc("Targeted"), FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "TOP", relativeTo = "BOTTOM", XOffset = 0, YOffset = -4},
         },
@@ -107,22 +107,36 @@ end
 
 local function ScheduleAzhemothCrystalTimers(self)
     for timerIndex, timer in ipairs(self.AzhemothCrystalTimers or {}) do timer:Cancel() end
-    self.AzhemothCrystalTimers = {}
-    SetAzhemothCrystalsActive(self, false)
+    local timers = {}
+    self.AzhemothCrystalTimers = timers
 
     local difficultyID = self:DifficultyCheck({15, 16})
-    if not difficultyID then return end
+    if not difficultyID then
+        SetAzhemothCrystalsActive(self, false)
+        return
+    end
     local phase = self.Phase
     local phaseElapsed = GetTime() - self.PhaseSwapTime
     local phaseDelay = (phase > 1 and PhaseChange.delay or 0) + self.AzhemothTimerOffset
+    local crystalsActive = false
     for timerIndex, spawnTime in ipairs(CrystalSpawnTimers[difficultyID]) do
-        self.AzhemothCrystalTimers[#self.AzhemothCrystalTimers + 1] = C_Timer.NewTimer(math.max(spawnTime + phaseDelay - phaseElapsed, 0), function()
-            if self.EncounterID == encID and self.Phase == phase then SetAzhemothCrystalsActive(self, true) end
-        end)
-        self.AzhemothCrystalTimers[#self.AzhemothCrystalTimers + 1] = C_Timer.NewTimer(math.max(CrystalShootTimers[difficultyID][timerIndex] + phaseDelay - phaseElapsed, 0), function()
-            if self.EncounterID == encID and self.Phase == phase then SetAzhemothCrystalsActive(self, false) end
-        end)
+        local shootDelay = CrystalShootTimers[difficultyID][timerIndex] + phaseDelay - phaseElapsed
+        if shootDelay > 0 then
+            -- The cast starts just before the targeting debuffs land.
+            local spawnDelay = spawnTime - 0.3 + phaseDelay - phaseElapsed
+            if spawnDelay > 0 then
+                timers[#timers + 1] = C_Timer.NewTimer(spawnDelay, function()
+                    if self.EncounterID == encID and self.Phase == phase then SetAzhemothCrystalsActive(self, true) end
+                end)
+            else
+                crystalsActive = true
+            end
+            timers[#timers + 1] = C_Timer.NewTimer(shootDelay, function()
+                if self.EncounterID == encID and self.Phase == phase then SetAzhemothCrystalsActive(self, false) end
+            end)
+        end
     end
+    SetAzhemothCrystalsActive(self, crystalsActive)
 end
 
 NSI.InitializeAlerts[encID] = function(self)
@@ -163,8 +177,8 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local debuffTimers = {[15] = {28.4, 60.3}, [16] = {28.4, 60.3}}
-    local data = {group = "Azhemoth", internalID = "Debuffs", name = "Rupturing Strikes", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310959,
+    local debuffTimers = {[15] = {28.4, 60.3, 92.2}, [16] = {28.4, 60.3, 92.2}}
+    local data = {group = "Azhemoth", internalID = "Debuffs", name = "Rupturing Spikes", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310959,
         loadConditions = nonTankConditions,
         phaseTimers = BuildAzhemothPhaseTimers(debuffTimers),
     }
@@ -210,8 +224,9 @@ NSI.EncounterAlertStart[encID] = function(self)
         if event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
             local boss2Exists = UnitExists("boss2")
             state.boss2Seen = state.boss2Seen or boss2Exists
-            if boss2Exists or not state.boss2Seen then return end
+            if boss2Exists or not state.boss2Seen or not UnitExists("boss1") then return end
             state.boss2Seen = false
+            state.awaitingDescent = true
 
             local alert = NSRT.EncounterAlerts[encID][difficultyID].GetSafe
             if not alert.enabled or not self:EvaluateLoad(alert) then return end
@@ -230,7 +245,7 @@ NSI.EncounterAlertStart[encID] = function(self)
                 state.frame:SetScript("OnUpdate", nil)
             end
         elseif event == "ENCOUNTER_WARNING" then
-            if info.duration == 3.5 and info.severity == 1 and GetTime() >= self.PhaseSwapTime + 10 then
+            if state.awaitingDescent and info.duration == 3.5 and info.severity == Enum.EncounterEventSeverity.Medium then
                 state.warningTime = GetTime()
             end
         elseif event == "UNIT_SPELLCAST_START" then
@@ -239,6 +254,7 @@ NSI.EncounterAlertStart[encID] = function(self)
             state.warningTime = nil
             if not warningTime or now > warningTime + 2 or self.Phase >= 3 then return end
 
+            state.awaitingDescent = false
             self.Phase = self.Phase + 1
             self.PhaseSwapTime = now
             self.AzhemothPhaseEvents = nil
@@ -247,7 +263,7 @@ NSI.EncounterAlertStart[encID] = function(self)
             self:StartReminders(self.Phase)
             ScheduleAzhemothCrystalTimers(self)
             if self.Phase == 3 then
-                self:EncounterRegister("AzhemothGetSafe", {"ENCOUNTER_WARNING", "UNIT_SPELLCAST_START"}, false)
+                self:EncounterRegister("AzhemothGetSafe", {"INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ENCOUNTER_WARNING", "UNIT_SPELLCAST_START"}, false)
             end
 
             local info = state.info
