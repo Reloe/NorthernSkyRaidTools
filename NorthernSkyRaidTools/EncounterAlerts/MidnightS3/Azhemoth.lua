@@ -1,4 +1,5 @@
 local addonName, NSI = ...
+if NSI.CurrentMidnightSeason ~= 3 then return end
 
 -- Azhemoth
 local encID = 3540

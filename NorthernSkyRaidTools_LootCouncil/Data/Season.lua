@@ -138,7 +138,7 @@ if LC.NSI:IsMidnightSeason3() then
         },
         difficultyTagBonus = { [13332] = 17, [13333] = 14, [13334] = 15, [13335] = 16 },
     }
-    for encounterIndex, encID in ipairs(LC.NSI.CurrentEncounterIDList) do
+    for encounterIndex, encID in ipairs(LC.NSI.EncounterIDsBySeason[3]) do
         LC.Season.encounters[encID] = LC.NSI.BossNames[encID]
     end
 end

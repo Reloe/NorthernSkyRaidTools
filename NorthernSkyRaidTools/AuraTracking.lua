@@ -1572,10 +1572,6 @@ function NSI:ImportAuraTrackingString(text)
         groupName = nil
     end
 
-    if groupName then
-        root.Groups[groupName] = root.Groups[groupName] or { collapsed = false }
-    end
-
     local imported = 0
     for _, entry in ipairs(payload.entries) do
         local bossBuiltin = self.AuraTrackingBossBuiltins[entry.builtin]
@@ -1598,6 +1594,9 @@ function NSI:ImportAuraTrackingString(text)
     end
 
     if imported == 0 then return false end
+    if groupName then
+        root.Groups[groupName] = root.Groups[groupName] or { collapsed = false }
+    end
     self:InitAuraTracking()
     self:RefreshAuraTrackingUI()
     return true, imported

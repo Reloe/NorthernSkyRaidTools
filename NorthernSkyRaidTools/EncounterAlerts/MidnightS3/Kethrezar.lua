@@ -1,4 +1,5 @@
 local addonName, NSI = ...
+if NSI.CurrentMidnightSeason ~= 3 then return end
 
 -- Keth'rezar, Oblivion's Grasp
 local encID = 3541

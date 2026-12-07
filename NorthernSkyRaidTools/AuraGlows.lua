@@ -421,7 +421,10 @@ function NSI:ImportAuraGlowString(text)
     local group = payload.group and strtrim(tostring(payload.group)) or nil
     local imported = 0
     for _, entry in ipairs(payload.entries) do
-        if type(entry) == "table" then
+        local loadConditions = type(entry) == "table" and entry.builtinKey and entry.loadConditions
+        local encounterIDs = type(loadConditions) == "table" and loadConditions.EncounterIDs
+        local season3Glow = type(encounterIDs) == "table" and self.EncounterSeasons[next(encounterIDs)] == 3
+        if type(entry) == "table" and (not season3Glow or self.CurrentMidnightSeason == 3) then
             local builtinKey = entry.builtinKey
             if not builtinKey and group then
                 for key, definition in pairs(self.AuraGlowBuiltins) do
