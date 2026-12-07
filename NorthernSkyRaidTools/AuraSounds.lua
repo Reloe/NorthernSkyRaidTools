@@ -373,6 +373,17 @@ for _, categoryType in ipairs({"Raid", "Dungeons"}) do
     end
 end
 
+if NSI.CurrentMidnightSeason ~= 3 then
+    for categoryType, seasons in pairs({Raid = NSI.EncounterSeasons, Dungeons = NSI.AuraSoundDungeonSeasonKeys}) do
+        local categories = NSI.AuraSoundCategories[categoryType]
+        for index = #categories, 1, -1 do
+            if seasons[categories[index].key] == 3 then
+                table.remove(categories, index)
+            end
+        end
+    end
+end
+
 function NSI:GetNextAuraSoundKey(spellID, unit, eventType)
     local baseKey = self:GetAuraSoundKey(spellID, unit, eventType)
     if not baseKey then return end

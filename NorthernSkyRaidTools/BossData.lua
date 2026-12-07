@@ -40,21 +40,29 @@ NSI.EncounterIDsBySeason = {
     },
 }
 
-NSI.CurrentMidnightSeason = NSI:IsMidnightSeason3() and 3 or 2
-NSI.MidnightSeasonOrder = NSI.CurrentMidnightSeason == 3 and {3, 2, 1} or {2, 1, 3}
+local interfaceVersion = select(4, GetBuildInfo())
+NSI.CurrentMidnightSeason = interfaceVersion >= 120200 and interfaceVersion < 120300 and 3 or 2
+NSI.MidnightSeasonOrder = NSI.CurrentMidnightSeason == 3 and {3, 2, 1} or {2, 1}
 NSI.CurrentEncounterIDList = NSI.EncounterIDsBySeason[NSI.CurrentMidnightSeason]
 NSI.CurrentEncounterIDs = {}
 NSI.EncounterSeasons = {}
 NSI.EncounterOrder = {}
+if NSI.CurrentMidnightSeason ~= 3 then
+    for encounterIndex, encID in ipairs(NSI.EncounterIDsBySeason[3]) do
+        NSI.EncounterSeasons[encID] = 3
+    end
+end
+
+for encounterIndex, encID in ipairs(NSI.CurrentEncounterIDList) do
+    NSI.CurrentEncounterIDs[encID] = true
+end
+
 local encounterOrder = 0
 for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
     for encounterIndex, encID in ipairs(NSI.EncounterIDsBySeason[season]) do
         encounterOrder = encounterOrder + 1
         NSI.EncounterOrder[encID] = encounterOrder
         NSI.EncounterSeasons[encID] = season
-        if season == NSI.CurrentMidnightSeason then
-            NSI.CurrentEncounterIDs[encID] = true
-        end
     end
 end
 

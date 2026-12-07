@@ -435,19 +435,16 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
             self.LuraRunesDisplay[pos]:ClearAllPoints()
             self.LuraRunesNumbers[pos]:ClearAllPoints()
             if self.Phase == 4 then
-                self.LuraRunesDisplay[pos]:SetPoint("LEFT", self.LuraRunesFrame, "LEFT", (pos - 1) * 60, 0)
-                self.LuraRunesNumbers[pos]:SetPoint("CENTER", self.LuraRunesFrame, "LEFT", (pos - 1) * 60 + 28, 30)
+                local posX = (pos - 1) * 60 + 28
+                self.LuraRunesDisplay[pos]:SetPoint("CENTER", self.LuraRunesFrame, "LEFT", posX, 0)
+                self.LuraRunesNumbers[pos]:SetPoint("CENTER", self.LuraRunesFrame, "LEFT", posX, 30)
             else
                 local posX = isTank and XOffset[pos] * -1 or XOffset[pos]
                 local posY = isTank and YOffset[pos] * -1 or YOffset[pos]
                 self.LuraRunesDisplay[pos]:SetPoint("CENTER", self.LuraRunesFrame, "CENTER", posX, posY)
                 self.LuraRunesNumbers[pos]:SetPoint("CENTER", self.LuraRunesFrame, "CENTER", posX, posY + 30)
             end
-            if runes.UseOldSystem then
-                self.LuraRunesDisplay[pos]:SetFormattedText("|T%s:48:48|t", text)
-            else
-                self.LuraRunesDisplay[pos]:SetFormattedText("|TInterface\\AddOns\\NorthernSkyRaidTools\\Media\\EncounterPics\\%s:48:48|t", text)
-            end
+            self.LuraRunesDisplay[pos]:SetText(text)
             self.LuraRunesDisplay[pos]:Show()
 
             if runes.ShowSenderNames and self.Phase ~= 4 and (senderDisplayName or (sender and senderGUID)) then
