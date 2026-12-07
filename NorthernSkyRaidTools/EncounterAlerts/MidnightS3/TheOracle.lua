@@ -3,6 +3,7 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 -- The Oracle
 local encID = 3544
+local ConsumeShatteredMindGlowKey = "TheOracleConsumeShatteredMind"
 local DevourSoulGlowKey = "TheOracleDevourSoul"
 local PhaseTransitions = {
     [1] = {nextPhase = 1.5, durations = {64, 18, 5, 13}},
@@ -10,9 +11,9 @@ local PhaseTransitions = {
     [1.6] = {nextPhase = 2, durations = {60, 28, 40, 20}},
 }
 
-NSI:RegisterBuiltinAuraGlow("TheOracleConsumeShatteredMind", {
+NSI:RegisterBuiltinAuraGlow(ConsumeShatteredMindGlowKey, {
     name = NSI:Loc("The Oracle: Consume & Shattered Mind"),
-    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 10 seconds."),
+    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 10 seconds. Only active in Phases 1 and 2."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -213,6 +214,7 @@ NSI.EncounterAlertStart[encID] = function(self)
     self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
     self.RegisterCallback("NSRT_TheOracle", "NSRT_PHASE", function(event, phase, encounterID, testrun)
         if encounterID ~= encID or testrun then return end
+        self:SetBuiltinAuraGlowActive(ConsumeShatteredMindGlowKey, phase == 1 or phase == 2)
         self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, phase == 1)
         self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", phase == 2)
     end)
@@ -221,6 +223,7 @@ end
 NSI.EncounterAlertStop[encID] = function(self)
     self.OraclePhaseEvents = nil
     self.UnregisterCallback("NSRT_TheOracle", "NSRT_PHASE")
+    self:SetBuiltinAuraGlowActive(ConsumeShatteredMindGlowKey, false)
     self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, false)
     self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", false)
 end

@@ -15,6 +15,18 @@ NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
 })
 
+NSI:RegisterBuiltinAuraGlow("VixilathFranticLeap", {
+    name = NSI:Loc("Vixilath: Frantic Leap"),
+    triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 2 seconds."),
+    menuIcon = 1312506,
+    encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
+    group = "Season 3",
+    color = {1, 0, 0, 1},
+    auraFilters = {CrowdControl = "Enabled"},
+    candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 2},
+})
+
 local bossBuffedSettings = NSI:CreateAuraTrackingSettingsDefaults({
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308611}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
@@ -45,7 +57,7 @@ NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
     DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1324208,
-    AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
+    AuraFilters = {Harmful = "Enabled", CrowdControl = "Inverted"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {1, 0, 0, 1}, HideDurationText = false, HideStackText = true,
     DurationColor = {1, 1, 1, 1},

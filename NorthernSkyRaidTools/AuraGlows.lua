@@ -1,5 +1,6 @@
 local _, NSI = ...
 local auraGlowBuildFrame
+local AuraGlowBuiltinTriggerSources = setmetatable({}, {__mode = "k"})
 
 NSI.AuraGlowBuiltins = NSI.AuraGlowBuiltins or {}
 NSI.AuraGlowDefaultSettingsKey = "DefaultSettings"
@@ -184,6 +185,17 @@ function NSI:RegisterBuiltinAuraGlow(key, definition)
     self.AuraGlowBuiltins[key] = definition
 end
 
+local function ApplyBuiltinAuraGlowTrigger(settings, definition)
+    if AuraGlowBuiltinTriggerSources[settings] == definition then return end
+
+    settings.AuraType = "Debuffs"
+    settings.BuffFiltering = "SpellIDs"
+    settings.SpellIDs = {}
+    settings.AuraFilters = CopyTable(definition.auraFilters or {})
+    settings.CandidateFilters = CopyTable(definition.candidateFilters or {})
+    AuraGlowBuiltinTriggerSources[settings] = definition
+end
+
 local function CreateBuiltinAuraGlowSettings(self, key, useDefaultDisplaySettings)
     local definition = self.AuraGlowBuiltins[key]
     local encounterIDs = {}
@@ -194,10 +206,9 @@ local function CreateBuiltinAuraGlowSettings(self, key, useDefaultDisplaySetting
         builtin = true,
         menuIcon = definition.menuIcon,
         Color = definition.color and CopyTable(definition.color) or nil,
-        AuraFilters = CopyTable(definition.auraFilters or {}),
-        CandidateFilters = CopyTable(definition.candidateFilters or {}),
         loadConditions = { Roles = CopyTable(definition.roles or {HEALER = true}), Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = encounterIDs, Difficulties = CopyTable(definition.difficulties or { [16] = true }) },
     })
+    ApplyBuiltinAuraGlowTrigger(settings, definition)
     if useDefaultDisplaySettings then
         CopyAuraGlowDisplaySettings(settings, GetAuraGlowDefaultSettings(self))
     end
@@ -207,14 +218,15 @@ end
 function NSI:GetAuraGlowSettings(key)
     NSRT.AuraGlows = NSRT.AuraGlows or { Custom = {}, Builtins = {}, UI = {} }
     if key == self.AuraGlowDefaultSettingsKey then return GetAuraGlowDefaultSettings(self) end
-    if self.AuraGlowBuiltins[key] then
+    local definition = self.AuraGlowBuiltins[key]
+    if definition then
         NSRT.AuraGlows.Builtins = NSRT.AuraGlows.Builtins or {}
         local settings = NSRT.AuraGlows.Builtins[key]
         if not settings then
             settings = CreateBuiltinAuraGlowSettings(self, key, true)
             NSRT.AuraGlows.Builtins[key] = settings
         else
-            local definition = self.AuraGlowBuiltins[key]
+            ApplyBuiltinAuraGlowTrigger(settings, definition)
             settings.Name = definition.name or key
             if not settings.enabledEdited then
                 settings.enabled = NSRT.AuraGlows.UseBuiltinAuraGlows == true or definition.enabled == true
