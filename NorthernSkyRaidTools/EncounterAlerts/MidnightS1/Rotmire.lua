@@ -66,9 +66,10 @@ NSI.InitializeAlerts[encID] = function(self)
 end
 
 NSI.EncounterAlertStart[encID] = function(self) -- on ENCOUNTER_START
-    local id = self:DifficultyCheck({16}) or 0
-    local interrupts = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].InterruptDisplay
-    if interrupts and interrupts.enabled and self:EvaluateLoad(interrupts) and id == 16 then
+    local id = self:DifficultyCheck({16})
+    local alerts = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    local interrupts = alerts and alerts.InterruptDisplay
+    if interrupts and interrupts.enabled and self:EvaluateLoad(interrupts) then
         self:ReadInterruptNote(1)
         if (not self.Interrupts.myTrackedID) or self.Interrupts.myTrackedID ~= 2 then return end
         self:EncounterRegister("InterruptDisplay", {"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_STOP"}, true, "boss2")

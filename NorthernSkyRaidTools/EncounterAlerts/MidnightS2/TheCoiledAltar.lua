@@ -1044,15 +1044,7 @@ function NSI:UpdateCoiledAltarEternalNightfall()
     end
 end
 
-function NSI:PreviewCoiledAltarEternalNightfall()
-    if self.CoiledAltarEternalNightfallPreview then
-        self.CoiledAltarEternalNightfallPreview = false
-        HideCoiledAltarEternalNightfall(self)
-        self:MakeDraggable(self.CoiledAltarEternalNightfallFrame, nil, false)
-        return false
-    end
-    self.CoiledAltarEternalNightfallPreview = true
-    self.CoiledAltarEternalNightfallAlert = NSRT.EncounterAlerts[encID][16].EternalNightfallAbsorb
+local function GetCoiledAltarEternalNightfallFrame(self)
     local frame = self.CoiledAltarEternalNightfallFrame
     if not frame then
         frame = CreateFrame("StatusBar", "NSRTCoiledAltarEternalNightfall", self.NSRTFrame, "BackdropTemplate")
@@ -1082,16 +1074,38 @@ function NSI:PreviewCoiledAltarEternalNightfall()
             display.Tick:SetPoint("CENTER", display, "LEFT", display:GetWidth() * (1 - elapsed / eternalNightfallDuration), 0)
             display.TimerText:SetText(string.format("%.1f", eternalNightfallDuration - elapsed))
         end)
+        frame:Hide()
         self.CoiledAltarEternalNightfallFrame = frame
     end
-    ApplyCoiledAltarEternalNightfallSettings(self, frame, self.CoiledAltarEternalNightfallAlert)
-    self:MakeDraggable(frame, self.CoiledAltarEternalNightfallAlert, true, false, function(_, settings)
+    return frame
+end
+
+function NSI:PreviewCoiledAltarEternalNightfall()
+    if self.CoiledAltarEternalNightfallPreview then
+        self.CoiledAltarEternalNightfallPreview = false
+        HideCoiledAltarEternalNightfall(self)
+        self:MakeDraggable(self.CoiledAltarEternalNightfallFrame, nil, false)
+        return false
+    end
+
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, 16)
+    local alert = alerts and alerts.EternalNightfallAbsorb
+    if not alert then return false end
+
+    self.CoiledAltarEternalNightfallPreview = true
+    self.CoiledAltarEternalNightfallAlert = alert
+    local frame = GetCoiledAltarEternalNightfallFrame(self)
+    ApplyCoiledAltarEternalNightfallSettings(self, frame, alert)
+    self:MakeDraggable(frame, alert, true, false, function(_, settings)
         for difficultyID = 15, 16 do
-            local difficultySettings = NSRT.EncounterAlerts[encID][difficultyID].EternalNightfallAbsorb
-            difficultySettings.xOffset = settings.xOffset
-            difficultySettings.yOffset = settings.yOffset
-            difficultySettings.Anchor = settings.Anchor
-            difficultySettings.relativeTo = settings.relativeTo
+            local difficultyAlerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+            local difficultySettings = difficultyAlerts and difficultyAlerts.EternalNightfallAbsorb
+            if difficultySettings then
+                difficultySettings.xOffset = settings.xOffset
+                difficultySettings.yOffset = settings.yOffset
+                difficultySettings.Anchor = settings.Anchor
+                difficultySettings.relativeTo = settings.relativeTo
+            end
         end
     end)
     ShowCoiledAltarEternalNightfall(self, true)
@@ -1117,7 +1131,7 @@ local function ArmCoiledAltarEternalNightfall(self, phase)
     StopCoiledAltarEternalNightfallListening(self, true)
     local alert = self.CoiledAltarEternalNightfallAlert
     local difficultyID = self:DifficultyCheck({15, 16})
-    local diffData = difficultyID and NSRT.EncounterAlerts[encID][difficultyID]
+    local diffData = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
     local shieldAlert = diffData and diffData[phase == 3 and "P3Shield" or "P2Shield"]
     local shieldTimers = shieldAlert and shieldAlert.timers
     if not alert or not alert.enabled or not self:EvaluateLoad(alert) or not shieldTimers then return end
@@ -1145,7 +1159,7 @@ NSI.EncounterAlertStart[encID] = function(self, id) -- on ENCOUNTER_START
     CancelCoiledAltarGuillotineGlowTimers(self)
     self:DeactivateBuiltinAuraGlow(guillotineGlowKey)
     id = id or self:DifficultyCheck({15, 16})
-    local diffData = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    local diffData = self:GetEncounterAlertsForDifficulty(encID, id)
     local p1SoakAlert = diffData and diffData.P1Soak
     if p1SoakAlert then
         ScheduleCoiledAltarGuillotineGlowTimers(self, 1, p1SoakAlert.timers)
@@ -1167,13 +1181,7 @@ NSI.EncounterAlertStart[encID] = function(self, id) -- on ENCOUNTER_START
     end
     local eternalNightfallActive = self.CoiledAltarEternalNightfallAlert and self.CoiledAltarEternalNightfallAlert.enabled and self:EvaluateLoad(self.CoiledAltarEternalNightfallAlert)
     if eternalNightfallActive then
-        local frame = self.CoiledAltarEternalNightfallFrame
-        if not frame then
-            self:PreviewCoiledAltarEternalNightfall()
-            self.CoiledAltarEternalNightfallPreview = false
-            self:MakeDraggable(self.CoiledAltarEternalNightfallFrame, nil, false)
-            HideCoiledAltarEternalNightfall(self)
-        end
+        GetCoiledAltarEternalNightfallFrame(self)
         self:EncounterFunction("CoiledAltarEternalNightfall", function(eventFrame, event)
             local frame = self.CoiledAltarEternalNightfallFrame
             -- Ignore incidental absorb changes while waiting for Eternal Nightfall's cast.
@@ -1343,7 +1351,7 @@ NSI.DetectPhaseChange[encID] = function(self, e, info)
         CancelCoiledAltarGuillotineGlowTimers(self)
         self:DeactivateBuiltinAuraGlow(guillotineGlowKey)
         local difficultyID = self:DifficultyCheck({15, 16})
-        local diffData = difficultyID and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][difficultyID]
+        local diffData = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
         local p3SoakAlert = diffData and diffData.P3Soak
         if p3SoakAlert then
             ScheduleCoiledAltarGuillotineGlowTimers(self, 3, p3SoakAlert.timers)

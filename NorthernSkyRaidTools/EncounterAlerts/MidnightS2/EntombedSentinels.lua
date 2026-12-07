@@ -409,7 +409,7 @@ end
 
 local function StartRadar(self, id, preview)
     if not preview and self.SentinelsRadarPreview then return end
-    local diffTable = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    local diffTable = self:GetEncounterAlertsForDifficulty(encID, id)
     local s = diffTable and diffTable.Radar
     if not s then return end
     if not preview and not (s.enabled and self:EvaluateLoad(s)) then return end
@@ -446,17 +446,19 @@ local function StartRadar(self, id, preview)
 end
 
 local function StartRadarPreview(self, id)
-    self.SentinelsRadarPreview = true
     local s = StartRadar(self, id, true)
     if s then
+        self.SentinelsRadarPreview = true
         self:MakeDraggable(self.SentinelsRadarFrame, s, true, false, function(_, settings)
-            local encounterAlerts = NSRT.EncounterAlerts[encID]
             for difficultyID = 14, 16 do
-                local difficultySettings = encounterAlerts[difficultyID].Radar
-                difficultySettings.xOffset = settings.xOffset
-                difficultySettings.yOffset = settings.yOffset
-                difficultySettings.Anchor = settings.Anchor
-                difficultySettings.relativeTo = settings.relativeTo
+                local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+                local difficultySettings = alerts and alerts.Radar
+                if difficultySettings then
+                    difficultySettings.xOffset = settings.xOffset
+                    difficultySettings.yOffset = settings.yOffset
+                    difficultySettings.Anchor = settings.Anchor
+                    difficultySettings.relativeTo = settings.relativeTo
+                end
             end
         end)
     end
@@ -472,7 +474,7 @@ end
 
 local function TrackBloodHitCastSuccess(self)
     local difficultyID = self:DifficultyCheck({15, 16})
-    local encounterAlerts = difficultyID and NSRT.EncounterAlerts[encID][difficultyID]
+    local encounterAlerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
     local bloodHitAlert = encounterAlerts and encounterAlerts.BloodHits
     local hitTimers = bloodHitAlert and bloodHitAlert.phaseTimers and bloodHitAlert.phaseTimers[self.Phase or 1]
     local expectedHitTime = hitTimers and hitTimers[#hitTimers]
@@ -511,7 +513,8 @@ local function AddBloodHitPoolTimer(self, now)
     self.BloodHitPhase = nil
 
     local difficultyID = self:DifficultyCheck({15, 16})
-    local alert = difficultyID and NSRT.EncounterAlerts[encID][difficultyID] and NSRT.EncounterAlerts[encID][difficultyID].BloodDropPool
+    local encounterAlerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+    local alert = encounterAlerts and encounterAlerts.BloodDropPool
     if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
     if bloodHitTimer then
@@ -539,7 +542,7 @@ NSI.EncounterAlertStart[encID] = function(self, previewID, preview)
         self.BloodHitPoolTimer = nil
     end
     local difficultyID = self:DifficultyCheck({15, 16})
-    local encounterAlerts = difficultyID and NSRT.EncounterAlerts[encID][difficultyID]
+    local encounterAlerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
     local dropPoolAlert = encounterAlerts and encounterAlerts.BloodDropPool
     if dropPoolAlert and dropPoolAlert.enabled and self:EvaluateLoad(dropPoolAlert) then
         self.BloodHitCastFrame = CreateFrame("Frame", nil, self.NSRTFrame)

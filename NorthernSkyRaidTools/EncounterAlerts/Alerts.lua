@@ -262,9 +262,14 @@ function NSI:InsertEncounterAlert(encId, diffID, alertDef, ReloeReminder)
     diffTable[self:UniqueAlertID(diffTable, ReloeReminder, alertDef.internalID)] = alertDef
 end
 
+function NSI:GetEncounterAlertsForDifficulty(encID, difficultyID)
+    local encounterAlerts = NSRT.EncounterAlerts and NSRT.EncounterAlerts[encID]
+    return encounterAlerts and encounterAlerts[difficultyID]
+end
+
 -- Returns the alert entry for the given encId/diffID whose name matches, or nil.
 function NSI:GetEncounterAlertByName(encId, diffID, name)
-    local diffTable = NSRT.EncounterAlerts[encId] and NSRT.EncounterAlerts[encId][diffID]
+    local diffTable = self:GetEncounterAlertsForDifficulty(encId, diffID)
     if not diffTable then return nil end
     for _, entry in pairs(diffTable) do
         if type(entry) == "table" and entry.name == name then return entry end

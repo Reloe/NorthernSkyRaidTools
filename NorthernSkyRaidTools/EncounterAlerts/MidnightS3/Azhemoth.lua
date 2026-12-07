@@ -229,8 +229,9 @@ NSI.EncounterAlertStart[encID] = function(self)
             state.boss2Seen = false
             state.awaitingDescent = true
 
-            local alert = NSRT.EncounterAlerts[encID][difficultyID].GetSafe
-            if not alert.enabled or not self:EvaluateLoad(alert) then return end
+            local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+            local alert = alerts and alerts.GetSafe
+            if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
             if state.info then self:HideReminder(state.info, state.frame) end
             local data = CopyTable(alert)
             data.phase = self.Phase

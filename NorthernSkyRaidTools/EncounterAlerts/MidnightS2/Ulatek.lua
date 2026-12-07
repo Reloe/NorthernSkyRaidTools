@@ -164,8 +164,11 @@ local function GetUlatekTransitionAssignments()
 end
 
 function NSI:PreviewUlatekTransitionSoak()
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, 16)
+    if not alerts or not alerts.TransitionPatternSoaks then return end
+
     local marker = math.random(1, 8)
-    local alert = CopyTable(NSRT.EncounterAlerts[encID][16].TransitionPatternSoaks)
+    local alert = CopyTable(alerts.TransitionPatternSoaks)
     alert.text = (alert.text or "").." {rt"..marker.."}"
     alert.time = alert.dur
     local info = self:CreateReminder(alert)
@@ -546,7 +549,10 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     function NSI:PreviewUlatekWaveDirection()
-        local alert = NSRT.EncounterAlerts[encID][16].WaveDirection
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, 16)
+        local alert = alerts and alerts.WaveDirection
+        if not alert then return end
+
         local choice = WaveDirectionTexts[math.random(#WaveDirectionTexts)]
         ShowUlatekWaveText(self, alert, alert[choice.key] or NSI:Loc(choice.text), alert.dur, nil, true)
     end
@@ -762,7 +768,7 @@ end
 
 NSI.EncounterAlertStart[encID] = function(self, id, isPreview)
     id = id or self:DifficultyCheck({15, 16})
-    local diffData = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    local diffData = self:GetEncounterAlertsForDifficulty(encID, id)
     local overviewAlert = diffData and diffData.GraspingFangsOverview
     local wrongTargetAlert = diffData and diffData.WrongTarget
     local waveDirectionAlert = diffData and diffData.WaveDirection
@@ -1118,7 +1124,8 @@ NSI.EncounterAlertStop[encID] = function(self)
     self:DeactivateBuiltinAuraGlow(p3WavesSoakGlowKey)
     StopUlatekTimerTracking(self)
     local difficulty = self:DifficultyCheck({15, 16})
-    local autoReleaseAlert = difficulty and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][difficulty].AutoRelease
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
+    local autoReleaseAlert = alerts and alerts.AutoRelease
     if autoReleaseAlert and autoReleaseAlert.enabled and self:EvaluateLoad(autoReleaseAlert) then
         C_Timer.After(0.5, function()
             RepopMe()
