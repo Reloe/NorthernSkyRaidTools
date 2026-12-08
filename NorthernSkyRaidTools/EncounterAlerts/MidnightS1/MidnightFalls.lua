@@ -349,11 +349,14 @@ end
 
 NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_START
     local realpull = not id
-    id = id or self:DifficultyCheck({14, 15, 16}) or 0
+    id = id or self:DifficultyCheck({14, 15, 16})
     if realpull and id == 16 then
         NSI.NSRTFrame:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
     end
-    local interrupts = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].InterruptDisplay
+    local alerts = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    if not alerts then return end
+
+    local interrupts = alerts.InterruptDisplay
     if interrupts and interrupts.enabled and self:EvaluateLoad(interrupts) and realpull and id == 16 then
         self:EncounterRegister("InterruptDisplay", {"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_STOP"}, true, {"boss2", "boss3", "boss4"})
         self:EncounterRegister("InterruptDisplay", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", true)
@@ -401,9 +404,8 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
             end
         end)
     end
-    local runes = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].RunesDisplay
+    local runes = alerts.RunesDisplay
     if runes and ((runes.enabled and self:EvaluateLoad(runes) and realpull) or (preview and preview == "Runes Display")) then
-        local s = NSRT.EncounterAlerts[encID][id].RunesDisplay
         local isTank = UnitGroupRolesAssigned("player") == "TANK"
         local XOffset = { 50, 60, 0, -60, -50 }
         local YOffset = { 50, -25, -70, -25, 50 }
@@ -519,11 +521,11 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
             end
         end)
         self.LuraRunesFrame:ClearAllPoints()
-        self.LuraRunesFrame:SetScale(s.Scale or 1)
-        self.LuraRunesFrame:SetPoint(s.Anchor, self.NSRTFrame, s.relativeTo, s.xOffset, s.yOffset)
+        self.LuraRunesFrame:SetScale(runes.Scale or 1)
+        self.LuraRunesFrame:SetPoint(runes.Anchor, self.NSRTFrame, runes.relativeTo, runes.xOffset, runes.yOffset)
         self.LuraRunesFrame:SetBackdrop({bgFile = [[Interface\Buttons\WHITE8X8]], edgeFile = [[Interface\Buttons\WHITE8X8]], edgeSize = 1})
-        self.LuraRunesFrame:SetBackdropColor(unpack(s.BackgroundColor))
-        self.LuraRunesFrame:SetBackdropBorderColor(unpack(s.BackgroundColor))
+        self.LuraRunesFrame:SetBackdropColor(unpack(runes.BackgroundColor))
+        self.LuraRunesFrame:SetBackdropBorderColor(unpack(runes.BackgroundColor))
         self.LuraRunesFrame:SetWidth(200)
         self.LuraRunesFrame:SetHeight(200)
 
@@ -534,7 +536,7 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
         self.AlertTimers = self.AlertTimers or {}
         if preview then
             self.IsLuraPreview = true
-            self:MakeDraggable(self.LuraRunesFrame, s, true)
+            self:MakeDraggable(self.LuraRunesFrame, runes, true)
             self.LuraRunesFrame:Show()
             local names = {"T", "Circle", "Diamond", "Triangle", "Cross"}
             for i = 1, 5 do
@@ -546,8 +548,8 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
             [15] = { 10, 80, 150 },
             [16] = { 33, 95, 157 },
         }
-        self.LuraRuneTimers = {}
         if preview then return end
+        self.LuraRuneTimers = {}
         for i, time in ipairs(timers[id] or {}) do -- enable event register 2s before each memory game. then disable it again later
             self.LuraRuneTimers[i] = C_Timer.NewTimer(time - 2, function()
                 self.LuraRunesFrame:RegisterEvent("CHAT_MSG_RAID")
@@ -568,10 +570,9 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
         end)
     end
 
-    local crystalDropTimer = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].CrystalDropTimer
+    local crystalDropTimer = alerts.CrystalDropTimer
     if crystalDropTimer and crystalDropTimer.enabled and self:EvaluateLoad(crystalDropTimer) and not preview then
-        local s = NSRT.EncounterAlerts[encID][id].CrystalDropTimer
-        local info = self:CreateReminder(s)
+        local info = self:CreateReminder(crystalDropTimer)
         self:EncounterRegister("CrystalDropTimer", "UNIT_SPELLCAST_SUCCEEDED", true, "player")
         self:EncounterRegister("CrystalDropTimer", "UPDATE_EXTRA_ACTIONBAR", true)
         self:EncounterFunction("CrystalDropTimer", function(_, e, unit, ...)
@@ -626,8 +627,8 @@ NSI.EncounterAlertStop[encID] = function(self, preview) -- on ENCOUNTER_END
             end
             self.LuraRuneTimers = nil
         end
-        self.NSRTFrame:UnregisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
     end
+    self.NSRTFrame:UnregisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
     self:HideInterrupt()
 end
 
@@ -670,20 +671,14 @@ NSI.DetectPhaseChange[encID] = function(self, e, info)
                 self:EncounterRegister("InterruptDisplay", {"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_STOP", "INSTANCE_ENCOUNTER_ENGAGE_UNIT"}, false)
                 if self.Interrupts then self.Interrupts.disabled = true end
             end
-            if self.Phase == 4 and difficultyID == 16 then
-                if self.LuraRunesFrame then
-                    self.LuraRunesFrame:SetWidth(300)
-                    self.LuraRunesFrame:SetHeight(60)
-                    self.LuraRunesFrame:RegisterEvent("CHAT_MSG_RAID")
-                    self.LuraRunesFrame:RegisterEvent("CHAT_MSG_RAID_LEADER")
-                end
+            if self.Phase == 4 and difficultyID == 16 and self.LuraRuneTimers then
+                self.LuraRunesFrame:SetWidth(300)
+                self.LuraRunesFrame:SetHeight(60)
+                self.LuraRunesFrame:RegisterEvent("CHAT_MSG_RAID")
+                self.LuraRunesFrame:RegisterEvent("CHAT_MSG_RAID_LEADER")
                 local timers = { 20, 40, 75, 95, 130, 150 }
-                if self.LuraRuneTimers then
-                    for i, v in ipairs(self.LuraRuneTimers) do
-                        if v and v.Cancel then
-                            v:Cancel()
-                        end
-                    end
+                for i, timer in ipairs(self.LuraRuneTimers) do
+                    timer:Cancel()
                 end
                 self.LuraRuneTimers = {}
                 for i, time in ipairs(timers) do -- remove previous display 2s before memory game

@@ -94,8 +94,9 @@ NSI.InitializeAlerts[encID] = function(self)
 end
 
 NSI.EncounterAlertStart[encID] = function(self, id)
-    id = id or self:DifficultyCheck({14, 15, 16}) or 0
-    local info = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].TauntAlerts
+    id = id or self:DifficultyCheck({14, 15, 16})
+    local alerts = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    local info = alerts and alerts.TauntAlerts
     if info and info.enabled and self:EvaluateLoad(info) then
         if not self.TauntFrame then
             self.TauntFrame = CreateFrame("Frame", nil, NSI.NSRTFrame, "BackdropTemplate")

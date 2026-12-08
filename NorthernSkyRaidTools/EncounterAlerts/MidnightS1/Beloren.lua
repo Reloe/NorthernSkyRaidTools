@@ -212,13 +212,14 @@ NSI.DetectPhaseChange[encID] = function(self, e, info)
 end
 
 NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_START
-    id = id or self:DifficultyCheck({14, 15, 16}) or 0
-    local featherColor = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id]["Feather Color"]
-    local colorSwap = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id]["Color Swap"]
+    id = id or self:DifficultyCheck({14, 15, 16})
+    local alerts = id and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
+    if not alerts then return end
+
+    local featherColor = alerts["Feather Color"]
+    local colorSwap = alerts["Color Swap"]
 
     if featherColor and ((featherColor.enabled and self:EvaluateLoad(featherColor) and not preview) or (preview and preview == "Feather Color")) then
-        local s = NSRT.EncounterAlerts[encID][id]["Feather Color"]
-
         if not self.FeatherColorIconFrame then
             self.FeatherColorIconFrame = CreateFrame("Frame", "NSRTFeatherColorIconFrame", self.NSRTFrame, "BackdropTemplate")
             self.FeatherColorIconFrame.texture = self.FeatherColorIconFrame:CreateTexture("NSRTFeatherColorIconFrameTexture", "BACKGROUND")
@@ -226,32 +227,30 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
         end
 
         self.FeatherColorIconFrame:ClearAllPoints()
-        self.FeatherColorIconFrame:SetPoint(s.Anchor or "CENTER", self.NSRTFrame, s.relativeTo or "CENTER", s.xOffset or 0, s.yOffset or 0)
-        self.FeatherColorIconFrame:SetWidth(s.Size or 100)
-        self.FeatherColorIconFrame:SetHeight(s.Size or 100)
+        self.FeatherColorIconFrame:SetPoint(featherColor.Anchor or "CENTER", self.NSRTFrame, featherColor.relativeTo or "CENTER", featherColor.xOffset or 0, featherColor.yOffset or 0)
+        self.FeatherColorIconFrame:SetWidth(featherColor.Size or 100)
+        self.FeatherColorIconFrame:SetHeight(featherColor.Size or 100)
 
         if preview then
             self.FeatherColorIconPreview = true
             local light = math.random(1, 2) == 1
             self.FeatherColorIconFrame.texture:SetTexture(light and 7636520 or 7636525)
-            self:MakeDraggable(self.FeatherColorIconFrame, s, true)
+            self:MakeDraggable(self.FeatherColorIconFrame, featherColor, true)
             return
         end
 
         self.FeatherColorIconFrame:Hide()
-        InitFeatherColorContainer(self, s)
+        InitFeatherColorContainer(self, featherColor)
     end
 
     if colorSwap and ((colorSwap.enabled and self:EvaluateLoad(colorSwap) and not preview) or (preview and preview == "Color Swap")) then
-        local s = NSRT.EncounterAlerts[encID][id]["Color Swap"]
-
         if preview then
             local light = math.random(1, 2) == 1
             local iconFileID = light and secretwrap(7636520) or secretwrap(7636525)
             local icon = "\124T"..iconFileID..":12:12:0:0:64:64:4:60:4:60\124t"
-            local text = string.format("%s %s %s", icon, s.text, icon)
+            local text = string.format("%s %s %s", icon, colorSwap.text, icon)
 
-            local info = self:CreateReminder(s)
+            local info = self:CreateReminder(colorSwap)
             info.text = text
 
             self:DisplayReminder(info)
@@ -259,7 +258,7 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
         end
 
         self.channeling = false
-        local SwapInfo = self:CreateReminder(s)
+        local SwapInfo = self:CreateReminder(colorSwap)
         self:EncounterFunction("BelorenColorSwap", function(_, e, ...)
             if e == "UNIT_SPELLCAST_CHANNEL_START" then
                 self.channeling = true
@@ -271,7 +270,7 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview) -- on ENCOUNTER_STA
                 end
                 local encounterWarningInfo = ...
                 local icon = "\124T"..encounterWarningInfo.iconFileID..":12:12:0:0:64:64:4:60:4:60\124t"
-                local text = string.format("%s %s %s", icon, s.text, icon)
+                local text = string.format("%s %s %s", icon, colorSwap.text, icon)
                 SwapInfo.text = text
 
                 self:DisplayReminder(SwapInfo)

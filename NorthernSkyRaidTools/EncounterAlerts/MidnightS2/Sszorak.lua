@@ -190,8 +190,11 @@ end
 
 NSI.EncounterAlertStart[encID] = function(self, id, preview)
     local realpull = not id
-    id = id or self:DifficultyCheck({14, 15, 16}) or 0
-    local winds = NSRT.EncounterAlerts[encID][id] and NSRT.EncounterAlerts[encID][id].WindsHelper
+    id = id or self:DifficultyCheck({14, 15, 16})
+    local diffData = self:GetEncounterAlertsForDifficulty(encID, id)
+    if not diffData then return end
+
+    local winds = diffData.WindsHelper
     if winds and ((winds.enabled and self:EvaluateLoad(winds) and realpull) or (preview and preview == "Winds Helper")) then
         local s = winds
         if not self.WindsFrame then
@@ -279,11 +282,14 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview)
             self.IsSszorakWindsPreview = true
             self:MakeDraggable(self.WindsFrame, s, true, false, function(_, settings)
                 for difficultyID = 14, 16 do
-                    local difficultySettings = NSRT.EncounterAlerts[encID][difficultyID].WindsHelper
-                    difficultySettings.xOffset = settings.xOffset
-                    difficultySettings.yOffset = settings.yOffset
-                    difficultySettings.Anchor = settings.Anchor
-                    difficultySettings.relativeTo = settings.relativeTo
+                    local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+                    local difficultySettings = alerts and alerts.WindsHelper
+                    if difficultySettings then
+                        difficultySettings.xOffset = settings.xOffset
+                        difficultySettings.yOffset = settings.yOffset
+                        difficultySettings.Anchor = settings.Anchor
+                        difficultySettings.relativeTo = settings.relativeTo
+                    end
                 end
             end)
             local previewNumbers = {1, 2, 3, 4, 5, 6, 7, 8}
@@ -305,8 +311,7 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview)
             DisplayWind(nil, message, sender, senderGUID, senderDisplayName)
         end)
 
-        local diffData = NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][id]
-        local damageAmp = diffData and diffData.DamageAmp
+        local damageAmp = diffData.DamageAmp
         local resetTimes = damageAmp and damageAmp.timers or damageAmpTimers[id]
         self.WindsResetTimers = {}
         for _, time in ipairs(resetTimes or {}) do
@@ -316,8 +321,7 @@ NSI.EncounterAlertStart[encID] = function(self, id, preview)
         end
     end
 
-    local diffData = NSRT.EncounterAlerts[encID][id]
-    local bombs = diffData and diffData.VenomousSurgeTargets
+    local bombs = diffData.VenomousSurgeTargets
     local bombsActive = bombs and ((bombs.enabled and self:EvaluateLoad(bombs) and realpull) or (preview and preview == "Debuff Targets"))
     if bombsActive then
         local windsActive = (winds and winds.enabled and self:EvaluateLoad(winds)) and true or false

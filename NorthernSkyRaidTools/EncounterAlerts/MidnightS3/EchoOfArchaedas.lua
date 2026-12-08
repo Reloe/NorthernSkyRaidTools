@@ -46,7 +46,8 @@ NSI.InitializeAlerts[encID] = function(self)
             if NSI.ArchaedasWarderEnergyPreview then
                 NSI:StopArchaedasWarderEnergy()
             else
-                NSI:StartArchaedasWarderEnergy(NSRT.EncounterAlerts[3546][16].WarderEnergy, true)
+                local alerts = NSI:GetEncounterAlertsForDifficulty(3546, 16)
+                NSI:StartArchaedasWarderEnergy(alerts and alerts.WarderEnergy, true)
             end
         end]],
         extraOptions = {
@@ -245,7 +246,7 @@ end
 
 function NSI:StartArchaedasWarderEnergy(alert, preview)
     self:StopArchaedasWarderEnergy()
-    if not preview and (not alert or not alert.enabled or not self:EvaluateLoad(alert) or self.Phase ~= 1) then return end
+    if not alert or (not preview and (not alert.enabled or not self:EvaluateLoad(alert) or self.Phase ~= 1)) then return end
 
     local frame = self.ArchaedasWarderEnergyFrame
     if not frame then
@@ -276,11 +277,14 @@ function NSI:StartArchaedasWarderEnergy(alert, preview)
     if preview then
         self:MakeDraggable(frame, alert, true, false, function(display, settings)
             for difficultyID = 15, 16 do
-                local difficultySettings = NSRT.EncounterAlerts[encID][difficultyID].WarderEnergy
-                difficultySettings.Anchor = settings.Anchor
-                difficultySettings.relativeTo = settings.relativeTo
-                difficultySettings.xOffset = settings.xOffset
-                difficultySettings.yOffset = settings.yOffset
+                local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+                local difficultySettings = alerts and alerts.WarderEnergy
+                if difficultySettings then
+                    difficultySettings.Anchor = settings.Anchor
+                    difficultySettings.relativeTo = settings.relativeTo
+                    difficultySettings.xOffset = settings.xOffset
+                    difficultySettings.yOffset = settings.yOffset
+                end
             end
         end)
         self.ArchaedasWarderEnergyPreviewTicker = C_Timer.NewTicker(1, function() self:UpdateArchaedasWarderEnergy() end)
@@ -299,7 +303,7 @@ NSI.EncounterAlertStart[encID] = function(self, id)
     self.ArchaedasPhaseEvents = nil
     self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", false)
     id = id or self:DifficultyCheck({15, 16})
-    local alerts = id and NSRT.EncounterAlerts[encID][id]
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, id)
     self:StartArchaedasWarderEnergy(alerts and alerts.WarderEnergy)
 end
 

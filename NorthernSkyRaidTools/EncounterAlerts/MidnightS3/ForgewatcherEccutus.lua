@@ -135,7 +135,8 @@ end
 
 local function StartWeaponTargetingAlerts(self)
     local difficultyID = self:DifficultyCheck({15, 16})
-    if not difficultyID then return end
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+    if not alerts or not (alerts.ArrowsTargeted or alerts.StaffTargeted) then return end
 
     local lastTargetedCast
     self:EncounterFunction("ForgewatcherTargeted", function(frame, event, warning)
@@ -149,9 +150,9 @@ local function StartWeaponTargetingAlerts(self)
                 local castStart = self.PhaseSwapTime + castTime
                 if lastTargetedCast == castStart then return end
 
-                local alerts = NSRT.EncounterAlerts[encID][difficultyID]
-                local alert = isArrowPhase and alerts.ArrowsTargeted or alerts.StaffTargeted
-                if not alert.enabled or not self:EvaluateLoad(alert) then return end
+                local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+                local alert = alerts and alerts[isArrowPhase and "ArrowsTargeted" or "StaffTargeted"]
+                if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
                 lastTargetedCast = castStart
                 self:DisplayReminder(self:CreateReminder(alert))

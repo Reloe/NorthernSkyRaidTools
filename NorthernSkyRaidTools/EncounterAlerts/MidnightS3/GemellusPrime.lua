@@ -6,23 +6,25 @@ local encID = 3545
 
 NSI:RegisterBuiltinAuraGlow("GemellusAstralCinders", {
     name = NSI:Loc("Gemellus Prime: Astral Cinders"),
-    triggerDescription = NSI:Loc("Glows on Magic debuffs."),
+    triggerDescription = NSI:Loc("Glows on Magic debuffs without the crowd control flag."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1315895,
     color = {0.10, 0.74, 0.61, 1},
+    auraFilters = {CrowdControl = "Inverted"},
     candidateFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}},
 })
 
 NSI:RegisterBuiltinAuraGlow("GemellusPsychicSear", {
     name = NSI:Loc("Gemellus Prime: Psychic Sear"),
-    triggerDescription = NSI:Loc("Glows on debuffs with a maximum total duration of 6 seconds."),
+    triggerDescription = NSI:Loc("Glows on debuffs with a maximum total duration of 6 seconds and no crowd control flag."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     menuIcon = 1315869,
     color = {1, 1, 1, 1},
+    auraFilters = {CrowdControl = "Inverted"},
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
 })
 
@@ -45,7 +47,7 @@ NSI:RegisterBuiltinAuraTracking("GemellusPsychicSear", {
         DurationColor = {1, 1, 1, 1},
         TrackingMode = "Filters",
         PreviewSpellID = 1315869,
-        AuraFilters = {Harmful = "Enabled"},
+        AuraFilters = {Harmful = "Enabled", CrowdControl = "Inverted"},
         CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
         CustomTexts = {
             {Enabled = true, Text = NSI:Loc("Spread"), FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "TOP", relativeTo = "BOTTOM", XOffset = 0, YOffset = -4},
