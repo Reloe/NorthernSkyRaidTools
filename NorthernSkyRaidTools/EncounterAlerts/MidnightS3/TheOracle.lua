@@ -5,6 +5,8 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 local encID = 3544
 local ConsumeShatteredMindGlowKey = "TheOracleConsumeShatteredMind"
 local DevourSoulGlowKey = "TheOracleDevourSoul"
+local UmbralCollapseFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}}
+local UmbralCollapseColor = {0.10, 0.74, 0.61, 1}
 local PhaseTransitions = {
     [1] = {nextPhase = 1.5, durations = {64, 18, 5, 13}},
     [1.5] = {nextPhase = 1.6, durations = {64, 10, 4}},
@@ -54,6 +56,33 @@ NSI:RegisterBuiltinAuraGlow("TheOracleMindshatterAssault", {
     menuIcon = 1319370,
     color = {0, 1, 0, 1},
     candidateFilters = {isFromPlayerOrPlayerPet = false, isBossAura = true, MaxDuration = 6},
+})
+
+NSI:RegisterBuiltinAuraGlow("TheOracleUmbralCollapse", {
+    name = NSI:Loc("The Oracle: Umbral Collapse"),
+    triggerDescription = NSI:Loc("Glows on Magic debuffs."),
+    encounterID = encID,
+    difficulties = {[16] = true},
+    group = "Season 3",
+    menuIcon = 1335119,
+    color = UmbralCollapseColor,
+    candidateFilters = UmbralCollapseFilters,
+})
+
+NSI:RegisterBuiltinAuraTracking("TheOracleUmbralCollapse", {
+    name = NSI:Loc("The Oracle: Umbral Collapse"),
+    encounterID = encID,
+    group = "Season 3",
+    defaults = {
+        DisplayType = "Text", AuraNameEnabled = false, HideTooltip = true,
+        Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1335119,
+        Anchor = "CENTER", relativeTo = "CENTER", CustomAnchorFrame = "UIParent", xOffset = 0, yOffset = 0,
+        AuraFilters = {Harmful = "Enabled"}, CandidateFilters = UmbralCollapseFilters,
+        CustomTexts = {
+            {Enabled = true, Text = NSI:Loc("Dispel Debuff"), FontSize = 32, Color = UmbralCollapseColor, Anchor = "CENTER", relativeTo = "CENTER"},
+        },
+        loadConditions = {Roles = {HEALER = true}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[16] = true}},
+    },
 })
 
 NSI.InitializeAlerts[encID] = function(self)

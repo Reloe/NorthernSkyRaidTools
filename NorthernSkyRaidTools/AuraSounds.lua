@@ -177,6 +177,7 @@ NSI.AuraSoundCategories = {
             {spellID = 1317910, sound = "Targeted"}, -- Devour Soul
             {spellID = 1317648, sound = "Targeted"}, -- Devour Soul
             {spellID = 1317861, sound = "Targeted"}, -- Devour Soul
+            {spellID = 1335119, sound = "RunOut"}, -- Umbral Collapse
         }},
         {key = 3546, entries = { -- Echo of Archaedas
             {spellID = 1321541, sound = "Spread"}, -- Lockdown
