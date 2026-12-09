@@ -35,6 +35,7 @@ Locales\zhTW.lua
 # Main Files
 NorthernSkyRaidTools.lua
 Functions.lua
+GameSoundMute.lua
 RuntimeDisplays.lua
 BossData.lua
 Reminders.lua

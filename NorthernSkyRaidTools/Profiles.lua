@@ -211,6 +211,7 @@ function NSI:AddMissingDefaults()
             TTSVolume = 50,
             TTSVoice = 1,
             TTSOverlap = true,
+            MuteDialogueForTTS = false,
             Minimap = {hide = false},
             VersionCheckPresets = {},
             CooldownThreshold = 20,
@@ -650,6 +651,7 @@ function NSI:AddMissingDefaults()
     end
     self:RunProfileMigrations()
     self:ApplyDefaultPaceComparisonData()
+    self:UpdateGameSoundMute()
 end
 
 function NSI:AddMissingTableDefaults(NSRTTable, defaultsTable)
@@ -677,6 +679,7 @@ local ignored = {
     ["AuraGlows"] = true,
     ["AuraSounds"]       = true,
     ["NickNames"]        = true,
+    ["GameSoundMute"]    = true,
 }
 
 local ProfileNoteKeys = {

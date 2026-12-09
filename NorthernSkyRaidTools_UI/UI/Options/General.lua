@@ -240,6 +240,17 @@ local function BuildGeneralOptions()
             nocombat = true,
         },
         {
+            type = "toggle",
+            boxfirst = true,
+            name = "Mute Game Sounds for TTS",
+            desc = "Temporarily mutes game sound files, including dialogue, effects, music, and ambience. Keep the Dialog channel enabled for text-to-speech. Muting and restoring sounds may take a while.",
+            get = function() return NSRT.Settings.MuteDialogueForTTS end,
+            set = function(self, fixedparam, value)
+                NSRT.Settings.MuteDialogueForTTS = value
+                NSI:UpdateGameSoundMute()
+            end,
+        },
+        {
             type = "breakline",
         },
         { type = "label", get = function() return "Profile Management" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") },
