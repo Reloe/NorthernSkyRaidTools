@@ -1,4 +1,5 @@
 local _, NSI = ...
+local HasHideOnPartyFramesFilter = NSI:IsMidnightSeason3()
 local AuraTrackingFilters = {
     "HARMFUL",
 }
@@ -43,6 +44,9 @@ NSI.AuraTrackingCandidateFilterDefinitions = {
     { key = "isBossAura", label = "Boss Aura" },
     { key = "isBossOrRoleAura", label = "Boss or Role Aura" },
 }
+if HasHideOnPartyFramesFilter then
+    table.insert(NSI.AuraTrackingCandidateFilterDefinitions, { key = "hideOnPartyFrames", label = "Hidden on Party Frames" })
+end
 
 NSI.AuraTrackingCandidateDispelTypes = {
     "Magic",
@@ -410,6 +414,9 @@ local AuraMatrixFilters = {
     { label = "IMPORTANT", filter = "IMPORTANT" },
     { label = "CROWD_CONTROL", filter = "CROWD_CONTROL" },
 }
+if HasHideOnPartyFramesFilter then
+    table.insert(AuraMatrixFilters, { label = "hideOnPartyFrames", candidate = "hideOnPartyFrames" })
+end
 local AuraMatrixRows = {}
 local AuraMatrixRowsByKey = {}
 for column, unit in ipairs({ "player", "target" }) do
