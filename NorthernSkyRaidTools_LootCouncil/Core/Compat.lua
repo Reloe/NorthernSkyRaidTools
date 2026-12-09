@@ -19,9 +19,10 @@ function Compat.GetRollOptions(rollID)
     if C_LootHistory and C_LootHistory.GetItem then
         -- not a roll API; ignored on purpose
     end
-    local ok, texture, name, count, quality, bop, canNeed, canGreed = pcall(GetLootRollItemInfo, rollID)
+    local ok, texture, name, count, quality, bop, canNeed, canGreed, canDisenchant, reasonNeed, reasonGreed,
+        reasonDisenchant, deSkill, canTransmog = pcall(GetLootRollItemInfo, rollID)
     if not ok then return nil end
-    return canNeed and true or false, canGreed and true or false
+    return canNeed and true or false, canGreed and true or false, canTransmog and true or false
 end
 
 -- Drops of one encounter, normalised to plain tables. Returns nil when the API is absent.
@@ -166,6 +167,14 @@ end
 function Compat.TradeItemLink(index)
     if not GetTradePlayerItemLink then return nil end
     local ok, link = pcall(GetTradePlayerItemLink, index)
+    if ok and type(link) == "string" and not (issecretvalue and issecretvalue(link)) then return link end
+    return nil
+end
+
+-- The item the trade partner is offering in a slot.
+function Compat.TradeTargetItemLink(index)
+    if not GetTradeTargetItemLink then return nil end
+    local ok, link = pcall(GetTradeTargetItemLink, index)
     if ok and type(link) == "string" and not (issecretvalue and issecretvalue(link)) then return link end
     return nil
 end

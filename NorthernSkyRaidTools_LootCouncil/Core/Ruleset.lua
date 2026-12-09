@@ -73,7 +73,7 @@ function Ruleset.Sanitize(rs)
     out.anonymous = Bool(rs.anonymous, d.anonymous)
     out.chatAnnounce = Bool(rs.chatAnnounce, d.chatAnnounce)
     local t = tonumber(rs.timeout) or d.timeout
-    out.timeout = math.max(10, math.min(300, t))
+    out.timeout = t == 0 and 0 or math.max(10, math.min(300, t))     -- 0 = unlimited
 
     local c = type(rs.council) == "table" and rs.council or {}
     out.council = { assistants = Bool(c.assistants, true), names = {}, minRank = -1 }

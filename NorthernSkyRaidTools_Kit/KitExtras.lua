@@ -271,12 +271,11 @@ end
 --  CreateProgressBar(parent, width, height)
 --
 --  A flat bar: dark track, 1px border, coloured fill and centred text (e.g. a countdown).
---  The fill colour follows the fraction (good > warnAt > warn > dangerAt > danger, see
---  STYLE.progress) unless a colour is set.
+--  The fill is the user's accent colour unless a colour is set.
 --    bar.frame  bar.text (FontString)
 --    bar:SetFraction(0..1 [, instant])  eases to the value (bar:SetSmooth(false) to snap)
 --    bar:SetTimer(secondsLeft, total)   linear countdown that animates every frame by itself
---    bar:SetText(s)   bar:SetColor(nameOrTable | nil for automatic)
+--    bar:SetText(s)   bar:SetColor(nameOrTable | nil for the accent)
 --    bar:SetPoint(...)  bar:SetSize(w, h)  bar:Show()  bar:Hide()  bar:GetFraction()
 -- ============================================================
 local function CreateProgressBar(parent, width, height)
@@ -301,18 +300,12 @@ local function CreateProgressBar(parent, width, height)
     local endAt, total                 -- timer mode: counts down on its own from GetTime()
 
     local function Paint()
-        local c
-        if fixed then
-            c = STYLE.ResolveColor(fixed)
-        elseif shown > STYLE.progress.warnAt then
-            c = STYLE.tier.best
-        elseif shown > STYLE.progress.dangerAt then
-            c = STYLE.warning
-        else
-            c = STYLE.tier.alert
-        end
+        local c = fixed and STYLE.ResolveColor(fixed) or STYLE.accent
         f:SetStatusBarColor(c[1], c[2], c[3], 1)
     end
+    STYLE.OnAccentRefresh(f, Paint)
+    f.text:SetShadowOffset(1, -1)             -- keeps the text readable over a bright accent
+    f.text:SetShadowColor(0, 0, 0, 1)
 
     local function Show(v)
         shown = v

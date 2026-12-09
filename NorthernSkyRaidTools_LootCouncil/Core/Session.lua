@@ -70,7 +70,7 @@ function Session.Apply(state, ev)
             if type(d) == "table" and d.id then
                 state.drops[d.id] = { id = d.id, item = d.item, itemID = d.itemID, difficulty = d.difficulty,
                     holder = d.holder, state = "open", allPassed = d.allPassed, index = d.index,
-                    enc = d.enc, kill = d.kill, boss = d.boss }
+                    enc = d.enc, kill = d.kill, boss = d.boss, moved = d.moved, looter = d.looter }
                 state.order[#state.order + 1] = d.id
             end
         end
@@ -78,6 +78,11 @@ function Session.Apply(state, ev)
     elseif t == "holder" then
         local d = state.drops[ev.id]
         if d then
+            if ev.moved then
+                -- Handed over by trade: remember who looted it, and stop the loot history overriding the holder.
+                d.looter = d.looter or d.holder or ev.from
+                d.moved = true
+            end
             d.holder = ev.holder
             d.expires = ev.expires or d.expires
             -- The award remembers who held the item when it was awarded (the one who has to trade it); a
@@ -89,7 +94,7 @@ function Session.Apply(state, ev)
         local d = state.drops[ev.id]
         if d then
             state.awards[ev.id] = { winner = ev.winner, reason = ev.reason, response = ev.response, source = ev.source,
-                by = ev.by, time = ev.time, upgrade = ev.upgrade, council = ev.council, holder = d.holder }
+                by = ev.by, time = ev.time, upgrade = ev.upgrade, council = ev.council, holder = d.looter or d.holder }
             d.state = "awarded"
             Audit(state, ev.id, "award", ev, nil, ev.winner)
         end
@@ -176,8 +181,9 @@ function Session.EventsSince(log, rev)
 end
 
 -- Seconds left to respond (pure): the session's open time plus the ruleset timeout.
+-- nil when there is no countdown: no open session, or a timeout of 0 (unlimited).
 function Session.TimeLeft(state, timeout, now)
-    if not state or not state.openTime or state.openTime == 0 then return nil end
+    if not state or not state.openTime or state.openTime == 0 or timeout == 0 then return nil end
     return state.openTime + (timeout or 60) - now
 end
 

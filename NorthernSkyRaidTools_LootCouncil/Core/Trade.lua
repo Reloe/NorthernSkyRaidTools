@@ -46,8 +46,8 @@ function Trade.Refresh()
     for i = #Trade.queue, 1, -1 do
         local q = Trade.queue[i]
         if q.dropID and state.drops[q.dropID] and q.state ~= "done" and q.state ~= "placed" then
-            local a = state.awards[q.dropID]
-            if not a or a.winner == me then
+            local a, d = state.awards[q.dropID], state.drops[q.dropID]
+            if not a or a.winner == me or (d.moved and d.holder ~= me) then
                 table.remove(Trade.queue, i)
                 changed = true
             elseif a.winner ~= q.player then
@@ -139,9 +139,13 @@ end
 -- before TRADE_CLOSED is what left (when both sides had accepted). Items stay in the bags, locked, until
 -- the trade executes, so a bag count taken at TRADE_SHOW and again after the close confirms it.
 local offered, bothAccepted, bagsBefore = {}, false, {}
+local incoming = {}      -- what the partner is offering
 
 local function Snapshot()
-    for i = 1, 6 do offered[i] = LC.Compat.TradeItemLink(i) end
+    for i = 1, 6 do
+        offered[i] = LC.Compat.TradeItemLink(i)
+        incoming[i] = LC.Compat.TradeTargetItemLink(i)
+    end
 end
 
 local function IsSecret(v) return issecretvalue and issecretvalue(v) end
@@ -180,7 +184,7 @@ function Trade.MatchDrop(link, partnerKey)
     local best, bestScore
     for id, d in pairs(state.drops) do
         local a = state.awards[id]
-        if a and not a.trade and d.itemID == want.itemID and (d.holder == me or a.holder == me)
+        if a and not a.trade and d.itemID == want.itemID and (d.holder == me or (a.holder == me and not d.moved))
             and (not diff or not d.difficulty or d.difficulty == diff) then
             local score = Items().BonusScore(link, d.item)
             score = score + (a.winner == partnerKey and 10 or 0)
@@ -188,6 +192,60 @@ function Trade.MatchDrop(link, partnerKey)
         end
     end
     return best
+end
+
+-- ---- items traded to the loot master ----------------------------------------------------------------
+-- The best entry of `list` that an item received from `from` can be: same item and difficulty, not already mine and
+-- not already delivered. Prefers the copy `from` is known to hold, then one that still has to go to someone else.
+local function BestIncoming(list, awards, link, from, me, skip)
+    local want = Items().Decode(link)
+    if not want then return nil end
+    local diff = Items().ContextToDifficulty[want.context]
+    local best, bestScore
+    for _, d in ipairs(list) do
+        local a = awards and awards[d.id]
+        if not skip[d.id] and d.itemID == want.itemID and d.holder ~= me and not (a and a.delivered)
+            and (not diff or not d.difficulty or d.difficulty == diff) then
+            local score = Items().BonusScore(link, d.item)
+                + (d.holder == from and 10 or 0) + ((not a or a.winner ~= from) and 5 or 0)
+            if not bestScore or score > bestScore then best, bestScore = d, score end
+        end
+    end
+    return best
+end
+
+-- Loot master only: `links` arrived in a trade with `from`. Each one that is a drop of the session (or one still
+-- waiting for a session) is now held by me, so Trade.Refresh queues it for its winner, now or when it is awarded.
+function Trade.Receive(links, from)
+    local me = LC.Roster.MyKey()
+    if not from or from == me then return end
+    local state = LC.Session.state
+    local drops = {}
+    if state and state.ml == me then
+        for _, id in ipairs(state.order) do drops[#drops + 1] = state.drops[id] end
+    end
+    local queued = LC.Ruleset.IAmML() and LC.Queue.Items() or {}
+    local skip, queueChanged = {}, false
+    for _, link in ipairs(links) do
+        local d = BestIncoming(drops, state and state.awards, link, from, me, skip)
+        if d then
+            skip[d.id] = true
+            LC.Session.Emit({ t = "holder", id = d.id, holder = me, from = from, moved = true,
+                expires = d.expires or ((d.kill or 0) + 4 * 3600) })
+        else
+            d = BestIncoming(queued, nil, link, from, me, skip)
+            if d then
+                skip[d.id] = true
+                d.looter = d.looter or d.holder or from
+                d.holder, d.moved = me, true
+                queueChanged = true
+            end
+        end
+        if d then
+            LC.Print(string.format(LC.Loc("Received %s from %s for the loot council."), link, LC.Roster.ShortName(from)))
+        end
+    end
+    if queueChanged then LC.Fire("NSRT_LC_QUEUE_CHANGED") end
 end
 
 -- An awarded drop was delivered: record who received it, who traded it, when and the exact item that left,
@@ -214,6 +272,7 @@ local function OnTradeShow()
     local pname = LC.Compat.TradePartner()
     partner = pname and LC.Roster.KeyFromName(pname) or nil
     wipe(offered)
+    wipe(incoming)
     bothAccepted = false
     bagsBefore = Trade.CountByItem()
     placeGen = placeGen + 1
@@ -256,6 +315,9 @@ local function OnTradeClosed()
     -- What the window held and whether both sides accepted, captured now: the check below runs a second later.
     local snap, both, who, before = {}, bothAccepted, partner, bagsBefore
     for i = 1, 6 do snap[i] = offered[i] end
+    local got = {}
+    for i = 1, 6 do if incoming[i] then got[#got + 1] = incoming[i] end end
+    wipe(incoming)       -- TRADE_CLOSED can fire twice: count what arrived only once
     -- Whatever was placed and has left the bags is done; the rest goes back to waiting.
     C_Timer.After(1, function()
         if LC.dead then return end
@@ -288,6 +350,22 @@ local function OnTradeClosed()
         end
         -- Items that went out of the window without the queue placing them (a trade done by hand): match each
         -- to the awarded drop it most likely was, once the bags confirm that many copies left.
+        -- Items that came in: only those the bags confirm arrived (a cancelled trade changes nothing).
+        if who and #got > 0 then
+            local now, arrived, links = Trade.CountByItem(), {}, {}
+            for _, link in ipairs(got) do
+                local dec = Items().Decode(link)
+                if dec then
+                    local id = dec.itemID
+                    arrived[id] = arrived[id] or ((now[id] or 0) - (before[id] or 0))
+                    if arrived[id] > 0 then
+                        arrived[id] = arrived[id] - 1
+                        links[#links + 1] = link
+                    end
+                end
+            end
+            if #links > 0 then Trade.Receive(links, who) end
+        end
         if both and who and LC.Session.state then
             local after, sent = Trade.CountByItem(), {}
             for slot = 1, 6 do
@@ -300,6 +378,9 @@ local function OnTradeClosed()
                 local dec = link and not recorded[slot] and Items().Decode(link)
                 if dec and (before[dec.itemID] or 0) - (after[dec.itemID] or 0) >= sent[dec.itemID] then
                     local id = Trade.MatchDrop(link, who)
+                    -- Handing an item to the loot master to pass on is not the delivery, unless they won it.
+                    local st = LC.Session.state
+                    if id and who == st.ml and st.ml ~= LC.Roster.MyKey() and st.awards[id].winner ~= who then id = nil end
                     if id then Trade.Complete(id, who, link) end
                 end
             end
@@ -337,13 +418,14 @@ end)
 
 function Trade.Enable()
     LC.Events.SetGroup("trade", { TRADE_SHOW = OnTradeShow, TRADE_CLOSED = OnTradeClosed,
-        TRADE_ACCEPT_UPDATE = OnAcceptUpdate, TRADE_PLAYER_ITEM_CHANGED = OnItemChanged })
+        TRADE_ACCEPT_UPDATE = OnAcceptUpdate, TRADE_PLAYER_ITEM_CHANGED = OnItemChanged,
+        TRADE_TARGET_ITEM_CHANGED = OnItemChanged })
 end
 
 function Trade.Shutdown()
     LC.Events.ClearGroup("trade")
     wipe(Trade.queue)
     open, partner, bothAccepted = false, nil, false
-    wipe(offered); wipe(bagsBefore)
+    wipe(offered); wipe(incoming); wipe(bagsBefore)
 end
 LC.RegisterShutdown("Trade", Trade.Shutdown)

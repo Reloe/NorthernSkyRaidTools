@@ -1,5 +1,6 @@
 ## Changelog
 
+- Loot Council: a response time of 0 now means unlimited (no timer)
 - Prepare patch 12.2: treat Season 3 as current, keep Season 1 and 2 alert imports manual, and order seasonal sounds, glows, pace comparison and timeline notes accordingly
 - Prepare Season 3 Loot Council data and separate history; retain previous-season loot recognition without counting old tier as current
 - Keep Loot Council windows above the main settings window and their popups above the Loot Council windows

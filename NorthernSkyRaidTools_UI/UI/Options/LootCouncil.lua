@@ -179,10 +179,16 @@ local function BuildOptions()
     add(RulesetToggle("anonymous", "Anonymous voting", "Hide who each council member voted for."))
     add(RulesetToggle("chatAnnounce", "Announce in raid chat", "A raid chat line when the council is turned on, for every award (item, winner and reason), and when an award is changed to another player."))
     add({
-        type = "range", name = "Response time (seconds)", desc = "How long raiders have to answer.",
+        type = "range", name = "Response time (seconds)", desc = "How long raiders have to answer. 0 means unlimited (no timer).",
         get = function() local r = Ruleset(); return r and r.timeout or 60 end,
-        set = function(_, _, value) local r = Ruleset(); if r then r.timeout = value; Changed() end end,
-        min = 10, max = 300, step = 5,
+        set = function(_, _, value)
+            local r = Ruleset()
+            if not r then return end
+            if value > 0 and value < 10 then value = 10 end     -- 0 is unlimited, otherwise at least 10
+            r.timeout = value
+            Changed()
+        end,
+        min = 0, max = 300, step = 5,
     })
     add({
         type = "textentry", name = "Backup roller (name)", desc = "Rolls for items the raid leader cannot. Character name or nickname. Leave empty for the first assistant. Press Enter to apply.",

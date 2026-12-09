@@ -41,7 +41,10 @@ end
 local function UpdateBar()
     if not (bar and showBar) then return end
     local left, total = TimeLeft()
-    if not left or left <= 0 then bar:SetFraction(0, true) return end
+    if not left or left <= 0 then
+        bar:SetFraction((not left and total == 0 and LC.Session.state) and 1 or 0, true)   -- full when unlimited
+        return
+    end
     bar:SetTimer(left, total)
 end
 

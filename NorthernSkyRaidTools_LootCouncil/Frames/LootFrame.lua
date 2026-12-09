@@ -49,7 +49,14 @@ end
 
 local function UpdateBar()
     local left, total = TimeLeft()
-    if not left then bar:SetFraction(0, true); bar:SetText(""); return end
+    if not left then
+        local unlimited = total == 0 and LC.Session.state ~= nil
+        bar:SetFraction(unlimited and 1 or 0, true)
+        bar:SetText(unlimited and LC.Loc("No time limit") or "")
+        -- the leader can switch to unlimited after the time ran out: unlock again
+        if expired then expired = false; LootFrame.Refresh() end
+        return
+    end
     if LC.Preview and left <= 0 then
         -- Preview loops the timer so the bar can always be looked at.
         LC.Session.state.openTime = GetServerTime()
@@ -58,7 +65,7 @@ local function UpdateBar()
     local was = expired
     expired = left <= 0
     if expired then bar:SetFraction(0) else bar:SetTimer(left, total) end
-    bar:SetText(expired and LC.Loc("Time is up") or string.format(LC.Loc("Time Left: %s"), NSI.UI.Components.ColorText(NSI.UI.Components.FormatDuration(math.ceil(left)), { 0, 1, 1 })))
+    bar:SetText(expired and LC.Loc("Time is up") or string.format(LC.Loc("Time Left: %s"), NSI.UI.Components.FormatDuration(math.ceil(left))))
     if expired ~= was then LootFrame.Refresh() end
 end
 
