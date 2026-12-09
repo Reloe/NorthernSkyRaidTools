@@ -51,7 +51,7 @@ LC.Session.Apply(st, { t = "open", rev = 1, guid = "g", time = 500, drops = { { 
 eq(st.drops["9:1:5:1"].boss, "B", "drop keeps boss"); eq(st.openTime, 500, "open time stored")
 eq(LC.Session.TimeLeft(st, 60, 530), 30, "time left"); eq(LC.Session.TimeLeft(st, 60, 600) < 0, true, "time left negative when over")
 eq(LC.Session.TimeLeft(LC.Session.NewState(), 60, 600), nil, "no open time, no timer")
-
+eq(LC.Session.TimeLeft(st, 0, 100000), nil, "timeout 0 never expires")
 -- Bag copy choice: bonus IDs
 local drop = "item:1:0:0:0:0:0:0:0:0:0:0:5:3:100:200:300"
 eq(LC.Items.BonusScore("item:1:0:0:0:0:0:0:0:0:0:0:5:3:300:100:200", drop), 2, "same bonus ids in any order")
@@ -321,6 +321,7 @@ local R = LC.Ruleset
 local clean = R.Sanitize({ timeout = 9999, junk = 1, council = { minRank = 2, names = { "Bob" } },
     responses = { { id = "a", text = "A", needsNote = true }, { id = "b", text = "B" } } })
 eq(clean.junk, nil, "sanitize drops unknown"); eq(clean.timeout, 300, "timeout clamped")
+eq(R.Sanitize({ timeout = 0 }).timeout, 0, "timeout 0 (unlimited) kept")
 eq(clean.responses[1].needsNote, true, "needsNote kept"); eq(clean.responses[2].needsNote, nil, "needsNote default off")
 eq(R.Hash(clean), R.Hash(R.Sanitize(clean)), "hash stable"); eq(#R.Hash(clean), 8, "hash length")
 eq(#R.Sanitize({ responses = {} }).responses, 6, "empty responses fall back")
@@ -404,6 +405,19 @@ S.Apply(hs, { t = "award", rev = 10, id = dropB, winner = "Bob-R", reason = "bis
 H.Record(); eq(#H.Query(), 1, "an award made after the clear is recorded")
 GetServerTime = realTime
 LC.Preview = false
+
+-- Items traded to the loot master: the master becomes the holder, the looter is remembered
+do
+    local st = S.NewState()
+    S.Apply(st, { t = "open", rev = 1, guid = "t", ml = "Lead-R", drops = { { id = "a", itemID = 5, holder = "Raider-R" }, { id = "b", itemID = 6, holder = "Raider-R" } } })
+    S.Apply(st, { t = "award", rev = 2, id = "a", winner = "Bob-R", reason = "bis" })
+    S.Apply(st, { t = "holder", rev = 3, id = "a", holder = "Lead-R", from = "Raider-R", moved = true })
+    S.Apply(st, { t = "holder", rev = 4, id = "b", holder = "Lead-R", from = "Raider-R", moved = true })
+    S.Apply(st, { t = "award", rev = 5, id = "b", winner = "Bob-R", reason = "bis" })
+    eq(st.drops.a.holder, "Lead-R", "traded in: master holds it"); eq(st.drops.a.moved, true, "traded in: marked")
+    eq(st.awards.a.holder, "Raider-R", "traded in after the award: looter kept")
+    eq(st.awards.b.holder, "Raider-R", "traded in before the award: looter kept")
+end
 
 print(string.format("%d passed, %d failed", pass, fail))
 os.exit(fail == 0 and 0 or 1)

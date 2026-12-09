@@ -19,6 +19,10 @@ local rescanTimers = {}
 local attempt = 0
 local current          -- { encounterID, difficulty, killTime, name }
 local passWarned = false
+local rolled = {}      -- [rollID] = roll type this file chose for the leader / backup roller
+
+-- RollOnLoot types. Transmog is what the game offers (in place of Greed) for armor and weapons you cannot use.
+local ROLL_NEED, ROLL_GREED, ROLL_TRANSMOG = 1, 2, 4
 
 local function CancelTimers()
     for i = #rescanTimers, 1, -1 do rescanTimers[i]:Cancel(); rescanTimers[i] = nil end
@@ -53,10 +57,14 @@ local function OnRoll(event, rollID)
     if not LC.Ruleset.IsActive() then return end
     local me = LC.Roster.MyKey()
     if IAmLeaderOrML(me) or LC.Ruleset.IsBackup(me) then
-        local canNeed, canGreed = LC.Compat.GetRollOptions(rollID)
-        local rollType = canNeed and 1 or (canGreed and 2 or nil)
+        local canNeed, canGreed, canTransmog = LC.Compat.GetRollOptions(rollID)
+        -- The highest roll on offer: Need, then Transmog, then Greed.
+        local rollType = (canNeed and ROLL_NEED) or (canTransmog and ROLL_TRANSMOG) or (canGreed and ROLL_GREED) or nil
         -- No roll option known (or none offered): leave Blizzard's roll frame alone rather than passing.
-        if rollType then pcall(RollOnLoot, rollID, rollType) end
+        if rollType then
+            rolled[rollID] = rollType
+            pcall(RollOnLoot, rollID, rollType)
+        end
         return
     end
     local safe, reason = Loot.SafeToPass()
@@ -66,6 +74,14 @@ local function OnRoll(event, rollID)
         passWarned = true
         LC.Print(string.format(LC.Loc("Not auto-passing: %s. Roll as usual."), LC.Loc(reason)))
     end
+end
+
+-- Bind-on-pickup rolls can ask for confirmation; the roll does not count until it is given. Only rolls made above
+-- are confirmed, never one you clicked yourself.
+local function OnConfirmRoll(event, rollID, rollType)
+    if not rollType or rolled[rollID] ~= rollType then return end
+    rolled[rollID] = nil
+    if pcall(ConfirmLootRoll, rollID, rollType) and StaticPopup_Hide then StaticPopup_Hide("CONFIRM_LOOT_ROLL") end
 end
 
 -- ---- kill handling -----------------------------------------------------
@@ -190,7 +206,8 @@ function Loot.StartSession()
     local drops, latest = {}, items[1]
     for i, it in ipairs(items) do
         drops[i] = { id = it.id, item = it.item, itemID = it.itemID, difficulty = it.difficulty, index = it.index,
-            holder = it.holder, allPassed = it.allPassed, enc = it.enc, kill = it.kill, boss = it.boss }
+            holder = it.holder, allPassed = it.allPassed, enc = it.enc, kill = it.kill, boss = it.boss,
+            moved = it.moved, looter = it.looter }
         if (it.kill or 0) > (latest.kill or 0) then latest = it end
     end
     local guid = string.format("%d-%d-%s", latest.enc or 0, latest.kill or 0, (UnitGUID("player") or "x"):sub(-6))
@@ -232,7 +249,7 @@ function Loot.RescanQueue()
             for _, d in ipairs(Loot.NumberDrops(drops, kk.enc, kk.kill, 0)) do byID[d.id] = d end
             for _, it in ipairs(items) do
                 local d = byID[it.id]
-                if d and d.holder and it.holder ~= d.holder then it.holder, changed = d.holder, true end
+                if d and d.holder and not it.moved and it.holder ~= d.holder then it.holder, changed = d.holder, true end
                 if d and d.allPassed and not it.allPassed then it.allPassed, changed = true, true end
             end
         end
@@ -251,7 +268,7 @@ function Loot.Rescan()
         if drops then
             for _, d in ipairs(Loot.NumberDrops(drops, kk.enc, kk.kill, state.difficulty)) do
                 local sd = state.drops[d.id]
-                if sd and d.holder and sd.holder ~= d.holder then
+                if sd and d.holder and not sd.moved and sd.holder ~= d.holder then
                     LC.Session.Emit({ t = "holder", id = d.id, holder = d.holder, expires = kk.kill + 4 * 3600 })
                 end
                 if sd and d.allPassed and not sd.allPassed then
@@ -269,6 +286,7 @@ function Loot.ReceiveHolder(d, sender)
     local state = LC.Session.state
     if not (state and state.drops[d.id]) then return end
     if d.holder ~= sender then return end          -- a holder may only report themselves
+    if state.drops[d.id].moved then return end     -- traded to the loot master: that trade is what counts
     if state.drops[d.id].holder ~= sender then
         LC.Session.Emit({ t = "holder", id = d.id, holder = sender, expires = d.expires })
     end
@@ -286,6 +304,7 @@ Loot.Handlers = {
     ENCOUNTER_START = OnEncounterStart,
     ENCOUNTER_END = OnEncounterEnd,
     START_LOOT_ROLL = OnRoll,
+    CONFIRM_LOOT_ROLL = OnConfirmRoll,
 }
 
 -- Update events are unverified names (PRD 11.1 row 2c): each is tried, unknown ones skipped.
@@ -300,5 +319,6 @@ end
 function Loot.Shutdown()
     CancelTimers()
     current = nil
+    wipe(rolled)
 end
 LC.RegisterShutdown("Loot", Loot.Shutdown)
