@@ -813,6 +813,7 @@ L["Glows on debuffs with a maximum total duration of 6 seconds."] = "Glows on de
 L["Glows on debuffs with a maximum total duration of 6 seconds and no crowd control flag."] = "Glows on debuffs with a maximum total duration of 6 seconds and no crowd control flag."
 L["Glows on debuffs with a maximum total duration of 12 seconds. Only active during the scheduled crystal windows, from crystal spawn until the crystals shoot."] = "Glows on debuffs with a maximum total duration of 12 seconds. Only active during the scheduled crystal windows, from crystal spawn until the crystals shoot."
 L["Glows on Magic debuffs."] = "Glows on Magic debuffs."
+L["Glows on Magic debuffs with a maximum total duration of 11 seconds."] = "Glows on Magic debuffs with a maximum total duration of 11 seconds."
 L["Glows on Magic debuffs without the crowd control flag."] = "Glows on Magic debuffs without the crowd control flag."
 L["Glows on crowd control debuffs with a maximum total duration of 2 seconds."] = "Glows on crowd control debuffs with a maximum total duration of 2 seconds."
 L["Glows on crowd control debuffs with a maximum total duration of 10 seconds. Only active in Phases 1 and 2."] = "Glows on crowd control debuffs with a maximum total duration of 10 seconds. Only active in Phases 1 and 2."

@@ -11,9 +11,11 @@ L[3540] = {
     ["TankHit"] = {text = "탱커 공격", name = "뼈분쇄 격돌", group = "아제모스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
     ["Pool"] = {text = "바닥 유도", name = "대지파쇄 발구르기", group = "아제모스"},
+    -- ["AoE"] = {text = "AoE", name = "Earthfracture Stomp (AoE)", group = "Azhemoth"},
     ["Debuffs"] = {text = "디버프", name = "쐐기 분출", group = "아제모스"},
     ["CrystalSpawn"] = {text = "수정", name = "수정 투척 (생성)", group = "아제모스"},
     ["CrystalShoot"] = {text = "선 나옴", name = "수정 투척 (발사)", group = "아제모스"},
+    -- ["CrystallineTremor"] = {text = "AoE", name = "Crystalline Tremor", group = "Azhemoth"},
     ["Dodge"] = {text = "피하기", name = "수정 반동", group = "아제모스"},
     ["GetSafe"] = {text = "안전", name = "Shattering Descent", group = "아제모스"},
 }
@@ -40,6 +42,10 @@ L[3542] = {
     ["DmgAmp"] = {text = "곧 약화됨", name = "프로토콜: 제련 명령", group = "가열로지기 에쿠투스"},
     ["DmgAmpTimer"] = {text = "약화", name = "프로토콜: 제련 명령 시간", group = "가열로지기 에쿠투스"},
     ["Lines"] = {text = "선 나옴", name = "Containment Field", group = "가열로지기 에쿠투스"},
+    -- ["CelestialStatic"] = {text = "Celestial Static", name = "Celestial Static", group = "Forgewatcher Eccutus"},
+    -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
+    -- ["DmgAmpTimerFinal"] = {text = "Dmg amp", name = "Protocol: Forge Order duration (Phase 3)", group = "Forgewatcher Eccutus"},
+    -- ["ValdenarPerfected"] = {text = "Enrage", name = "Val'denar Perfected", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {
     ["TankHit"] = {text = "탱커 공격", name = "공허발톱 격돌", group = "빅실라스"},

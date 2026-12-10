@@ -153,7 +153,6 @@ NSI.AuraSoundCategories = {
             {spellID = 1326795, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
             {spellID = 1326797, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
             {spellID = 1323845, sound = "Beam"}, -- Energy Beam
-            {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5}, -- Energy Beam
         }},
         {key = 3543, entries = { -- Vixilath
             {spellID = 1307527, sound = "Pillar"}, -- Umbral Formation

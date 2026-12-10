@@ -5,11 +5,11 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 local encID = 3542
 local MatrixTime = 13.0
 local WeaponTimes = {20.0, 50.0, 78.0}
-local AlignmentBladeFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}}
+local AlignmentBladeFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 11, DispelTypes = {Magic = "Enabled"}}
 
 NSI:RegisterBuiltinAuraGlow("ForgewatcherDispel", {
     name = NSI:Loc("Forgewatcher Eccutus: Alignment Blade"),
-    triggerDescription = NSI:Loc("Glows on Magic debuffs."),
+    triggerDescription = NSI:Loc("Glows on Magic debuffs with a maximum total duration of 11 seconds."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -39,6 +39,9 @@ NSI.InitializeAlerts[encID] = function(self)
 
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
+
+    local healerConditions = self:DefaultLoadConditions()
+    healerConditions.Roles.HEALER = true
 
     local data = {group = "Forgewatcher Eccutus", internalID = "Frontal", name = "Hammer of Conviction", text = "Frontal", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319247,
         textColors = {1, 0, 0, 1},
@@ -114,26 +117,58 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
+    local data = {group = "Forgewatcher Eccutus", internalID = "CelestialStatic", name = "Celestial Static", text = "Celestial Static", DisplayType = "Text", encID = encID, TTS = false, dur = 3, spellID = 1318610,
+        loadConditions = healerConditions,
+        phaseTimers = {
+            [15] = {[1] = {3}, [2] = {3}, [3] = {3}},
+            [16] = {[1] = {3}, [2] = {3}, [3] = {3}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Forgewatcher Eccutus", internalID = "LensFlare", name = "Lens Flare", text = "Lens Flare", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319070,
+        phaseTimers = {
+            [15] = {[1] = {98}, [2] = {98}, [3] = {98}},
+            [16] = {[1] = {98}, [2] = {98}, [3] = {98}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
     local data = {group = "Forgewatcher Eccutus", internalID = "DmgAmp", name = "Protocol: Forge Order", text = "Dmg amp inc", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321646,
         phaseTimers = {
-            [15] = {[1] = {112.8}, [2] = {112.8}, [3] = {112.8}},
-            [16] = {[1] = {112.8}, [2] = {112.8}, [3] = {112.8}},
+            [15] = {[1] = {112.8}, [2] = {112.8}, [3] = {114.1}},
+            [16] = {[1] = {112.3}, [2] = {112.9}, [3] = {112.1}},
         },
     }
     self:AddEncounterAlert(data)
 
     local data = {group = "Forgewatcher Eccutus", internalID = "DmgAmpTimer", name = "Protocol: Forge Order duration", text = "Dmg amp", DisplayType = "Bar", encID = encID, TTS = false, dur = 35, spellID = 1321646,
         phaseTimers = {
-            [15] = {[1] = {147.8}, [2] = {147.8}, [3] = {147.8}},
-            [16] = {[1] = {147.8}, [2] = {147.8}, [3] = {147.8}},
+            [15] = {[1] = {147.8}, [2] = {147.8}},
+            [16] = {[1] = {147.3}, [2] = {147.9}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    for difficultyID, duration in pairs({[15] = 27, [16] = 29}) do
+        local data = {group = "Forgewatcher Eccutus", internalID = "DmgAmpTimerFinal", name = "Protocol: Forge Order duration (Phase 3)", text = "Dmg amp", DisplayType = "Bar", encID = encID, TTS = false, dur = duration, spellID = 1321646,
+            phaseTimers = {[difficultyID] = {[3] = {141.1}}},
+        }
+        self:AddEncounterAlert(data)
+    end
+
+    local data = {group = "Forgewatcher Eccutus", internalID = "ValdenarPerfected", name = "Val'denar Perfected", text = "Enrage", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325070,
+        phaseTimers = {
+            [15] = {[3] = {142.1}},
+            [16] = {[3] = {142.1}},
         },
     }
     self:AddEncounterAlert(data)
 
     local data = {group = "Forgewatcher Eccutus", internalID = "Lines", name = "Containment Field", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319227,
         phaseTimers = {
-            [15] = {[1] = {52.0}, [2] = {52.0}, [3] = {52.0}},
-            [16] = {[1] = {52.0}, [2] = {52.0}, [3] = {52.0}},
+            [15] = {[1] = {48}, [2] = {48}, [3] = {48}},
+            [16] = {[1] = {37}, [2] = {37}, [3] = {37}},
         },
     }
     self:AddEncounterAlert(data)
@@ -194,7 +229,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     end
     local events = self.ForgewatcherPhaseEvents
     events.count = events.count + 1
-    if info.duration == 98 then events.durationMatched = true end
+    if math.abs(info.duration - 98) <= 0.01 then events.durationMatched = true end
     if events.count < 5 or not events.durationMatched then return end
 
     self.Phase = self.Phase + 1
