@@ -31,6 +31,7 @@ L[3542] = {
     ["Frontal"] = {text = "전방스킬", name = "신념의 망치", group = "가열로지기 에쿠투스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "가열로지기 에쿠투스"},
     ["Debuffs"] = {text = "행렬", name = "티탄 행렬", group = "가열로지기 에쿠투스"},
+    -- ["MatrixTargeted"] = {text = "Drop Matrix", name = "Titanic Matrices (Targeted)", group = "Forgewatcher Eccutus"},
     ["Blades"] = {text = "칼날", name = "중력 칼날", group = "가열로지기 에쿠투스"},
     ["Arrows"] = {text = "화살", name = "별자리 화살", group = "가열로지기 에쿠투스"},
     ["ArrowsTargeted"] = {text = "대상 잡힘", name = "별자리 화살 (대상)", group = "가열로지기 에쿠투스"},

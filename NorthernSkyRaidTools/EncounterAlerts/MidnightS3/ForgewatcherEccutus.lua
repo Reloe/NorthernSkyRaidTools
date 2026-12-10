@@ -3,6 +3,7 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 -- Forgewatcher Eccutus
 local encID = 3542
+local MatrixTime = 13.0
 local WeaponTimes = {20.0, 50.0, 78.0}
 local AlignmentBladeFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}}
 
@@ -68,9 +69,14 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "Forgewatcher Eccutus", internalID = "Debuffs", name = "Titanic Matrices", text = "Matrices", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323408,
         -- The player debuff applies during the cast and is absent from the combat log.
         phaseTimers = {
-            [15] = {[1] = {13.0}, [2] = {13.0}, [3] = {13.0}},
-            [16] = {[1] = {13.0}, [2] = {13.0}, [3] = {13.0}},
+            [15] = {[1] = {MatrixTime}, [2] = {MatrixTime}, [3] = {MatrixTime}},
+            [16] = {[1] = {MatrixTime}, [2] = {MatrixTime}, [3] = {MatrixTime}},
         },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5,
+        difficulties = {15, 16}, phases = {1, 2, 3}, isSpecialDisplay = true,
     }
     self:AddEncounterAlert(data)
 
@@ -133,38 +139,42 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 end
 
-local function StartWeaponTargetingAlerts(self)
+NSI.EncounterAlertStart[encID] = function(self)
+    self.ForgewatcherPhaseEvents = nil
     local difficultyID = self:DifficultyCheck({15, 16})
     local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
-    if not alerts or not (alerts.ArrowsTargeted or alerts.StaffTargeted) then return end
+    if not alerts or not (alerts.MatrixTargeted or alerts.ArrowsTargeted or alerts.StaffTargeted) then return end
 
     local lastTargetedCast
     self:EncounterFunction("ForgewatcherTargeted", function(frame, event, warning)
-        -- Staff's warning signature also appears during Matrices, so limit both alerts to the weapon timings.
-        local isArrowPhase = self.Phase == 2
-        if not isArrowPhase and (warning.duration ~= 5 or warning.severity ~= Enum.EncounterEventSeverity.Medium) then return end
-
         local elapsed = GetTime() - self.PhaseSwapTime
-        for _, castTime in ipairs(WeaponTimes) do
-            if elapsed >= castTime - 0.5 and elapsed <= castTime + 1.5 then
-                local castStart = self.PhaseSwapTime + castTime
-                if lastTargetedCast == castStart then return end
-
-                local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
-                local alert = alerts and alerts[isArrowPhase and "ArrowsTargeted" or "StaffTargeted"]
-                if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
-
-                lastTargetedCast = castStart
-                self:DisplayReminder(self:CreateReminder(alert))
-                return
+        local isMediumFiveSecondWarning = warning.duration == 5 and warning.severity == Enum.EncounterEventSeverity.Medium
+        local alertID, castTime
+        -- Matrices and Staff share a warning signature, so match their separate timing windows.
+        if isMediumFiveSecondWarning and elapsed >= MatrixTime - 0.5 and elapsed <= MatrixTime + 1.5 then
+            alertID, castTime = "MatrixTargeted", MatrixTime
+        elseif self.Phase == 2 or (self.Phase == 3 and isMediumFiveSecondWarning) then
+            for _, weaponTime in ipairs(WeaponTimes) do
+                if elapsed >= weaponTime - 0.5 and elapsed <= weaponTime + 1.5 then
+                    alertID = self.Phase == 2 and "ArrowsTargeted" or "StaffTargeted"
+                    castTime = weaponTime
+                    break
+                end
             end
         end
+        if not castTime then return end
+
+        local castStart = self.PhaseSwapTime + castTime
+        if lastTargetedCast == castStart then return end
+
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+        local alert = alerts and alerts[alertID]
+        if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
+
+        lastTargetedCast = castStart
+        self:DisplayReminder(self:CreateReminder(alert))
     end)
     self:EncounterRegister("ForgewatcherTargeted", "ENCOUNTER_WARNING", true)
-end
-
-NSI.EncounterAlertStart[encID] = function(self)
-    self.ForgewatcherPhaseEvents = nil
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
@@ -191,6 +201,5 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     self.PhaseSwapTime = events.startTime
     self.ForgewatcherPhaseEvents = nil
     self:StartReminders(self.Phase)
-    if self.Phase == 2 then StartWeaponTargetingAlerts(self) end
 end
 

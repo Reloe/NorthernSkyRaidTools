@@ -30,6 +30,7 @@ L[3542] = {
     ["Frontal"] = {text = "Frontal", name = "Hammer of Conviction", group = "Forgewatcher Eccutus"},
     ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Forgewatcher Eccutus"},
     ["Debuffs"] = {text = "Matrices", name = "Titanic Matrices", group = "Forgewatcher Eccutus"},
+    ["MatrixTargeted"] = {text = "Drop Matrix", name = "Titanic Matrices (Targeted)", group = "Forgewatcher Eccutus"},
     ["Blades"] = {text = "Blades", name = "Alignment Blade", group = "Forgewatcher Eccutus"},
     ["Arrows"] = {text = "Arrows", name = "Constellating Arrow", group = "Forgewatcher Eccutus"},
     ["ArrowsTargeted"] = {text = "Targeted", name = "Constellating Arrow (Targeted)", group = "Forgewatcher Eccutus"},
