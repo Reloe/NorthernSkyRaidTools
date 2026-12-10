@@ -37,7 +37,8 @@ bossBuffedSettings.CustomTexts[2].Enabled = true
 bossBuffedSettings.CustomTexts[2].Text = NSI:Loc("Boss Buffed")
 bossBuffedSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathBossBuffed", {
-    name = NSI:Loc("Vixilath Aegisguard Canister"), encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
+    name = NSI:Loc("Vixilath: Aegisguard Canister"), previousName = "Vixilath Aegisguard Canister",
+    encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
 })
 
 local dmgAmpSettings = NSI:CreateAuraTrackingSettingsDefaults({
@@ -51,7 +52,8 @@ dmgAmpSettings.CustomTexts[1].Enabled = true
 dmgAmpSettings.CustomTexts[1].Text = NSI:Loc("Dmg amp")
 dmgAmpSettings.CustomTexts[1].FontSize = 20
 NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
-    name = NSI:Loc("Vixilath Colossal Titanshell"), encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
+    name = NSI:Loc("Vixilath: Colossal Titanshell"), previousName = "Vixilath Colossal Titanshell",
+    encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
 })
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
@@ -69,7 +71,8 @@ pillarSettings.CustomTexts[1].relativeTo = "BOTTOM"
 pillarSettings.CustomTexts[1].YOffset = -4
 pillarSettings.CustomTexts[1].Text = NSI:Loc("Drop Pillar")
 NSI:RegisterBuiltinAuraTracking("VixilathDropPillar", {
-    name = NSI:Loc("Vixilath Unstable Energy"), encounterID = encID, group = "Season 3", defaults = pillarSettings,
+    name = NSI:Loc("Vixilath: Unstable Energy"), previousName = "Vixilath Unstable Energy",
+    encounterID = encID, group = "Season 3", defaults = pillarSettings,
 })
 
 local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
@@ -87,8 +90,41 @@ soakSettings.CustomTexts[1].relativeTo = "BOTTOM"
 soakSettings.CustomTexts[1].YOffset = -4
 soakSettings.CustomTexts[1].Text = NSI:Loc("Soak")
 NSI:RegisterBuiltinAuraTracking("VixilathTargeted", {
-    name = NSI:Loc("Vixilath Cosmic Collision"), encounterID = encID, group = "Season 3", defaults = soakSettings,
+    name = NSI:Loc("Vixilath: Cosmic Collision"), previousName = "Vixilath Cosmic Collision",
+    encounterID = encID, group = "Season 3", defaults = soakSettings,
 })
+
+local cannonSpellLabels = {
+    [1308933] = NSI:Loc("No Break"),
+    [1308929] = NSI:Loc("No Shield"),
+    [1308931] = NSI:Loc("No Amp"),
+}
+local cannons = {
+    {
+        key = "VixilathLeftCannon", name = NSI:Loc("Vixilath: Left Cannon"), previousName = "Vixilath Left Cannon",
+        title = NSI:Loc("Left Cannon:"), unit = "boss3", xOffset = -500,
+    },
+    {
+        key = "VixilathRightCannon", name = NSI:Loc("Vixilath: Right Cannon"), previousName = "Vixilath Right Cannon",
+        title = NSI:Loc("Right Cannon:"), unit = "boss2", xOffset = 500,
+    },
+}
+for index, cannon in ipairs(cannons) do
+    NSI:RegisterBuiltinAuraTracking(cannon.key, {
+        name = cannon.name, previousName = cannon.previousName, title = cannon.title,
+        encounterID = encID, group = "Season 3", spellLabels = cannonSpellLabels,
+        defaults = {
+            DisplayType = "Bar", Width = 350, Height = 50, GrowDirection = "DOWN", GridGrowDirection = "RIGHT", Spacing = 4,
+            BarColor = {0, 0, 0, 0}, BarBackgroundColor = {0, 0, 0, 0}, BorderSize = 0,
+            AuraNameEnabled = true, AuraNameFontSize = 38, AuraNameXOffset = 8,
+            DurationFormat = "MinutesSeconds", DurationColor = {1, 1, 1, 1},
+            DurationFontSize = 38, DurationAnchorPoint = "LEFT", DurationXOffset = 8,
+            Unit = cannon.unit, UnitType = "Friendly", SpellIDs = {1308931, 1308929, 1308933}, Limit = 3,
+            CandidateFilters = {isFromPlayerOrPlayerPet = false},
+            xOffset = cannon.xOffset, yOffset = 400,
+        },
+    })
+end
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}

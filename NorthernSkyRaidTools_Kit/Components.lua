@@ -3283,6 +3283,19 @@ local function StyleRow(frame, fill, alpha)
     return frame
 end
 
+local function StyleGroupHeader(frame, label, useAccent)
+    StyleRow(frame, useAccent and STYLE.selected_fill or STYLE.row_plain)
+    if useAccent then
+        STYLE.PaintAccent(frame.arrow, "SetVertexColor", 1)
+        STYLE.PaintAccent(label, "SetTextColor", 1)
+    else
+        STYLE.UnpaintAccent(frame.arrow, "SetVertexColor")
+        STYLE.UnpaintAccent(label, "SetTextColor")
+        frame.arrow:SetVertexColor(unpack(STYLE.text_soft))
+        label:SetTextColor(unpack(STYLE.text_soft))
+    end
+end
+
 -- ============================================================
 --  CreateTextBoxDialog(name, title, opts)
 --
@@ -4394,6 +4407,7 @@ NSI.UI.Components = {
     CreateTextBoxDialog = CreateTextBoxDialog,
     FadeTo              = FadeTo,
     StyleRow            = StyleRow,
+    StyleGroupHeader    = StyleGroupHeader,
     CreateFrame         = CreateStyledFrame,
     ShowContextMenu     = ShowContextMenu,
     ShowContextMenuAtFrame = ShowContextMenuAtFrame,

@@ -30,7 +30,8 @@ NSI:RegisterBuiltinAuraGlow("AzhemothCrystallineSling", {
 })
 
 NSI:RegisterBuiltinAuraTracking("AzhemothRupturingSpikes", {
-    name = NSI:Loc("Azhemoth Rupturing Spikes"),
+    name = NSI:Loc("Azhemoth: Rupturing Spikes"),
+    previousName = "Azhemoth Rupturing Spikes",
     encounterID = encID,
     group = "Season 3",
     defaults = {
@@ -58,7 +59,8 @@ NSI:RegisterBuiltinAuraTracking("AzhemothRupturingSpikes", {
 })
 
 NSI:RegisterBuiltinAuraTracking("AzhemothCrystallineSling", {
-    name = NSI:Loc("Azhemoth Crystalline Sling"),
+    name = NSI:Loc("Azhemoth: Crystalline Sling"),
+    previousName = "Azhemoth Crystalline Sling",
     encounterID = encID,
     group = "Season 3",
     isActive = function(self) return self.AzhemothCrystalsActive == true end,
