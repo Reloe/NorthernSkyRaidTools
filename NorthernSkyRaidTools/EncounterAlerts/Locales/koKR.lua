@@ -78,6 +78,8 @@ L[3544] = {
     ["Taunt"] = {text = "도발", name = "도발", group = "예언자"},
     ["CalamityForetold"] = {text = "사이페 전환", name = "예언된 재앙", group = "예언자"},
     ["CosmicThreads"] = {text = "레이저", name = "Cosmic Threads", group = "예언자"},
+    -- ["UmbralCollapse"] = {text = "Dispel Debuffs", name = "Umbral Collapse", group = "The Oracle"},
+    -- ["UmbralCollapseTargeted"] = {text = "Dispel debuff", name = "Umbral Collapse (Targeted)", group = "The Oracle"},
     ["AtonementStrike"] = {text = "전방스킬", name = "Atonement Strike", group = "예언자"},
     ["LightsHammer"] = {text = "디버프", name = "빛의 망치", group = "예언자"},
     ["RallyTheLight"] = {text = "쫄", name = "Rally the Light", group = "예언자"},
@@ -91,7 +93,6 @@ L[3544] = {
 L[3546] = {
     ["Lockdown"] = {text = "퍼즐", name = "Lockdown", group = "아카에다스의 메아리 (1페)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "Forging Strike", group = "아카에다스의 메아리 (1페)"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "아카에다스의 메아리 (1페)"},
     ["TauntP2"] = {text = "도발", name = "도발", group = "아카에다스의 메아리 (2페)"},
     ["DeployConstructs"] = {text = "쫄", name = "Deploy Constructs", group = "아카에다스의 메아리 (1페)"},
     ["CorruptedCustodian"] = {text = "쫄", name = "타락한 관리인", group = "아카에다스의 메아리 (1페)"},

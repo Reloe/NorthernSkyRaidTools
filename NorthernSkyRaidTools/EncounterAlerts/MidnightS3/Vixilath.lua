@@ -31,6 +31,7 @@ local bossBuffedSettings = NSI:CreateAuraTrackingSettingsDefaults({
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308611}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
     Width = 100, Height = 100, Anchor = "CENTER", relativeTo = "CENTER", xOffset = -200, yOffset = 200,
+    DurationFontSize = 22,
     loadConditions = {Roles = {TANK = true}, Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = {}, Difficulties = {}},
 })
 bossBuffedSettings.CustomTexts[2].Enabled = true
@@ -39,21 +40,25 @@ bossBuffedSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathBossBuffed", {
     name = NSI:Loc("Vixilath: Aegisguard Canister"),
     encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
+    defaultAttachTo = "Player",
+    attachToEnabledOnly = true,
 })
 
 local dmgAmpSettings = NSI:CreateAuraTrackingSettingsDefaults({
-    DisplayType = "Bar", BarShowIcon = false,
+    DisplayType = "Icon", HideStackText = true,
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308577}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
-    Width = 360, Height = 54, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
-    DurationColor = {1, 1, 1, 1}, DurationFontSize = 20, DurationAnchorPoint = "RIGHT", DurationXOffset = -4,
+    Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
+    DurationColor = {1, 1, 1, 1}, DurationFontSize = 22,
 })
-dmgAmpSettings.CustomTexts[1].Enabled = true
-dmgAmpSettings.CustomTexts[1].Text = NSI:Loc("Dmg amp")
-dmgAmpSettings.CustomTexts[1].FontSize = 20
+dmgAmpSettings.CustomTexts[2].Enabled = true
+dmgAmpSettings.CustomTexts[2].Text = NSI:Loc("Dmg amp")
+dmgAmpSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
     name = NSI:Loc("Vixilath: Colossal Titanshell"),
     encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
+    defaultAttachTo = "Player",
+    attachToEnabledOnly = true,
 })
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({

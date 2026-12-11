@@ -167,20 +167,21 @@ NSI.AuraSoundCategories = {
         {key = 3545, entries = { -- Gemellus Prime
             {spellID = 1315863, sound = "Spread"}, -- Psychic Sear
             {spellID = 1327119, sound = "Large"}, -- Hunger: Star (Large)
-            {spellID = 1327159, sound = "Solo"}, -- Hunger: Entropy (No Star)
+            {spellID = 1327159, sound = "No Star"}, -- Hunger: Entropy
             {spellID = 1327136, sound = "Small"}, -- Hunger: Mote (Small)
         }},
         {key = 3544, entries = { -- The Oracle
             {spellID = 1326654, sound = "Fixate"}, -- Ravenous Shade
-            {spellID = 1326658, sound = "Fixate"}, -- Fixate
+            {spellID = 1326658, sound = "Fixate", throttleSeconds = 3}, -- Fixate
             {spellID = 1317908, sound = "Targeted"}, -- Devour Soul
             {spellID = 1317910, sound = "Targeted"}, -- Devour Soul
             {spellID = 1317648, sound = "Targeted"}, -- Devour Soul
             {spellID = 1317861, sound = "Targeted"}, -- Devour Soul
-            {spellID = 1335119, sound = "RunOut"}, -- Umbral Collapse
+            {spellID = 1335119, sound = "empty"}, -- Umbral Collapse
         }},
         {key = 3546, entries = { -- Echo of Archaedas
             {spellID = 1321541, sound = "Spread"}, -- Lockdown
+            {spellID = 1335603, sound = "Spread"}, -- Umbral Grasp
             {spellID = 1325254, sound = "Spread"}, -- Dark Lightning
             {spellID = 1330866, sound = "DropStar"}, -- Darkened Cosmos
             {spellID = 1321860, sound = "Targeted"}, -- Forging Strike

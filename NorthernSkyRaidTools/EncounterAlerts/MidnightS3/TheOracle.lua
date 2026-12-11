@@ -79,7 +79,7 @@ NSI:RegisterBuiltinAuraTracking("TheOracleUmbralCollapse", {
         Anchor = "CENTER", relativeTo = "CENTER", CustomAnchorFrame = "UIParent", xOffset = 0, yOffset = 0,
         AuraFilters = {Harmful = "Enabled"}, CandidateFilters = UmbralCollapseFilters,
         CustomTexts = {
-            {Enabled = true, Text = NSI:Loc("Dispel Debuff"), FontSize = 32, Color = UmbralCollapseColor, Anchor = "CENTER", relativeTo = "CENTER"},
+            {Enabled = true, Text = NSI:Loc("Dispel Debuff"), FontSize = 32, Color = {1, 1, 1, 1}, Anchor = "CENTER", relativeTo = "CENTER"},
         },
         loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[16] = true}},
     },
@@ -96,7 +96,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "The Oracle", internalID = "Riftshred", name = "Riftshred", text = "Soaks", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1318075,
         phaseTimers = {
             [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {22.0, 57.0, 92.0}},
-            [16] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {22.0, 57.0, 92.0}},
+            [16] = {[1] = {7.0, 32.0, 57.0, 82.0}, [2] = {22.0, 57.0, 92.0}},
         },
     }
     self:AddEncounterAlert(data)
@@ -104,7 +104,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "The Oracle", internalID = "DevourSoul", name = "Devour Soul", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317648,
         phaseTimers = {
             [15] = {[1] = {28.0, 88.0}, [2] = {44.0, 114.0}},
-            [16] = {[1] = {28.0, 88.0}, [2] = {44.0, 114.0}},
+            [16] = {[1] = {16.0, 66.0}, [2] = {44.0, 114.0}},
         },
     }
     self:AddEncounterAlert(data)
@@ -112,7 +112,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "The Oracle", internalID = "RavenousShade", name = "Ravenous Shade", text = "Fixate Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326654,
         phaseTimers = {
             [15] = {[1] = {48.0, 108.0}, [2] = {62.0}},
-            [16] = {[1] = {48.0, 108.0}, [2] = {62.0}},
+            [16] = {[1] = {36.0, 86.0}, [2] = {62.0}},
         },
     }
     self:AddEncounterAlert(data)
@@ -125,7 +125,7 @@ NSI.InitializeAlerts[encID] = function(self)
         },
         phaseTimers = {
             [15] = {[1] = {15.0, 45.0, 75.0, 105.0}},
-            [16] = {[1] = {15.0, 45.0, 75.0, 105.0}},
+            [16] = {[1] = {11.0, 36.0, 61.0, 86.0}},
         },
     }
     self:AddEncounterAlert(data)
@@ -138,7 +138,7 @@ NSI.InitializeAlerts[encID] = function(self)
         },
         phaseTimers = {
             [15] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
-            [16] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
+            [16] = {[1] = {8.5, 33.5, 58.5, 83.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
         },
     }
     self:AddEncounterAlert(data)
@@ -154,8 +154,21 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "The Oracle", internalID = "CosmicThreads", name = "Cosmic Threads", text = "Beams", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1316609,
         phaseTimers = {
             [15] = {[1] = {19.0, 79.0}},
-            [16] = {[1] = {19.0, 79.0}},
+            [16] = {[1] = {21.0, 46.0, 71.0, 96.0}},
         },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "UmbralCollapse", name = "Umbral Collapse", text = "Dispel Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1335118,
+        loadConditions = healerConditions,
+        phaseTimers = {
+            [16] = {[1] = {26.0, 76.0}},
+        },
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "The Oracle", internalID = "UmbralCollapseTargeted", name = "Umbral Collapse (Targeted)", text = "Dispel debuff", DisplayType = "Text", encID = encID, TTS = false, dur = 3, spellID = 1335118,
+        difficulties = {16}, phase = 1, isSpecialDisplay = true, HideTimer = true, sound = "|cFF4BAAC8RunOut|r", countdown = false,
     }
     self:AddEncounterAlert(data)
 
@@ -247,9 +260,43 @@ NSI.EncounterAlertStart[encID] = function(self)
         self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, phase == 1)
         self:SetBuiltinAuraGlowActive("TheOracleMindshatterAssault", phase == 2)
     end)
+
+    local difficultyID = self:DifficultyCheck({16})
+    if not difficultyID then return end
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+    if not alerts or not alerts.UmbralCollapseTargeted or not alerts.UmbralCollapseTargeted.enabled then return end
+
+    local umbralCollapseCast
+    self:EncounterFunction("OracleUmbralCollapseTargeted", function(frame, event, info)
+        if self.Phase ~= 1 then return end
+        local now = GetTime()
+        if event == "ENCOUNTER_TIMELINE_EVENT_ADDED" then
+            if info.source ~= Enum.EncounterTimelineEventSource.Encounter or math.abs(info.duration - 50) > 0.01 then return end
+            local elapsed = now - self.PhaseSwapTime
+            -- Phantasmal Invocation also queues a 50-second timer and uses the same warning at 12 and 62 seconds.
+            if math.abs(elapsed - 24) <= 0.75 or math.abs(elapsed - 74) <= 0.75 then
+                umbralCollapseCast = now
+            end
+            return
+        end
+
+        if info.severity ~= Enum.EncounterEventSeverity.Medium or info.duration ~= 3.5
+            or not umbralCollapseCast or now - umbralCollapseCast > 0.6 then return end
+
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+        local alert = alerts and alerts.UmbralCollapseTargeted
+        if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
+
+        umbralCollapseCast = nil
+        self:DisplayReminder(self:CreateReminder(alert))
+    end)
+    self:EncounterRegister("OracleUmbralCollapseTargeted", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_WARNING"}, true)
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
+    if self.EncounterFrames and self.EncounterFrames.OracleUmbralCollapseTargeted then
+        self:EncounterRegister("OracleUmbralCollapseTargeted", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_WARNING"}, false)
+    end
     self.OraclePhaseEvents = nil
     self.UnregisterCallback("NSRT_TheOracle", "NSRT_PHASE")
     self:SetBuiltinAuraGlowActive(ConsumeShatteredMindGlowKey, false)

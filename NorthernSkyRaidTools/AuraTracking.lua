@@ -373,6 +373,10 @@ function NSI:CreateBuiltinAuraTrackingSettings(key)
     settings.Name = settings.Name or definition.name or key
     settings.group = settings.group or definition.group
     settings.builtin = key
+    if definition.defaultAttachTo then
+        local parent = self:GetAuraTrackingSettings(definition.defaultAttachTo)
+        if parent and parent.Name then settings.AttachTo = parent.Name end
+    end
     self:ApplyBuiltinAuraTrackingSettings(settings)
     return settings
 end
@@ -1416,7 +1420,9 @@ function NSI:GetAuraTrackingAttachmentGroups()
     for index, entry in ipairs(entries) do
         if entry.settingsKey ~= "AuraMatrix" then
             local parent = entriesByName[entry.settings.AttachTo]
-            if parent then
+            local definition = self.AuraTrackingBossBuiltins[entry.settings.builtin]
+            local requireEnabled = definition and definition.attachToEnabledOnly
+            if parent and (not requireEnabled or (entry.settings.enabled and parent.settings.enabled)) then
                 parents[entry] = parent
                 children[parent] = children[parent] or {}
                 children[parent][#children[parent] + 1] = entry
@@ -4205,6 +4211,7 @@ local function BuildAuraTrackingPreviewEntries(settings, key, fallbackTexture)
     local spellLabels = definition and definition.spellLabels
     local previewData = GetAuraTrackingPreviewData(key)
     local spellIDs = spellLabels and settings.SpellIDs
+        or (definition and definition.previewSpellIDs)
         or (previewData and previewData.previewSpellIDs or GetAuraTrackingSpellIDs(settings, key))
     local limit = math.min(spellLabels and #spellIDs or GetAuraTrackingDisplayLimit(settings), 20)
     if not spellLabels then
