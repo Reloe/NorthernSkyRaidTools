@@ -42,10 +42,7 @@ L[3542] = {
     -- ["DmgAmp"] = {text = "Dmg amp inc", name = "Protocol: Forge Order", group = "Forgewatcher Eccutus"},
     -- ["DmgAmpTimer"] = {text = "Dmg amp", name = "Protocol: Forge Order duration", group = "Forgewatcher Eccutus"},
     -- ["Lines"] = {text = "Lines", name = "Containment Field", group = "Forgewatcher Eccutus"},
-    -- ["CelestialStatic"] = {text = "Celestial Static", name = "Celestial Static", group = "Forgewatcher Eccutus"},
     -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
-    -- ["DmgAmpTimerFinal"] = {text = "Dmg amp", name = "Protocol: Forge Order duration (Phase 3)", group = "Forgewatcher Eccutus"},
-    -- ["ValdenarPerfected"] = {text = "Enrage", name = "Val'denar Perfected", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {
     -- ["TankHit"] = {text = "Tank-Hit", name = "Voidclaw Slam", group = "Vixilath"},
@@ -54,6 +51,8 @@ L[3543] = {
     -- ["Debuffs"] = {text = "Pillars", name = "Unstable Energy", group = "Vixilath"},
     -- ["Soak"] = {text = "Soak", name = "Cosmic Collision", group = "Vixilath"},
     -- ["CannonReady"] = {text = "Cannon", name = "Cannon Primed!", group = "Vixilath"},
+    -- ["OracleSpawnRight"] = {text = "Oracle Right", name = "Oracle Spawn (Right)", group = "Vixilath"},
+    -- ["OracleSpawnLeft"] = {text = "Oracle Left", name = "Oracle Spawn (Left)", group = "Vixilath"},
 }
 L[3545] = {
     -- ["CosmicRip"] = {text = "Spread", name = "Cosmic Rip", group = "Gemellus Prime"},

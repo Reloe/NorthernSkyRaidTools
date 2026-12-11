@@ -42,10 +42,7 @@ L[3542] = {
     ["DmgAmp"] = {text = "곧 약화됨", name = "프로토콜: 제련 명령", group = "가열로지기 에쿠투스"},
     ["DmgAmpTimer"] = {text = "약화", name = "프로토콜: 제련 명령 시간", group = "가열로지기 에쿠투스"},
     ["Lines"] = {text = "선 나옴", name = "Containment Field", group = "가열로지기 에쿠투스"},
-    -- ["CelestialStatic"] = {text = "Celestial Static", name = "Celestial Static", group = "Forgewatcher Eccutus"},
     -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
-    -- ["DmgAmpTimerFinal"] = {text = "Dmg amp", name = "Protocol: Forge Order duration (Phase 3)", group = "Forgewatcher Eccutus"},
-    -- ["ValdenarPerfected"] = {text = "Enrage", name = "Val'denar Perfected", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {
     ["TankHit"] = {text = "탱커 공격", name = "공허발톱 격돌", group = "빅실라스"},
@@ -54,6 +51,8 @@ L[3543] = {
     ["Debuffs"] = {text = "기둥", name = "불안정한 마력", group = "빅실라스"},
     ["Soak"] = {text = "스킬 맞기", name = "Cosmic Collision", group = "빅실라스"},
     ["CannonReady"] = {text = "대포", name = "대포 조준!", group = "빅실라스"},
+    -- ["OracleSpawnRight"] = {text = "Oracle Right", name = "Oracle Spawn (Right)", group = "Vixilath"},
+    -- ["OracleSpawnLeft"] = {text = "Oracle Left", name = "Oracle Spawn (Left)", group = "Vixilath"},
 }
 L[3545] = {
     ["CosmicRip"] = {text = "산개", name = "우주의 틈", group = "제멜루스 본체"},

@@ -30,7 +30,6 @@ NSI:RegisterBuiltinAuraGlow("GemellusPsychicSear", {
 
 NSI:RegisterBuiltinAuraTracking("GemellusPsychicSear", {
     name = NSI:Loc("Gemellus Prime: Psychic Sear"),
-    previousName = "Gemellus Prime Psychic Sear",
     encounterID = encID,
     group = "Season 3",
     defaults = {

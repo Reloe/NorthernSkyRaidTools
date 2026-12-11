@@ -361,7 +361,8 @@ function NSI:ApplyBuiltinAuraTrackingSettings(settings)
     settings.loadConditions = settings.loadConditions or {}
     settings.loadConditions.EncounterIDs = {[definition.encounterID] = true}
     if not settings.enabledEdited then
-        settings.enabled = NSRT.AuraTrackingSettings.UseBuiltinAuraTrackings == true or definition.enabled == true
+        settings.enabled = definition.enabled ~= false
+            and (definition.enabled == true or NSRT.AuraTrackingSettings.UseBuiltinAuraTrackings == true)
     end
 end
 
@@ -377,11 +378,6 @@ end
 
 function NSI:GetAuraTrackingDisplayName(settings)
     local name = settings.Name
-    local definition = self.AuraTrackingBossBuiltins[settings.builtin]
-    local previousName = definition and definition.previousName
-    if previousName and (name == previousName or name == self:Loc(previousName)) then
-        return definition.name
-    end
     return settings.builtin and name and self:Loc(name) or name
 end
 
@@ -1371,23 +1367,6 @@ function NSI:SetAuraTrackingCustomName(settingsKey, value)
     self:RefreshAuraTrackingUI()
 end
 
-local function ResolveAuraTrackingName(self, name)
-    if not name or name == "" then return name end
-    local resolvedName
-    local ambiguous
-    for index, settings in ipairs(NSRT.AuraTrackingSettings.Custom or {}) do
-        if settings.Name == name then return name end
-        local definition = self.AuraTrackingBossBuiltins[settings.builtin]
-        local previousName = definition and definition.previousName
-        if previousName and settings.Name and self:GetAuraTrackingDisplayName(settings) == definition.name
-            and (name == definition.name or name == previousName or name == self:Loc(previousName)) then
-            ambiguous = resolvedName ~= nil
-            resolvedName = settings.Name
-        end
-    end
-    return not ambiguous and resolvedName or name
-end
-
 function NSI:SetAuraTrackingAttachment(settingsKey, name)
     local settings = self:GetAuraTrackingSettings(settingsKey)
     if not settings or settingsKey == "AuraMatrix" then return false end
@@ -1404,14 +1383,13 @@ function NSI:SetAuraTrackingAttachment(settingsKey, name)
                 end
             end
         end
-        name = ResolveAuraTrackingName(self, name)
         local target = entriesByName[name]
         if not target then return false end
         local visited = {[settings] = true}
         while target do
             if visited[target] then return false end
             visited[target] = true
-            target = entriesByName[ResolveAuraTrackingName(self, target.AttachTo)]
+            target = entriesByName[target.AttachTo]
         end
     end
     settings.AttachTo = name
@@ -1437,9 +1415,6 @@ function NSI:GetAuraTrackingAttachmentGroups()
     for index, entry in ipairs(entries) do
         if entry.settingsKey ~= "AuraMatrix" then
             local parent = entriesByName[entry.settings.AttachTo]
-            if parent == nil then
-                parent = entriesByName[ResolveAuraTrackingName(self, entry.settings.AttachTo)]
-            end
             if parent then
                 parents[entry] = parent
                 children[parent] = children[parent] or {}
@@ -1774,7 +1749,7 @@ local function GetAuraTrackingNamedAnchor(self, frameName, excludedFrame)
         return
     end
 
-    local auraName = ResolveAuraTrackingName(self, frameName:sub(#AURA_TRACKING_FRAME_ANCHOR_PREFIX + 1))
+    local auraName = frameName:sub(#AURA_TRACKING_FRAME_ANCHOR_PREFIX + 1)
     if auraName == "" then return end
 
     local matrixSettings = NSRT.AuraTrackingSettings.AuraMatrix
@@ -1818,7 +1793,7 @@ end
 function NSI:IsValidAuraTrackingAnchorFrame(frameName)
     if not frameName or frameName == "" then return true end
     if frameName:sub(1, #AURA_TRACKING_FRAME_ANCHOR_PREFIX) == AURA_TRACKING_FRAME_ANCHOR_PREFIX then
-        return AuraTrackingNameExists(ResolveAuraTrackingName(self, frameName:sub(#AURA_TRACKING_FRAME_ANCHOR_PREFIX + 1)))
+        return AuraTrackingNameExists(frameName:sub(#AURA_TRACKING_FRAME_ANCHOR_PREFIX + 1))
     end
     local frame = _G[frameName]
     return type(frame) == "table" and frame.GetCenter and frame.IsShown
@@ -3684,7 +3659,7 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
         if not state.titleButton then
             -- The slot shares the row filters and is shown by Blizzard when any matching aura exists.
             state.titleButton = container:AddAuraSlot("Title", titleFilter, {
-                templateNames = "DisableUntrustedLayoutScriptsTemplate",
+                templateNames = {"DisableUntrustedLayoutScriptsTemplate"},
                 candidateFilters = titleCandidates,
                 initializeFrame = function(button)
                     button:SetSize(1, 1)

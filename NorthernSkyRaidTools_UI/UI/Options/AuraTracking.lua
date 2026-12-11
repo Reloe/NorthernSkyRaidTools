@@ -321,11 +321,11 @@ local function BuildAuraTrackingUI(screen)
     end)
     searchEntry:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 24)
 
-    local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Enable All Built-in Boss Trackings"), function()
+    local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Auto-enable Built-in Boss Trackings"), function()
         return NSRT.AuraTrackingSettings.UseBuiltinAuraTrackings
     end, function(_, enabled)
         NSI:SetUseBuiltinAuraTrackings(enabled)
-    end, leftWidth - pad * 2, 22, "NSUIAuraTrackUseBuiltins", NSI:Loc("Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."))
+    end, leftWidth - pad * 2, 22, "NSUIAuraTrackUseBuiltins", NSI:Loc("Automatically enables eligible built-in boss aura trackings. Some trackings require manual activation. Manual choices are kept."))
     useBuiltinsCheckbox:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 50)
     NSI:SetUIFont(useBuiltinsCheckbox.label, "tiny", "")
 

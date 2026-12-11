@@ -155,12 +155,14 @@ NSI.AuraSoundCategories = {
             {spellID = 1323845, sound = "Beam"}, -- Energy Beam
         }},
         {key = 3543, entries = { -- Vixilath
+            {spellID = 1307527, sound = "Taunt", unit = "cotank"}, -- Umbral Formation
             {spellID = 1307527, sound = "Pillar"}, -- Umbral Formation
             {spellID = 1324208, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324212, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324214, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324218, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1308158, sound = "Targeted"}, -- Cosmic Collision
+            {spellID = 1308611, sound = "Boss Buffed", unit = "boss1"}, -- Aegisguard Canister
             {spellID = 1308611, sound = "Safe"}, -- Aegisguard Canister
         }},
         {key = 3545, entries = { -- Gemellus Prime
