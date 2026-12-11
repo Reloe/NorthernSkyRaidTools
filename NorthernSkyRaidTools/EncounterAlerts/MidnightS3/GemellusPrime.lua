@@ -20,10 +20,6 @@ local function MainPhaseTimers(opening, between, final)
     return {[1] = opening, [2] = between, [3] = between, [4] = final or between}
 end
 
-local function TransitionTimers(first, second, third)
-    return {[1.5] = {first}, [2.5] = {second or first}, [3.5] = {third or first}}
-end
-
 local function AddGemellusTimelineAlert(self, data, mythicCondition)
     self:AddEncounterAlert(data)
     data.phaseTimers = nil
@@ -125,11 +121,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
 
     local data = {group = "Gemellus Prime", internalID = "CosmicRipTransition", name = "Cosmic Rip (Transition)", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
-        isConditional = transitionCondition,
-        phaseTimers = {
-            [15] = TransitionTimers(26),
-            [16] = TransitionTimers(24.8, 25),
-        },
+        isConditional = transitionCondition, isSpecialDisplay = true, difficulties = {15, 16}, phases = {1, 2, 3},
     }
     self:AddEncounterAlert(data)
 
@@ -143,12 +135,13 @@ NSI.InitializeAlerts[encID] = function(self)
             },
         },
         -- boss2 can appear less than eight seconds before the transition push.
-        {suffix = "Transition", nameSuffix = " (Transition)", leadTime = 6, times = TransitionTimers(19.3, 18.7, 19.3), condition = transitionCondition},
+        {suffix = "Transition", nameSuffix = " (Transition)", leadTime = 6, condition = transitionCondition},
     }
     local channelDuration = 2
     for _, pulse in ipairs(gravityPulses) do
+        local isTransition = not pulse.times
         local channelEnds = {}
-        for phase, times in pairs(pulse.times) do
+        for phase, times in pairs(pulse.times or {}) do
             channelEnds[phase] = {}
             for index, time in ipairs(times) do
                 channelEnds[phase][index] = time + channelDuration
@@ -158,13 +151,15 @@ NSI.InitializeAlerts[encID] = function(self)
             group = "Gemellus Prime", internalID = "GravityPulse"..pulse.suffix, name = "Gravity Pulse"..pulse.nameSuffix,
             text = "Push in: %p", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Pushback"), dur = pulse.leadTime,
             spellID = 1318160, HideTimer = true, isConditional = pulse.condition,
-            phaseTimers = {[15] = pulse.times},
+            phaseTimers = pulse.times and {[15] = pulse.times},
+            isSpecialDisplay = isTransition, difficulties = isTransition and {15} or nil, phases = isTransition and {1, 2, 3} or nil,
         })
         AddGemellusTimelineAlert(self, {
             group = "Gemellus Prime", internalID = "GravityPulseChannel"..pulse.suffix, name = "Gravity Pulse Channel"..pulse.nameSuffix,
             text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = channelDuration,
             spellID = 1318160, isConditional = pulse.condition,
-            phaseTimers = {[15] = channelEnds},
+            phaseTimers = pulse.times and {[15] = channelEnds},
+            isSpecialDisplay = isTransition, difficulties = isTransition and {15} or nil, phases = isTransition and {1, 2, 3} or nil,
         })
     end
 
@@ -226,10 +221,7 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     local data = {group = "Gemellus Prime", internalID = "Proliferate", name = "Proliferate", text = "Star Formation", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318509,
-        phaseTimers = {
-            [15] = TransitionTimers(9),
-            [16] = TransitionTimers(8),
-        },
+        isSpecialDisplay = true, difficulties = {15, 16}, phases = {1, 2, 3},
     }
     self:AddEncounterAlert(data)
 end
@@ -245,19 +237,18 @@ NSI.EncounterAlertStart[encID] = function(self)
     local pulseWarningEnds = {}
     self.GemellusTimelineTimers = timers
 
-    local function AdvancePhase(phase, elapsed)
+    local function AdvancePhase(elapsed)
         elapsed = elapsed or 0
-        if phase % 1 == 0 then
-            for _, timer in pairs(timers.events) do
-                if timer.warning then timer.warning:Cancel() end
-            end
-            wipe(timers.events)
-            wipe(pulseWarningEnds)
+        for _, timer in pairs(timers.events) do
+            if timer.warning then timer.warning:Cancel() end
         end
+        wipe(timers.events)
+        wipe(pulseWarningEnds)
         timers.proliferateEventID = nil
-        self.Phase = phase
+        timers.transitionStart = nil
+        self.Phase = self.Phase + 1
         self.PhaseSwapTime = GetTime() - elapsed
-        self:StartReminders(phase, nil, elapsed)
+        self:StartReminders(self.Phase, nil, elapsed)
     end
 
     local function ShowAlert(alertID, maxDuration)
@@ -270,6 +261,39 @@ NSI.EncounterAlertStart[encID] = function(self)
         if maxDuration then reminder.dur = math.min(reminder.dur, maxDuration) end
         self:DisplayReminder(reminder)
         return GetTime() + reminder.dur
+    end
+
+    local function StartTransition(elapsed)
+        local now = GetTime()
+        local phase = self.Phase
+        local transitionStart = now - (elapsed or 0)
+        timers.proliferateEventID = nil
+        timers.transitionStart = transitionStart
+        self:HideAllReminders()
+        self.ReminderTimer = {}
+
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
+        if not alerts then return end
+
+        local impactTimes
+        if difficulty == 15 then
+            local push = phase == 2 and 18.7 or 19.3
+            impactTimes = {Proliferate = 9, CosmicRipTransition = 26, GravityPulseTransition = push, GravityPulseChannelTransition = push + 2}
+        else
+            impactTimes = {Proliferate = 8, CosmicRipTransition = phase == 2 and 25 or 24.8}
+        end
+        for alertID, impactTime in pairs(impactTimes) do
+            local alert = alerts[alertID]
+            local impact = transitionStart + impactTime
+            if alert and alert.enabled and impact > now then
+                table.insert(self.ReminderTimer, C_Timer.NewTimer(math.max(impact - now - alert.dur, 0), function()
+                    local remaining = impact - GetTime()
+                    if self.GemellusTimelineTimers == timers and timers.transitionStart == transitionStart and remaining > 0 then
+                        ShowAlert(alertID, remaining)
+                    end
+                end))
+            end
+        end
     end
 
     local function WarnPulse(alertID, remaining)
@@ -298,8 +322,11 @@ NSI.EncounterAlertStart[encID] = function(self)
         local followup = alerts and alerts[followupID]
         if not followup or not followup.enabled then return end
         local phase = self.Phase
+        local transitionStart = timers.transitionStart
         C_Timer.After(delay, function()
-            if self.GemellusTimelineTimers == timers and self.Phase == phase then ShowAlert(followupID) end
+            if self.GemellusTimelineTimers == timers and self.Phase == phase and timers.transitionStart == transitionStart then
+                ShowAlert(followupID)
+            end
         end)
     end
 
@@ -308,23 +335,22 @@ NSI.EncounterAlertStart[encID] = function(self)
             if info.source ~= Enum.EncounterTimelineEventSource.Encounter then return end
             local duration = info.duration
             local now = GetTime()
-            local mainPhase = math.floor(self.Phase)
-            local inTransition = self.Phase ~= mainPhase
-            local expectedStart = transitionStarts[mainPhase]
+            local transitionStart = timers.transitionStart
+            local expectedStart = transitionStarts[self.Phase]
             local pullElapsed = now - pullStart
             if expectedStart then
                 -- Proliferate's 20s timer is queued about 19s before its cast. Cinders also has a 20s timer.
-                if duration == 20 and not inTransition and math.abs(pullElapsed - (expectedStart - 19)) < 2.5 then
+                if duration == 20 and not transitionStart and math.abs(pullElapsed - (expectedStart - 19)) < 2.5 then
                     timers.proliferateEventID = info.id
-                elseif duration == 18 and (inTransition or pullElapsed >= expectedStart) then
+                elseif duration == 18 and (transitionStart or pullElapsed >= expectedStart) then
                     -- Prime queues its opening Blast again when Shatter ends the transition.
-                    AdvancePhase(mainPhase + 1)
-                elseif duration == 33 and inTransition and now - self.PhaseSwapTime > 9 then
+                    AdvancePhase()
+                elseif duration == 33 and transitionStart and now - transitionStart > 9 then
                     -- A failed constellation skips the reset. The first Sear anchors the approximate restart.
-                    AdvancePhase(mainPhase + 1, 4.8)
-                elseif duration == 6 and not inTransition and pullElapsed >= expectedStart then
+                    AdvancePhase(4.8)
+                elseif duration == 6 and not transitionStart and pullElapsed >= expectedStart then
                     -- A clone timer can recover a transition start if the Proliferate timer was missed.
-                    AdvancePhase(mainPhase + 0.5, difficulty == 16 and 10.5 or 11.5)
+                    StartTransition(difficulty == 16 and 10.5 or 11.5)
                 end
             end
 
@@ -360,7 +386,7 @@ NSI.EncounterAlertStart[encID] = function(self)
             if state ~= states.Finished and state ~= states.Canceled then return end
             if info == timers.proliferateEventID and state == states.Canceled
                 and GetTime() - pullStart >= transitionStarts[self.Phase] - 3 then
-                AdvancePhase(self.Phase + 0.5)
+                StartTransition()
             end
         end
         if info == timers.proliferateEventID then timers.proliferateEventID = nil end
