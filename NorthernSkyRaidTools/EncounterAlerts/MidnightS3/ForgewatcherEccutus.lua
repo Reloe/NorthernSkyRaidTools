@@ -78,7 +78,7 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     local data = {group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5,
-        difficulties = {15, 16}, phases = {1, 2, 3}, isSpecialDisplay = true,
+        difficulties = {15, 16}, phases = {1, 1.5, 2, 2.5, 3, 3.5}, isSpecialDisplay = true,
     }
     self:AddEncounterAlert(data)
 
@@ -116,6 +116,18 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
+    local data = {group = "Forgewatcher Eccutus", internalID = "Soak", name = "Stellar Reordering", text = "Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 6.1, spellID = 1331867,
+        -- Each weapon hit or Hammer of Conviction can break matrices and start a soak.
+        phaseTimers = {
+            [16] = {
+                [1] = {36.7, 50.1, 66.7, 80.1, 94.7},
+                [2] = {36.1, 50.1, 66.1, 80.1, 94.1},
+                [3] = {38.1, 50.1, 68.1, 80.1, 96.1},
+            },
+        },
+    }
+    self:AddEncounterAlert(data)
+
     local data = {group = "Forgewatcher Eccutus", internalID = "LensFlare", name = "Lens Flare", text = "Lens Flare", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319070,
         phaseTimers = {
             [15] = {[1] = {98}, [2] = {98}, [3] = {98}},
@@ -143,7 +155,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = "Forgewatcher Eccutus", internalID = "Lines", name = "Containment Field", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319227,
         phaseTimers = {
             [15] = {[1] = {48}, [2] = {48}, [3] = {48}},
-            [16] = {[1] = {37}, [2] = {37}, [3] = {37}},
+            [16] = {[1] = {37}, [1.5] = {15}, [2] = {37}, [2.5] = {15}, [3] = {37}, [3.5] = {15}},
         },
     }
     self:AddEncounterAlert(data)
@@ -178,10 +190,10 @@ NSI.EncounterAlertStart[encID] = function(self)
 
     local lastTargetedCast
     self:EncounterFunction("ForgewatcherTargeted", function(frame, event, warning)
-        if self.Phase % 1 ~= 0 then return end
+        local intermission = self.Phase % 1 ~= 0
         local elapsed = GetTime() - self.PhaseSwapTime
         local isMediumWarning = warning.severity == Enum.EncounterEventSeverity.Medium
-        if isMediumWarning and warning.duration == 3.5 and elapsed >= ForgeOrderWarningTime - 0.5 then
+        if not intermission and isMediumWarning and warning.duration == 3.5 and elapsed >= ForgeOrderWarningTime - 0.5 then
             warnedPhase = self.Phase
             return
         end
@@ -189,8 +201,11 @@ NSI.EncounterAlertStart[encID] = function(self)
 
         local isMediumFiveSecondWarning = warning.duration == 5 and isMediumWarning
         local alertID, castTime
-        -- Matrices and Staff share a warning signature, so match their separate timing windows.
-        if isMediumFiveSecondWarning and elapsed >= MatrixTime - 0.5 and elapsed <= MatrixTime + 1.5 then
+        if intermission then
+            -- Mythic Matrices land 25–27 seconds into Forge Order, five seconds after targeting.
+            if difficultyID ~= 16 or not isMediumFiveSecondWarning or elapsed < 20 or elapsed > 23 then return end
+            alertID, castTime = "MatrixTargeted", 20
+        elseif isMediumFiveSecondWarning and elapsed >= MatrixTime - 0.5 and elapsed <= MatrixTime + 1.5 then
             alertID, castTime = "MatrixTargeted", MatrixTime
         elseif self.Phase == 2 or (self.Phase == 3 and isMediumFiveSecondWarning) then
             for _, weaponTime in ipairs(WeaponTimes) do
@@ -211,7 +226,9 @@ NSI.EncounterAlertStart[encID] = function(self)
         if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
         lastTargetedCast = castStart
-        self:DisplayReminder(self:CreateReminder(alert))
+        local info = self:CreateReminder(alert)
+        info.phase = self.Phase
+        self:DisplayReminder(info)
     end)
     self:EncounterRegister("ForgewatcherTargeted", "ENCOUNTER_WARNING", true)
 end

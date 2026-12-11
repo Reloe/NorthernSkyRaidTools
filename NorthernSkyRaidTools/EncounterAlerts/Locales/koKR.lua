@@ -27,6 +27,7 @@ L[3541] = {
     ["SecondTankSoak"] = {text = "강타", name = "심연의 영역 (2번 탱커 맞기)", group = "케스레자르"},
     ["AddSpawns"] = {text = "쫄 등장", name = "실체 없는 메아리", group = "케스레자르"},
     ["Lines"] = {text = "선 나옴", name = "실체 없는 망각", group = "케스레자르"},
+    -- ["LinesTargeted"] = {text = "Targeted", name = "Phantasmal Oblivion (Targeted)", group = "Keth'rezar"},
     ["TankSoak"] = {text = "강타", name = "Abyssal Assault (2페)", group = "케스레자르"},
 }
 L[3542] = {
@@ -42,6 +43,7 @@ L[3542] = {
     ["DmgAmp"] = {text = "곧 약화됨", name = "프로토콜: 제련 명령", group = "가열로지기 에쿠투스"},
     ["DmgAmpTimer"] = {text = "약화", name = "프로토콜: 제련 명령 시간", group = "가열로지기 에쿠투스"},
     ["Lines"] = {text = "선 나옴", name = "Containment Field", group = "가열로지기 에쿠투스"},
+    -- ["Soak"] = {text = "Soak", name = "Stellar Reordering", group = "Forgewatcher Eccutus"},
     -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {

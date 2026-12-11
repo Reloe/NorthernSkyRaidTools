@@ -27,6 +27,7 @@ L[3541] = {
     -- ["SecondTankSoak"] = {text = "Slam", name = "Abyssal Domain (Second Tank-Soak)", group = "Keth'rezar"},
     -- ["AddSpawns"] = {text = "Add Spawns", name = "Phantasmal Echoes", group = "Keth'rezar"},
     -- ["Lines"] = {text = "Lines", name = "Phantasmal Oblivion", group = "Keth'rezar"},
+    -- ["LinesTargeted"] = {text = "Targeted", name = "Phantasmal Oblivion (Targeted)", group = "Keth'rezar"},
     -- ["TankSoak"] = {text = "Slam", name = "Abyssal Assault (P2)", group = "Keth'rezar"},
 }
 L[3542] = {
@@ -42,6 +43,7 @@ L[3542] = {
     -- ["DmgAmp"] = {text = "Dmg amp inc", name = "Protocol: Forge Order", group = "Forgewatcher Eccutus"},
     -- ["DmgAmpTimer"] = {text = "Dmg amp", name = "Protocol: Forge Order duration", group = "Forgewatcher Eccutus"},
     -- ["Lines"] = {text = "Lines", name = "Containment Field", group = "Forgewatcher Eccutus"},
+    -- ["Soak"] = {text = "Soak", name = "Stellar Reordering", group = "Forgewatcher Eccutus"},
     -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {

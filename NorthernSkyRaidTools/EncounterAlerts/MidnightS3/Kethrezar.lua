@@ -3,6 +3,10 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 -- Keth'rezar, Oblivion's Grasp
 local encID = 3541
+local LineTimes = {
+    [15] = {[1] = {101.0, 201.0}},
+    [16] = {[1] = {96.6, 196.8}, [2] = {20.7, 54.7, 83.9}},
+}
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
@@ -50,10 +54,12 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     local data = {group = "Keth'rezar", internalID = "Lines", name = "Phantasmal Oblivion", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1308484,
-        phaseTimers = {
-            [15] = {[1] = {101.0, 201.0}},
-            [16] = {[1] = {96.6, 196.8}, [2] = {20.7, 54.7, 83.9}},
-        },
+        phaseTimers = LineTimes,
+    }
+    self:AddEncounterAlert(data)
+
+    local data = {group = "Keth'rezar", internalID = "LinesTargeted", name = "Phantasmal Oblivion (Targeted)", text = "Targeted", DisplayType = "Text", encID = encID, TTS = true, dur = 10, spellID = 1308484,
+        difficulties = {15, 16}, phases = {1, 2}, isSpecialDisplay = true,
     }
     self:AddEncounterAlert(data)
 
@@ -64,6 +70,47 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     }
     self:AddEncounterAlert(data)
+end
+
+NSI.EncounterAlertStart[encID] = function(self)
+    local difficultyID = self:DifficultyCheck({15, 16})
+    if not difficultyID then return end
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+    if not alerts or not alerts.LinesTargeted or not alerts.LinesTargeted.enabled then return end
+
+    local lastImpact
+    self:EncounterFunction("KethrezarLinesTargeted", function(frame, event, warning)
+        if warning.severity ~= Enum.EncounterEventSeverity.Medium or warning.duration ~= 10 then return end
+        local times = LineTimes[difficultyID][self.Phase]
+        if not times then return end
+
+        -- The ten-second warning outlasts the lines on Mythic.
+        local now = GetTime()
+        for index = 1, #times do
+            local impact = self.PhaseSwapTime + times[index]
+            local remaining = impact - now
+            if remaining > 0 and remaining <= warning.duration + 1.5 then
+                if lastImpact == impact then return end
+                local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+                local alert = alerts and alerts.LinesTargeted
+                if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
+
+                lastImpact = impact
+                local info = self:CreateReminder(alert)
+                info.phase = self.Phase
+                info.dur = math.min(info.dur, remaining)
+                self:DisplayReminder(info)
+                return
+            end
+        end
+    end)
+    self:EncounterRegister("KethrezarLinesTargeted", "ENCOUNTER_WARNING", true)
+end
+
+NSI.EncounterAlertStop[encID] = function(self)
+    if self.EncounterFrames and self.EncounterFrames.KethrezarLinesTargeted then
+        self:EncounterRegister("KethrezarLinesTargeted", "ENCOUNTER_WARNING", false)
+    end
 end
 
 NSI.DetectPhaseChange[encID] = function(self, event, info)

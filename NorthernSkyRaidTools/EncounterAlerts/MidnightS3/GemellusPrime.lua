@@ -35,6 +35,7 @@ NSI:RegisterBuiltinAuraTracking("GemellusPsychicSear", {
     defaults = {
         DisplayType = "Circle",
         CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
+        ShowBackgroundRing = true,
         Width = 200,
         Height = 200,
         Anchor = "CENTER",

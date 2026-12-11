@@ -58,6 +58,7 @@ NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
+    ShowBackgroundRing = true,
     DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1324208,
     AuraFilters = {Harmful = "Enabled", CrowdControl = "Inverted"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
@@ -77,6 +78,7 @@ NSI:RegisterBuiltinAuraTracking("VixilathDropPillar", {
 
 local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
     CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
+    ShowBackgroundRing = true,
     DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1308158,
     AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,

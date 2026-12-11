@@ -145,7 +145,6 @@ NSI.AuraSoundCategories = {
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
             {spellID = 1305273, sound = "Orb"}, -- Writhing Madness
             {spellID = 1305273, sound = "Orb", eventType = "stackGain"}, -- Writhing Madness
-            {spellID = 1308109, sound = "Targeted"}, -- Phantasmal Oblivion
         }},
         {key = 3542, entries = { -- Forgewatcher Eccutus
             {spellID = 1321121, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
