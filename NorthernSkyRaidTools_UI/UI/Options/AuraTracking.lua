@@ -321,11 +321,11 @@ local function BuildAuraTrackingUI(screen)
     end)
     searchEntry:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 24)
 
-    local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Enable All Built-in Boss Trackings"), function()
+    local useBuiltinsCheckbox = CreateCheckButton(screen, NSI:Loc("Auto-enable Built-in Boss Trackings"), function()
         return NSRT.AuraTrackingSettings.UseBuiltinAuraTrackings
     end, function(_, enabled)
         NSI:SetUseBuiltinAuraTrackings(enabled)
-    end, leftWidth - pad * 2, 22, "NSUIAuraTrackUseBuiltins", NSI:Loc("Automatically enables all current and future built-in boss Aura Trackings. Manual enabled-state changes are kept."))
+    end, leftWidth - pad * 2, 22, "NSUIAuraTrackUseBuiltins", NSI:Loc("Automatically enables eligible built-in boss aura trackings. Some trackings require manual activation. Manual choices are kept."))
     useBuiltinsCheckbox:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 50)
     NSI:SetUIFont(useBuiltinsCheckbox.label, "tiny", "")
 
@@ -375,6 +375,10 @@ local function BuildAuraTrackingUI(screen)
     listScroll:SetScrollChild(listChild)
 
     local entryRows, headerRows = {}, {}
+    local builtinGroups = { [NSI.AuraTrackingBuiltinGroup] = true, [NSI.AuraTrackingMatrixGroup] = true }
+    for _, definition in pairs(NSI.AuraTrackingBossBuiltins) do
+        if definition.group then builtinGroups[definition.group] = true end
+    end
 
     local function CreateEntryRow()
         local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
@@ -395,7 +399,8 @@ local function BuildAuraTrackingUI(screen)
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 4, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -34, 0)
         row.name:SetJustifyH("LEFT")
-        row.name:SetWordWrap(false)
+        row.name:SetWordWrap(true)
+        row.name:SetNonSpaceWrap(true)
 
         row.pinIcon = row:CreateTexture(nil, "OVERLAY")
         row.pinIcon:SetSize(12, 12)
@@ -428,16 +433,13 @@ local function BuildAuraTrackingUI(screen)
     local function CreateHeaderRow()
         local row = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
         row:SetSize(listChild:GetWidth(), lineHeight)
-        NSI.UI.Components.StyleRow(row, STYLE.selected_fill)
 
         row.arrow = row:CreateTexture(nil, "OVERLAY")
         row.arrow:SetSize(12, 12)
         row.arrow:SetPoint("LEFT", row, "LEFT", 4, 0)
-        NSI.UI.Style.PaintAccent(row.arrow, "SetVertexColor", 1)
 
         row.name = row:CreateFontString(nil, "OVERLAY")
         NSI:SetUIFont(row.name, "label")
-        NSI.UI.Style.PaintAccent(row.name, "SetTextColor", 1)
         row.name:SetPoint("LEFT", row, "LEFT", 20, 0)
         row.name:SetPoint("RIGHT", row, "RIGHT", -34, 0)
         row.name:SetJustifyH("LEFT")
@@ -453,14 +455,13 @@ local function BuildAuraTrackingUI(screen)
         return row
     end
 
-    -- Build the ordered display model: pinned first, then Built-in group, then
-    -- user groups, then ungrouped.
+    local groupPriority = { [NSI.AuraTrackingBuiltinGroup] = 1, ["Season 3"] = 2 }
     local function BuildListModel()
         local all = NSI:IterateAuraTrackingEntries()
         local search = string.lower(searchText or "")
-        local function passes(item)
+        local function passes(name)
             if search == "" then return true end
-            return string.find(string.lower(item.settings.Name or ""), search, 1, true) ~= nil
+            return string.find(string.lower(name or ""), search, 1, true) ~= nil
         end
 
         local pinned, ungrouped = {}, {}
@@ -471,12 +472,13 @@ local function BuildAuraTrackingUI(screen)
         end
 
         for _, item in ipairs(all) do
-            if passes(item) then
+            item.displayName = NSI:GetAuraTrackingDisplayName(item.settings)
+            if passes(item.displayName) or passes(item.settings.Name) then
                 if item.settings.pinned then
                     pinned[#pinned + 1] = item
                 elseif item.group and item.group ~= "" then
                     local groupEntries = pushGroup(item.group)
-                    item._groupIndex = #groupEntries + 1
+                    item.index = #groupEntries + 1
                     groupEntries[#groupEntries + 1] = item
                 else
                     ungrouped[#ungrouped + 1] = item
@@ -485,12 +487,7 @@ local function BuildAuraTrackingUI(screen)
         end
 
         for _, entries in pairs(groups) do
-            table.sort(entries, function(a, b)
-                local aOrder = a.settings.GroupOrder or math.huge
-                local bOrder = b.settings.GroupOrder or math.huge
-                if aOrder ~= bOrder then return aOrder < bOrder end
-                return a._groupIndex < b._groupIndex
-            end)
+            NSI:SortAuraTrackingGroupEntries(entries)
         end
 
         -- The Player Stats Display isn't a real aura-tracking entry, so it
@@ -498,14 +495,15 @@ local function BuildAuraTrackingUI(screen)
         -- Built-in group here so it still respects search and still forces
         -- the Built-in header to appear even if every real built-in is
         -- filtered out.
-        local statPasses = passes({ settings = { Name = NSI:Loc("Player Stats") } })
+        local statPasses = passes(NSI:Loc("Player Stats"))
         if statPasses then
             pushGroup(NSI.AuraTrackingBuiltinGroup)
         end
 
         table.sort(groupOrder, function(a, b)
-            if a == NSI.AuraTrackingBuiltinGroup then return true end
-            if b == NSI.AuraTrackingBuiltinGroup then return false end
+            local aPriority = groupPriority[a] or 3
+            local bPriority = groupPriority[b] or 3
+            if aPriority ~= bPriority then return aPriority < bPriority end
             return a < b
         end)
 
@@ -630,13 +628,14 @@ local function BuildAuraTrackingUI(screen)
     local function EntryContextMenu(item)
         local sk = item.settingsKey
         local s  = item.settings
+        local name = item.displayName or NSI:Loc("Unnamed")
         local bossBuiltin = NSI.AuraTrackingBossBuiltins[item.builtin]
         local items = {}
 
         items[#items + 1] = { type = "button", label = s.pinned and NSI:Loc("Unpin") or NSI:Loc("Pin to Top"),
             fnc = function() NSI:SetAuraTrackingPinned(sk, not s.pinned) end }
         items[#items + 1] = { type = "button", label = NSI:Loc("Export"), fnc = function()
-            ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingEntry(sk), string.format(NSI.UI.Style.Tint(NSI:Loc("Exporting Aura Tracking display: |cFF00FFFF%s|r")), s.Name or NSI:Loc("Unnamed")))
+            ShowAuraTrackingExportPopup(NSI:ExportAuraTrackingEntry(sk), string.format(NSI.UI.Style.Tint(NSI:Loc("Exporting Aura Tracking display: |cFF00FFFF%s|r")), name))
         end }
 
         if item.builtin then
@@ -680,7 +679,7 @@ local function BuildAuraTrackingUI(screen)
                 local sec = section
                 copySub[#copySub + 1] = { type = "button", label = NSI:Loc(sec), fnc = function()
                     NSI:CopyAuraTrackingSection(sk, sec)
-                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
+                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), name))
                 end }
             end
         end
@@ -712,18 +711,20 @@ local function BuildAuraTrackingUI(screen)
 
     RebuildList = function()
         local model = BuildListModel()
-        local entryIdx, headerIdx, slot = 0, 0, 0
+        local entryIdx, headerIdx, offset = 0, 0, 0
         for _, node in ipairs(model) do
-            slot = slot + 1
+            local row
             if node.kind == "header" then
                 headerIdx = headerIdx + 1
                 if not headerRows[headerIdx] then headerRows[headerIdx] = CreateHeaderRow() end
-                local row = headerRows[headerIdx]
+                row = headerRows[headerIdx]
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", 0, -(slot - 1) * lineHeight)
+                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", 0, -offset)
                 row:SetWidth(listChild:GetWidth())
                 row.arrow:SetTexture(node.collapsed and CHEVRON_DOWN or CHEVRON_UP)
-                row.name:SetText((node.group == NSI.AuraTrackingBuiltinGroup or node.group == NSI.AuraTrackingMatrixGroup) and NSI:Loc(node.group) or node.group)
+                local builtinGroup = builtinGroups[node.group]
+                NSI.UI.Components.StyleGroupHeader(row, row.name, builtinGroup)
+                row.name:SetText(builtinGroup and NSI:Loc(node.group) or node.group)
                 row.count:SetText("(" .. node.count .. ")")
                 row:Show()
                 local gname = node.group
@@ -734,10 +735,10 @@ local function BuildAuraTrackingUI(screen)
             elseif node.kind == "stat" then
                 entryIdx = entryIdx + 1
                 if not entryRows[entryIdx] then entryRows[entryIdx] = CreateEntryRow() end
-                local row    = entryRows[entryIdx]
+                row = entryRows[entryIdx]
                 local indent = node.indent and 14 or 0
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", indent, -(slot - 1) * lineHeight)
+                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", indent, -offset)
                 row:SetWidth(listChild:GetWidth() - indent)
                 row:Show()
 
@@ -772,11 +773,11 @@ local function BuildAuraTrackingUI(screen)
             else
                 entryIdx = entryIdx + 1
                 if not entryRows[entryIdx] then entryRows[entryIdx] = CreateEntryRow() end
-                local row    = entryRows[entryIdx]
+                row = entryRows[entryIdx]
                 local item   = node.item
                 local indent = node.indent and 14 or 0
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", indent, -(slot - 1) * lineHeight)
+                row:SetPoint("TOPLEFT", listChild, "TOPLEFT", indent, -offset)
                 row:SetWidth(listChild:GetWidth() - indent)
                 row:Show()
 
@@ -790,7 +791,7 @@ local function BuildAuraTrackingUI(screen)
 
                 row.icon:SetTexture(EntryIcon(item.settingsKey, settings))
                 row.icon:SetAlpha(willLoad and 1 or 0.35)
-                row.name:SetText(item.builtin and NSI:Loc(settings.Name or "Unnamed") or (settings.Name or NSI:Loc("Unnamed")))
+                row.name:SetText(item.displayName or NSI:Loc("Unnamed"))
                 row.name:SetTextColor(1, 1, 1, willLoad and (settings.enabled and 1 or 0.45) or 0.35)
                 row.pinIcon:SetShown(settings.pinned == true)
 
@@ -821,10 +822,14 @@ local function BuildAuraTrackingUI(screen)
                     SelectEntry(sk)
                 end)
             end
+            if node.kind ~= "header" then
+                row:SetHeight(math.max(lineHeight, math.ceil(row.name:GetStringHeight()) + 6))
+            end
+            offset = offset + row:GetHeight()
         end
         for i = entryIdx + 1, #entryRows do entryRows[i]:Hide() end
         for i = headerIdx + 1, #headerRows do headerRows[i]:Hide() end
-        listChild:SetHeight(math.max(slot * lineHeight, 1))
+        listChild:SetHeight(math.max(offset, 1))
     end
 
     -- ========================================================================
@@ -842,7 +847,7 @@ local function BuildAuraTrackingUI(screen)
     nameLbl:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, 0)
 
     nameEntry = CreateTextEntry(rightPanel, nil,
-        function() local s = selectedKey and NSI:GetAuraTrackingSettings(selectedKey); return s and s.Name or "" end,
+        function() local s = selectedKey and NSI:GetAuraTrackingSettings(selectedKey); return s and NSI:GetAuraTrackingDisplayName(s) or "" end,
         function(_, v) if selectedKey then NSI:SetAuraTrackingCustomName(selectedKey, v); RebuildList() end end,
         rightW - 340, 22, nil, nil, nil, "NSUIAuraTrackNameEntry")
     nameEntry:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, -14)
@@ -1005,7 +1010,9 @@ local function BuildAuraTrackingUI(screen)
         local attachmentGroup = attachmentGroups[s]
         local isAttached = attachmentGroup and attachmentGroup.settings ~= s
         local displayType = s.DisplayType or "Icon"
-        local isSingle = displayType == "Circle" or displayType == "Text"
+        local definition = NSI.AuraTrackingBossBuiltins[s.builtin]
+        local hasSpellLabels = definition and definition.spellLabels ~= nil
+        local isSingle = not hasSpellLabels and (displayType == "Circle" or displayType == "Text")
         s.DurationColor = s.DurationColor or {1, 1, 0.25, 1}
         s.DurationThresholdColor = s.DurationThresholdColor or {1, 0.25, 0.25, 1}
         local function add(d) defs[#defs + 1] = d end
@@ -1097,7 +1104,7 @@ local function BuildAuraTrackingUI(screen)
 
         add({ Type = "Label", text = "Layout", highlight = true })
         if isAttached then
-            add({ Type = "Label", text = string.format(NSI:Loc("Position and layout controlled by: %s"), attachmentGroup.settings.Name), height = 40 })
+            add({ Type = "Label", text = string.format(NSI:Loc("Position and layout controlled by: %s"), NSI:GetAuraTrackingDisplayName(attachmentGroup.settings)), height = 40 })
         end
         if key == "AuraMatrix" then
             add({ Type = "Checkbox", label = "Disable Target Tracking",
@@ -1125,9 +1132,11 @@ local function BuildAuraTrackingUI(screen)
                 get = function() return s.Zoom end, set = function(widget, v) s.Zoom = v; apply(key) end })
         end
         if not isSingle then
-            add({ Type = "Slider", label = "Max Auras", min = 1, max = 20, step = 1,
-                tooltip = tip("Max Auras", "Maximum number of auras to display"),
-                get = function() return s.Limit end, set = function(widget, v) s.Limit = v; apply(key) end })
+            if not hasSpellLabels then
+                add({ Type = "Slider", label = "Max Auras", min = 1, max = 20, step = 1,
+                    tooltip = tip("Max Auras", "Maximum number of auras to display"),
+                    get = function() return s.Limit end, set = function(widget, v) s.Limit = v; apply(key) end })
+            end
             add({ Type = "Slider", label = "Auras per Row/Column", min = 1, max = 20, step = 1,
                 tooltip = tip("Auras per Row/Column", "Maximum number of aura icons placed in each row or column before the grid grows in its Grid-Grow Direction."),
                 get = function() return s.AurasPerRowColumn or 20 end,
@@ -1158,9 +1167,11 @@ local function BuildAuraTrackingUI(screen)
                     get = function() return s.MultiTankYOffset ~= nil and s.MultiTankYOffset or s.Height end, set = function(_, v) s.MultiTankYOffset = v; apply(key) end })
             end
         end
-        add({ Type = "Dropdown", label = "Sort Order", values = SORT_MODES,
-            tooltip = tip("Sort Order", "Default uses Blizzard's aura order, which usually follows application order and uses the aura instance ID as a final tie-breaker. Long Duration first shows the longest remaining aura first. Short Duration first shows the shortest remaining aura first. Aura Instance ID sorts only by aura instance ID."),
-            get = function() return s.SortMode or "AuraInstanceID" end, set = function(_, v) s.SortMode = v or "AuraInstanceID"; apply(key) end })
+        if not hasSpellLabels then
+            add({ Type = "Dropdown", label = "Sort Order", values = SORT_MODES,
+                tooltip = tip("Sort Order", "Default uses Blizzard's aura order, which usually follows application order and uses the aura instance ID as a final tie-breaker. Long Duration first shows the longest remaining aura first. Short Duration first shows the shortest remaining aura first. Aura Instance ID sorts only by aura instance ID."),
+                get = function() return s.SortMode or "AuraInstanceID" end, set = function(_, v) s.SortMode = v or "AuraInstanceID"; apply(key) end })
+        end
 
         if displayType == "Icon" or displayType == "Bar" then
             add({ Type = "Label", text = "Border", highlight = true })
@@ -2294,7 +2305,7 @@ local function BuildAuraTrackingUI(screen)
         local settings = key and NSI:GetAuraTrackingSettings(key)
         if not settings then StopAutoPreview(key); SetSelectedKey(nil); rightPanel:Hide(); RebuildList(); return end
         rightPanel:Show()
-        nameEntry:SetValue(settings.builtin and NSI:Loc(settings.Name or "") or (settings.Name or ""))
+        nameEntry:SetValue(NSI:GetAuraTrackingDisplayName(settings) or "")
         local nameEditable = not settings.builtin or NSI.AuraTrackingBossBuiltins[settings.builtin] ~= nil
         nameEntry.editBox:SetEnabled(nameEditable)
         nameEntry.editBox:SetAlpha(nameEditable and 1 or 0.5)

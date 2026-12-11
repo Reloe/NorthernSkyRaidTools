@@ -116,6 +116,12 @@ local function BuildAuraGlowsUI(screen)
     local searchText = ""
     local activeTab = "Display"
     local listRows, headerRows = {}, {}
+    local defaultSettingsGroup = {}
+    local groupPriority = { [defaultSettingsGroup] = 0, ["Season 3"] = 1, [""] = 3 }
+    local builtinGroups = {}
+    for _, definition in pairs(NSI.AuraGlowBuiltins) do
+        if definition.group then builtinGroups[definition.group] = true end
+    end
     local tabScroll = {}
     local tabHost = {}   -- tab -> WidgetHost (cached widget layouts, see Components)
     local tabScrollKey = {}   -- tab -> glow key the scroll position belongs to
@@ -273,7 +279,7 @@ local function BuildAuraGlowsUI(screen)
             settings = NSI:GetAuraGlowSettings(NSI.AuraGlowDefaultSettingsKey),
             builtin = false,
             defaultSettings = true,
-            group = "",
+            group = defaultSettingsGroup,
         }
         local grouped, groupOrder = {}, {}
         local search = string.lower(searchText)
@@ -306,8 +312,9 @@ local function BuildAuraGlowsUI(screen)
         end
         table.sort(groupOrder, function(a, b)
             if a == b then return false end
-            if a == "" then return true end
-            if b == "" then return false end
+            local aPriority = groupPriority[a] or 2
+            local bPriority = groupPriority[b] or 2
+            if aPriority ~= bPriority then return aPriority < bPriority end
             local aSeason = tonumber(a:match("^Season (%d+)$"))
             local bSeason = tonumber(b:match("^Season (%d+)$"))
             if aSeason and bSeason then
@@ -318,36 +325,39 @@ local function BuildAuraGlowsUI(screen)
             return a < b
         end)
         table.sort(grouped[""] or {}, function(a, b)
-            if a.defaultSettings then return true end
-            if b.defaultSettings then return false end
             return a.settings.Name < b.settings.Name
         end)
         for _, row in ipairs(listRows) do row:Hide() end
         for _, row in ipairs(headerRows) do row:Hide() end
         local rowIndex, headerIndex, offset = 0, 0, 0
         for _, group in ipairs(groupOrder) do
-            if group ~= "" then
+            local hasHeader = group ~= "" and group ~= defaultSettingsGroup
+            local collapsed = hasHeader and NSI:GetAuraGlowGroupCollapsed(group)
+            if hasHeader then
                 headerIndex = headerIndex + 1
                 local header = headerRows[headerIndex]
                 if not header then
                     header = NSI.UI.Pixel.CreateBoxFrame("Button", nil, listChild)
                     header:SetSize(listChild:GetWidth(), 22)
-                    NSI.UI.Components.StyleRow(header, STYLE.selected_fill)
                     header.arrow = header:CreateTexture(nil, "OVERLAY")
                     header.arrow:SetSize(12, 12)
                     header.arrow:SetPoint("LEFT", header, "LEFT", 4, 0)
-                    NSI.UI.Style.PaintAccent(header.arrow, "SetVertexColor", 1)
                     header.label = header:CreateFontString(nil, "OVERLAY")
                     NSI:SetUIFont(header.label, "small")
-                    NSI.UI.Style.PaintAccent(header.label, "SetTextColor", 1)
                     header.label:SetPoint("LEFT", header, "LEFT", 20, 0)
                     header.count = header:CreateFontString(nil, "OVERLAY")
                     NSI:SetUIFont(header.count, "small", "")
                     header.count:SetPoint("RIGHT", header, "RIGHT", -4, 0)
                     headerRows[headerIndex] = header
                 end
-                local collapsed = NSI:GetAuraGlowGroupCollapsed(group)
-                header:ClearAllPoints(); header:SetPoint("TOPLEFT", listChild, "TOPLEFT", 0, -offset); header.label:SetText(NSI:Loc(group)); header.count:SetText("(" .. #grouped[group] .. ")"); header.arrow:SetTexture(collapsed and ChevronDown or ChevronUp); header:Show(); offset = offset + 22
+                NSI.UI.Components.StyleGroupHeader(header, header.label, builtinGroups[group])
+                header:ClearAllPoints()
+                header:SetPoint("TOPLEFT", listChild, "TOPLEFT", 0, -offset)
+                header.label:SetText(NSI:Loc(group))
+                header.count:SetText("(" .. #grouped[group] .. ")")
+                header.arrow:SetTexture(collapsed and ChevronDown or ChevronUp)
+                header:Show()
+                offset = offset + 22
                 local groupName = group
                 header:SetScript("OnMouseDown", function(_, button)
                     if button == "RightButton" then
@@ -358,7 +368,7 @@ local function BuildAuraGlowsUI(screen)
                     end
                 end)
             end
-            if not NSI:GetAuraGlowGroupCollapsed(group) then for _, entry in ipairs(grouped[group]) do
+            if not collapsed then for _, entry in ipairs(grouped[group]) do
                 rowIndex = rowIndex + 1
                 local row = listRows[rowIndex]
             if not row then
@@ -390,7 +400,7 @@ local function BuildAuraGlowsUI(screen)
                 listRows[rowIndex] = row
             end
             row:ClearAllPoints()
-            local indent = group ~= "" and 14 or 0
+            local indent = hasHeader and 14 or 0
             row:SetPoint("TOPLEFT", listChild, "TOPLEFT", indent, -offset)
             row:SetWidth(listChild:GetWidth() - indent)
             row.entry = entry

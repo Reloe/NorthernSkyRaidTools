@@ -145,7 +145,6 @@ NSI.AuraSoundCategories = {
         {key = 3541, entries = { -- Keth'rezar, Oblivion's Grasp
             {spellID = 1305273, sound = "Orb"}, -- Writhing Madness
             {spellID = 1305273, sound = "Orb", eventType = "stackGain"}, -- Writhing Madness
-            {spellID = 1308109, sound = "Targeted"}, -- Phantasmal Oblivion
         }},
         {key = 3542, entries = { -- Forgewatcher Eccutus
             {spellID = 1321121, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
@@ -153,15 +152,16 @@ NSI.AuraSoundCategories = {
             {spellID = 1326795, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
             {spellID = 1326797, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
             {spellID = 1323845, sound = "Beam"}, -- Energy Beam
-            {spellID = 1323845, sound = "Beam", eventType = "stackGain", throttleSeconds = 5}, -- Energy Beam
         }},
         {key = 3543, entries = { -- Vixilath
+            {spellID = 1307527, sound = "Taunt", unit = "cotank"}, -- Umbral Formation
             {spellID = 1307527, sound = "Pillar"}, -- Umbral Formation
             {spellID = 1324208, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324212, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324214, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1324218, sound = "Pillar"}, -- Unstable Energy
             {spellID = 1308158, sound = "Targeted"}, -- Cosmic Collision
+            {spellID = 1308611, sound = "Boss Buffed", unit = "boss1"}, -- Aegisguard Canister
             {spellID = 1308611, sound = "Safe"}, -- Aegisguard Canister
         }},
         {key = 3545, entries = { -- Gemellus Prime

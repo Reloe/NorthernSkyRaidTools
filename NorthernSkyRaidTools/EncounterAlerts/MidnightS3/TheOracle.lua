@@ -81,7 +81,7 @@ NSI:RegisterBuiltinAuraTracking("TheOracleUmbralCollapse", {
         CustomTexts = {
             {Enabled = true, Text = NSI:Loc("Dispel Debuff"), FontSize = 32, Color = UmbralCollapseColor, Anchor = "CENTER", relativeTo = "CENTER"},
         },
-        loadConditions = {Roles = {HEALER = true}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[16] = true}},
+        loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[16] = true}},
     },
 })
 

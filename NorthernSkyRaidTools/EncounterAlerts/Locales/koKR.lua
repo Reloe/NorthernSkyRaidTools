@@ -11,9 +11,11 @@ L[3540] = {
     ["TankHit"] = {text = "탱커 공격", name = "뼈분쇄 격돌", group = "아제모스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
     ["Pool"] = {text = "바닥 유도", name = "대지파쇄 발구르기", group = "아제모스"},
+    -- ["AoE"] = {text = "AoE", name = "Earthfracture Stomp (AoE)", group = "Azhemoth"},
     ["Debuffs"] = {text = "디버프", name = "쐐기 분출", group = "아제모스"},
     ["CrystalSpawn"] = {text = "수정", name = "수정 투척 (생성)", group = "아제모스"},
     ["CrystalShoot"] = {text = "선 나옴", name = "수정 투척 (발사)", group = "아제모스"},
+    -- ["CrystallineTremor"] = {text = "AoE", name = "Crystalline Tremor", group = "Azhemoth"},
     ["Dodge"] = {text = "피하기", name = "수정 반동", group = "아제모스"},
     ["GetSafe"] = {text = "안전", name = "Shattering Descent", group = "아제모스"},
 }
@@ -25,12 +27,14 @@ L[3541] = {
     ["SecondTankSoak"] = {text = "강타", name = "심연의 영역 (2번 탱커 맞기)", group = "케스레자르"},
     ["AddSpawns"] = {text = "쫄 등장", name = "실체 없는 메아리", group = "케스레자르"},
     ["Lines"] = {text = "선 나옴", name = "실체 없는 망각", group = "케스레자르"},
+    -- ["LinesTargeted"] = {text = "Targeted", name = "Phantasmal Oblivion (Targeted)", group = "Keth'rezar"},
     ["TankSoak"] = {text = "강타", name = "Abyssal Assault (2페)", group = "케스레자르"},
 }
 L[3542] = {
     ["Frontal"] = {text = "전방스킬", name = "신념의 망치", group = "가열로지기 에쿠투스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "가열로지기 에쿠투스"},
     ["Debuffs"] = {text = "행렬", name = "티탄 행렬", group = "가열로지기 에쿠투스"},
+    -- ["MatrixTargeted"] = {text = "Drop Matrix", name = "Titanic Matrices (Targeted)", group = "Forgewatcher Eccutus"},
     ["Blades"] = {text = "칼날", name = "중력 칼날", group = "가열로지기 에쿠투스"},
     ["Arrows"] = {text = "화살", name = "별자리 화살", group = "가열로지기 에쿠투스"},
     ["ArrowsTargeted"] = {text = "대상 잡힘", name = "별자리 화살 (대상)", group = "가열로지기 에쿠투스"},
@@ -39,6 +43,8 @@ L[3542] = {
     ["DmgAmp"] = {text = "곧 약화됨", name = "프로토콜: 제련 명령", group = "가열로지기 에쿠투스"},
     ["DmgAmpTimer"] = {text = "약화", name = "프로토콜: 제련 명령 시간", group = "가열로지기 에쿠투스"},
     ["Lines"] = {text = "선 나옴", name = "Containment Field", group = "가열로지기 에쿠투스"},
+    -- ["Soak"] = {text = "Soak", name = "Stellar Reordering", group = "Forgewatcher Eccutus"},
+    -- ["LensFlare"] = {text = "Lens Flare", name = "Lens Flare", group = "Forgewatcher Eccutus"},
 }
 L[3543] = {
     ["TankHit"] = {text = "탱커 공격", name = "공허발톱 격돌", group = "빅실라스"},
@@ -47,6 +53,8 @@ L[3543] = {
     ["Debuffs"] = {text = "기둥", name = "불안정한 마력", group = "빅실라스"},
     ["Soak"] = {text = "스킬 맞기", name = "Cosmic Collision", group = "빅실라스"},
     ["CannonReady"] = {text = "대포", name = "대포 조준!", group = "빅실라스"},
+    -- ["OracleSpawnRight"] = {text = "Oracle Right", name = "Oracle Spawn (Right)", group = "Vixilath"},
+    -- ["OracleSpawnLeft"] = {text = "Oracle Left", name = "Oracle Spawn (Left)", group = "Vixilath"},
 }
 L[3545] = {
     ["CosmicRip"] = {text = "산개", name = "우주의 틈", group = "제멜루스 본체"},

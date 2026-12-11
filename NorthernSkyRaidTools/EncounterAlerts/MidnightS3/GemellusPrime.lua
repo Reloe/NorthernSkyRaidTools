@@ -29,12 +29,13 @@ NSI:RegisterBuiltinAuraGlow("GemellusPsychicSear", {
 })
 
 NSI:RegisterBuiltinAuraTracking("GemellusPsychicSear", {
-    name = NSI:Loc("Gemellus Prime Psychic Sear"),
+    name = NSI:Loc("Gemellus Prime: Psychic Sear"),
     encounterID = encID,
     group = "Season 3",
     defaults = {
         DisplayType = "Circle",
         CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
+        ShowBackgroundRing = true,
         Width = 200,
         Height = 200,
         Anchor = "CENTER",

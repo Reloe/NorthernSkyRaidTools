@@ -116,6 +116,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "PLAYER_ENTERING_WORLD" then
         local IsLogin, IsReload = ...
         C_Timer.After(0.01, function()
+            if not IsLogin and not IsReload and not self.GroupUpdateTimer and self:IsForever() then
+                local tank = self.AuraTrackingState and self.AuraTrackingState.Tank
+                if (tank and tank.active or false) ~= self:ShouldTrackCoTank() then self:InitAuraSystem() end
+            end
             local diff = self:DifficultyCheck({14, 15, 16})
             if not diff then self:HideAllReminders(true) end
             if self.LoadedProfile then
