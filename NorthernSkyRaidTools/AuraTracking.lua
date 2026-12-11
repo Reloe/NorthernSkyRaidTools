@@ -1,5 +1,6 @@
 local _, NSI = ...
 local HasHideOnPartyFramesFilter = NSI:IsMidnightSeason3()
+local CoTankRaidDifficulties = NSI:IsForever() and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
 local AuraTrackingFilters = {
     "HARMFUL",
 }
@@ -3811,6 +3812,11 @@ function NSI:UpdateAuraTrackingEncounterVisibility(allowRestrictedLayout)
     self:RefreshAuraMatrixVisibility()
 end
 
+function NSI:ShouldTrackCoTank()
+    if not NSRT.AuraTrackingSettings.Tank.enabled or not self:DifficultyCheck(CoTankRaidDifficulties) then return false end
+    return UnitGroupRolesAssigned("player") == "TANK"
+end
+
 local function InitAuraTrackingTankSet(self, settings, firstKey, reconfigureButtons)
     local firstTankState
     for index, tankUnit in ipairs(self:GetCoTankUnits()) do
@@ -3921,7 +3927,7 @@ local function BuildAuraTracking(self, reconfigureButtons)
         end
     end
 
-    if self:DifficultyCheck({14, 15, 16}) and UnitGroupRolesAssigned("player") == "TANK" then
+    if self:ShouldTrackCoTank() then
         InitAuraTrackingTankSet(self, NSRT.AuraTrackingSettings.Tank, "Tank", reconfigureButtons)
     end
 
