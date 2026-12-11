@@ -88,9 +88,14 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert(data)
 
     local gravityPulses = {
-        {suffix = "", nameSuffix = "", leadTime = 8, times = {23.9, 70.2, 142.3, 189.0, 248.7, 350.4}},
+        {suffix = "", nameSuffix = "", leadTime = 8,
+            times = {
+                23.9, 33.9, 70.2, 92.4, 142.3, 146.2, 151.5, 189.0,
+                240.9, 246.4, 248.7, 292.9, 304.9, 350.4, 395.5, 446.6, 492.7,
+            },
+        },
         -- boss2 can appear less than eight seconds before the transition push.
-        {suffix = "Transition", nameSuffix = " (Transition)", leadTime = 6, times = {109.3, 210.9, 313.9}, condition = transitionCondition},
+        {suffix = "Transition", nameSuffix = " (Transition)", leadTime = 6, times = {109.3, 141.4, 210.9, 313.9}, condition = transitionCondition},
     }
     local channelDuration = 2
     for _, pulse in ipairs(gravityPulses) do
