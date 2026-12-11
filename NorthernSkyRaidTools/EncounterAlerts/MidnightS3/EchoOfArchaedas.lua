@@ -134,7 +134,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {group = phaseOneGroup, internalID = "CorruptedCustodian", name = "Corrupted Custodian", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 4, spellID = 1326117,
         phaseTimers = {
             [15] = {[1] = {213.3, 221.3, 229.3, 237.3}},
-            [16] = {[1.5] = {15.8, 23.8, 31.8}},
+            [16] = {[1.5] = {10.05, 18.05, 26.05}},
         },
     }
     self:AddEncounterAlert(data)
