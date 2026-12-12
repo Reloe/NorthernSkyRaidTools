@@ -308,9 +308,9 @@ function NSI:CreateAuraTrackingSettingsDefaults(overrides)
     return settings
 end
 
-function NSI:EvaluateAuraTrackingLoad(settings, ignoreEncounter)
+function NSI:EvaluateAuraTrackingLoad(settings, ignoreEncounter, ignoreActivity)
     local definition = settings.builtin and self.AuraTrackingBossBuiltins[settings.builtin]
-    if not ignoreEncounter and definition and definition.isActive and not definition.isActive(self) then return false end
+    if not ignoreEncounter and not ignoreActivity and definition and definition.isActive and not definition.isActive(self) then return false end
     local conditions = settings.loadConditions
     local encounters = conditions and conditions.EncounterIDs
     local ignoreDifficulty = ignoreEncounter or not encounters or not next(encounters)
@@ -373,6 +373,10 @@ function NSI:CreateBuiltinAuraTrackingSettings(key)
     settings.Name = settings.Name or definition.name or key
     settings.group = settings.group or definition.group
     settings.builtin = key
+    if definition.defaultAttachTo then
+        local parent = self:GetAuraTrackingSettings(definition.defaultAttachTo)
+        if parent and parent.Name then settings.AttachTo = parent.Name end
+    end
     self:ApplyBuiltinAuraTrackingSettings(settings)
     return settings
 end
@@ -1416,7 +1420,9 @@ function NSI:GetAuraTrackingAttachmentGroups()
     for index, entry in ipairs(entries) do
         if entry.settingsKey ~= "AuraMatrix" then
             local parent = entriesByName[entry.settings.AttachTo]
-            if parent then
+            local definition = self.AuraTrackingBossBuiltins[entry.settings.builtin]
+            local requireEnabled = definition and definition.attachToEnabledOnly
+            if parent and (not requireEnabled or (entry.settings.enabled and parent.settings.enabled)) then
                 parents[entry] = parent
                 children[parent] = children[parent] or {}
                 children[parent][#children[parent] + 1] = entry
@@ -3286,8 +3292,7 @@ end
 local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureButtons, unitSetKey, matrixRow, sourceSettings)
     coroutine.yield()
     if not unit or not settings or not settings.enabled then return end
-    local loadMatches = self:EvaluateAuraTrackingLoad(settings)
-    if not loadMatches then return end
+    if not self:EvaluateAuraTrackingLoad(settings, false, true) then return end
     sourceSettings = sourceSettings or settings
     local attachmentGroup = self.AuraTrackingAttachmentGroupsBySettings[sourceSettings]
     local layoutSettings = attachmentGroup and attachmentGroup.settings or settings
@@ -3331,6 +3336,7 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
     reconfigureButtons = reconfigureButtons or state.buttonSettingsDirty or state.settings ~= settings
     if not state.container then
         state.container = CreateFrame("AuraContainer", nil, self.NSRTFrame, "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate")
+        state.container:SetEnabled(false)
         state.buttonRegions = {}
     end
     state.buttonRegions = state.buttonRegions or {}
@@ -3688,7 +3694,8 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
     end
 
     local playerVehicleDisabled = unit == "player" and (self.AuraTrackingPlayerVehicleDisabled or UnitHasVehicleUI("player"))
-    local shouldShow = loadMatches and not playerVehicleDisabled
+    local shouldShow = not playerVehicleDisabled
+        and (not state.definition or not state.definition.isActive or state.definition.isActive(self))
     if matrixRow and unit == "target" then
         shouldShow = shouldShow and not settings.DisableTargetTracking and UnitCanAssist("player", unit, true, true)
     end
@@ -3898,7 +3905,8 @@ local function BuildAuraTracking(self, reconfigureButtons)
     local rosterRefreshStates = {}
     local tracksPlayer = false
     for index, settings in ipairs(NSRT.AuraTrackingSettings.Custom or {}) do
-        if settings.enabled and self:EvaluateAuraTrackingLoad(settings) then
+        -- Prepare phase-gated trackers at pull so a phase change can just toggle visibility.
+        if settings.enabled and self:EvaluateAuraTrackingLoad(settings, false, true) then
             coroutine.yield()
             local key = "Custom" .. index
             local units, needsRosterUpdate = ResolveAuraTrackingUnits(self, settings)
@@ -4205,6 +4213,7 @@ local function BuildAuraTrackingPreviewEntries(settings, key, fallbackTexture)
     local spellLabels = definition and definition.spellLabels
     local previewData = GetAuraTrackingPreviewData(key)
     local spellIDs = spellLabels and settings.SpellIDs
+        or (definition and definition.previewSpellIDs)
         or (previewData and previewData.previewSpellIDs or GetAuraTrackingSpellIDs(settings, key))
     local limit = math.min(spellLabels and #spellIDs or GetAuraTrackingDisplayLimit(settings), 20)
     if not spellLabels then

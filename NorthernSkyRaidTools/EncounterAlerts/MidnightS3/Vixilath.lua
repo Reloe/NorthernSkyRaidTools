@@ -1,7 +1,6 @@
 local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
--- Vixilath
 local encID = 3543
 
 NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
@@ -31,6 +30,7 @@ local bossBuffedSettings = NSI:CreateAuraTrackingSettingsDefaults({
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308611}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
     Width = 100, Height = 100, Anchor = "CENTER", relativeTo = "CENTER", xOffset = -200, yOffset = 200,
+    DurationFontSize = 22,
     loadConditions = {Roles = {TANK = true}, Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = {}, Difficulties = {}},
 })
 bossBuffedSettings.CustomTexts[2].Enabled = true
@@ -39,21 +39,25 @@ bossBuffedSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathBossBuffed", {
     name = NSI:Loc("Vixilath: Aegisguard Canister"),
     encounterID = encID, group = "Season 3", defaults = bossBuffedSettings,
+    defaultAttachTo = "Player",
+    attachToEnabledOnly = true,
 })
 
 local dmgAmpSettings = NSI:CreateAuraTrackingSettingsDefaults({
-    DisplayType = "Bar", BarShowIcon = false,
+    DisplayType = "Icon", HideStackText = true,
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308577}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
-    Width = 360, Height = 54, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
-    DurationColor = {1, 1, 1, 1}, DurationFontSize = 20, DurationAnchorPoint = "RIGHT", DurationXOffset = -4,
+    Anchor = "CENTER", relativeTo = "CENTER", xOffset = 200, yOffset = 200,
+    DurationColor = {1, 1, 1, 1}, DurationFontSize = 22,
 })
-dmgAmpSettings.CustomTexts[1].Enabled = true
-dmgAmpSettings.CustomTexts[1].Text = NSI:Loc("Dmg amp")
-dmgAmpSettings.CustomTexts[1].FontSize = 20
+dmgAmpSettings.CustomTexts[2].Enabled = true
+dmgAmpSettings.CustomTexts[2].Text = NSI:Loc("Dmg amp")
+dmgAmpSettings.CustomTexts[2].YOffset = 4
 NSI:RegisterBuiltinAuraTracking("VixilathDmgAmp", {
     name = NSI:Loc("Vixilath: Colossal Titanshell"),
     encounterID = encID, group = "Season 3", defaults = dmgAmpSettings,
+    defaultAttachTo = "Player",
+    attachToEnabledOnly = true,
 })
 
 local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
@@ -134,7 +138,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
 
-    local data = {group = "Vixilath", internalID = "TankHit", name = "Voidclaw Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "TankHit", name = "Voidclaw Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -144,10 +148,9 @@ NSI.InitializeAlerts[encID] = function(self)
             [15] = {[1] = {9.2, 29.1, 67.3, 86.7, 106.6, 126.8, 146.7, 168.7, 188.6, 229.3, 248.8, 275.9, 295.8, 316.0, 336.1, 356.8, 376.9, 417.3, 439.3}},
             [16] = {[1] = {9.2, 28.6, 66.4, 85.8, 105.2, 125.9, 145.3, 164.7, 184.2, 204.5, 242.5, 262.3, 281.7, 301.6, 321.0, 340.5, 360.0, 397.6, 417.0, 436.4}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = false, TTSTimer = 0, dur = 3,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = false, TTSTimer = 0, dur = 3,
         textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
         isConditional = {
             text = "This Alert only shows if you do not have threat on boss1.",
@@ -157,51 +160,44 @@ NSI.InitializeAlerts[encID] = function(self)
             [15] = {[1] = {9.7, 29.6, 67.8, 87.2, 107.1, 127.3, 147.2, 169.2, 189.1, 229.8, 249.3, 276.4, 296.3, 316.5, 336.6, 357.3, 377.4, 417.8, 439.8}},
             [16] = {[1] = {9.7, 29.1, 66.9, 86.3, 105.7, 126.4, 145.8, 165.2, 184.7, 205.0, 243.0, 262.8, 282.2, 302.1, 321.5, 341.0, 360.5, 398.1, 417.5, 436.9}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "Beam", name = "Omega Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1308392,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "Beam", name = "Omega Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1308392,
         textColors = {1, 0, 0, 1},
         phaseTimers = {
             [15] = {[1] = {47.1, 215.5, 386.4}},
             [16] = {[1] = {46.6, 215.5, 384.0}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "Debuffs", name = "Unstable Energy", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "Debuffs", name = "Unstable Energy", text = "Pillars", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307616,
         phaseTimers = {
             [15] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},
             [16] = {[1] = {6.6, 62.5, 100.1, 137.8, 175.5, 231.4, 271.8, 309.9, 347.6, 403.4}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "Soak", name = "Cosmic Collision", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1308158,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "Soak", name = "Cosmic Collision", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1308158,
         phaseTimers = {
             [15] = {[1] = {29.9, 90.3, 132.9, 174.7, 235.4, 279.2, 321.3, 362.9, 423.5}},
             [16] = {[1] = {29.8, 89.4, 131.9, 174.5, 235.2, 276.9, 319.8, 362.4, 423.1}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "CannonReady", name = "Cannon Primed!", text = "Cannon", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308560,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "CannonReady", name = "Cannon Primed!", text = "Cannon", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308560,
         phaseTimers = {
             [15] = {[1] = {19.8, 96.5, 184.6, 264.3, 355.3, 435.3}},
             [16] = {[1] = {19.1, 95.7, 184.4, 263.7, 352.9, 433.0}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "OracleSpawnRight", name = "Oracle Spawn (Right)", text = "Oracle Right", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1327373,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "OracleSpawnRight", name = "Oracle Spawn (Right)", text = "Oracle Right", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1327373,
         difficulties = {16}, isSpecialDisplay = true,
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Vixilath", internalID = "OracleSpawnLeft", name = "Oracle Spawn (Left)", text = "Oracle Left", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1327373,
+    self:AddEncounterAlert({group = "Vixilath", internalID = "OracleSpawnLeft", name = "Oracle Spawn (Left)", text = "Oracle Left", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1327373,
         difficulties = {16}, isSpecialDisplay = true,
-    }
-    self:AddEncounterAlert(data)
+    })
 end
 
 NSI.EncounterAlertStart[encID] = function(self)

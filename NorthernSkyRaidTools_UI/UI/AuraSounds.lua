@@ -207,7 +207,8 @@ local function GetAuraSoundEntryInfo(entry)
     local eventType = type(entry) == "table" and entry.eventType or "applied"
     local entryKey = type(entry) == "table" and entry.key or NSI:GetAuraSoundKey(spellID, unit, eventType)
     local defaultSound = type(entry) == "table" and entry.sound or NSI:GetAuraSoundDefault(spellID)
-    return entryKey, spellID, defaultSound, unit, eventType
+    local defaultThrottleSeconds = type(entry) == "table" and entry.throttleSeconds or nil
+    return entryKey, spellID, defaultSound, unit, eventType, defaultThrottleSeconds
 end
 
 local function PrepareAuraSoundData(screen)
@@ -219,7 +220,7 @@ local function PrepareAuraSoundData(screen)
         for _, entry in ipairs(category.entries or {}) do
             local rawSpellID = tonumber(type(entry) == "table" and entry.spellID or entry)
             if rawSpellID then
-                local entryKey, spellID, defaultSound, defaultUnit, defaultEventType = GetAuraSoundEntryInfo(entry)
+                local entryKey, spellID, defaultSound, defaultUnit, defaultEventType, defaultThrottleSeconds = GetAuraSoundEntryInfo(entry)
                 if entryKey then
                     local saved = NSRT.AuraSounds[entryKey]
                     local unit = type(saved) == "table" and saved.unit or defaultUnit or "player"
@@ -240,8 +241,9 @@ local function PrepareAuraSoundData(screen)
                         unit = unit,
                         eventType = eventType,
                         sound = StripSoundColor(sound),
-                        throttleSeconds = type(saved) == "table" and saved.throttleSeconds or nil,
+                        throttleSeconds = type(saved) == "table" and (saved.throttleSeconds or 1) or defaultThrottleSeconds,
                         defaultSound = StripSoundColor(defaultSound),
+                        defaultThrottleSeconds = defaultThrottleSeconds,
                         isDefault = defaultSound ~= nil,
                         edited = type(saved) == "table" and saved.edited,
                         deleted = type(saved) == "table" and saved.edited and not saved.sound,
@@ -307,14 +309,14 @@ local function BuildAuraSoundsUI(parent)
     local firstCategory = GetAuraSoundCategories(screen.categoryType)[1]
     screen.categoryKey = firstCategory and firstCategory.key
 
-    local function ResetSpellToDefault(entryKey, spellID, defaultSound, unit, eventType)
+    local function ResetSpellToDefault(entryKey, spellID, defaultSound, unit, eventType, defaultThrottleSeconds)
         if not spellID then return end
         NSRT.AuraSounds[entryKey] = nil
         local enabled = NSRT.AuraSounds.UseDefaultRaidAuraSounds
         if screen.categoryType == "Dungeons" then
             enabled = NSRT.AuraSounds.UseDefaultDungeonAuraSounds
         end
-        NSI:AddAuraSound(spellID, enabled and defaultSound or nil, entryKey, unit or "player", eventType or "applied")
+        NSI:AddAuraSound(spellID, enabled and defaultSound or nil, entryKey, unit or "player", eventType or "applied", defaultThrottleSeconds)
     end
 
     local function DeleteAuraSound(entryKey, spellID, defaultSound, unit, eventType)
@@ -335,10 +337,10 @@ local function BuildAuraSoundsUI(parent)
             for _, entry in ipairs(category.entries or {}) do
                 local rawSpellID = tonumber(type(entry) == "table" and entry.spellID or entry)
                 if rawSpellID then
-                    local entryKey, spellID, defaultSound, unit, eventType = GetAuraSoundEntryInfo(entry)
+                    local entryKey, spellID, defaultSound, unit, eventType, defaultThrottleSeconds = GetAuraSoundEntryInfo(entry)
                     if spellID then
                         categoryDefaults[entryKey] = true
-                        ResetSpellToDefault(entryKey, spellID, defaultSound, unit, eventType)
+                        ResetSpellToDefault(entryKey, spellID, defaultSound, unit, eventType, defaultThrottleSeconds)
                     end
                 end
             end
@@ -1102,7 +1104,7 @@ local function BuildAuraSoundsUI(parent)
         row.resetButton:SetScript("OnClick", function()
             local entry = row.entry
             if not entry then return end
-            ResetSpellToDefault(entry.key, entry.spellID, entry.defaultSound, entry.unit, entry.eventType)
+            ResetSpellToDefault(entry.key, entry.spellID, entry.defaultSound, entry.unit, entry.eventType, entry.defaultThrottleSeconds)
             RefreshAuraScrollbox()
         end)
         row.resetButton:SetScript("OnEnter", function(self)

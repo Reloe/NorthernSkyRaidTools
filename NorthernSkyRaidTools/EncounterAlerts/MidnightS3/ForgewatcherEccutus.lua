@@ -1,7 +1,6 @@
 local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
--- Forgewatcher Eccutus
 local encID = 3542
 local MatrixTime = 13.0
 local ForgeOrderWarningTime = 111
@@ -42,7 +41,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Frontal", name = "Hammer of Conviction", text = "Frontal", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319247,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Frontal", name = "Hammer of Conviction", text = "Frontal", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319247,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you are not a tank or have threat on boss1.",
@@ -52,10 +51,9 @@ NSI.InitializeAlerts[encID] = function(self)
             [15] = {[1] = {44.0, 74.0}, [2] = {44.0, 74.0}, [3] = {44.0, 74.0}},
             [16] = {[1] = {44.0, 74.0}, [2] = {44.0, 74.0}, [3] = {44.0, 74.0}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
         textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
         isConditional = {
             text = "This Alert only shows if you do not have threat on boss1.",
@@ -65,59 +63,50 @@ NSI.InitializeAlerts[encID] = function(self)
             [15] = {[1] = {44.5, 74.5}, [2] = {44.5, 74.5}, [3] = {44.5, 74.5}},
             [16] = {[1] = {44.5, 74.5}, [2] = {44.5, 74.5}, [3] = {44.5, 74.5}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Debuffs", name = "Titanic Matrices", text = "Matrices", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323408,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Debuffs", name = "Titanic Matrices", text = "Matrices", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323408,
         -- The player debuff applies during the cast and is absent from the combat log.
         phaseTimers = {
             [15] = {[1] = {MatrixTime}, [2] = {MatrixTime}, [3] = {MatrixTime}},
             [16] = {[1] = {MatrixTime}, [2] = {MatrixTime}, [3] = {MatrixTime}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5,
         difficulties = {15, 16}, phases = {1, 1.5, 2, 2.5, 3, 3.5}, isSpecialDisplay = true,
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Blades", name = "Alignment Blade", text = "Blades", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1334330,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Blades", name = "Alignment Blade", text = "Blades", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1334330,
         phaseTimers = {
             [15] = {[1] = {20.0, 50.0, 78.0}},
             [16] = {[1] = {20.0, 50.0, 78.0}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Arrows", name = "Constellating Arrow", text = "Arrows", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321081,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Arrows", name = "Constellating Arrow", text = "Arrows", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321081,
         phaseTimers = {
             [15] = {[2] = CopyTable(WeaponTimes)},
             [16] = {[2] = CopyTable(WeaponTimes)},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "ArrowsTargeted", name = "Constellating Arrow (Targeted)", text = "Targeted", DisplayType = "Text", encID = encID, phase = 2, TTS = true, dur = 10, spellID = 1321081,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "ArrowsTargeted", name = "Constellating Arrow (Targeted)", text = "Targeted", DisplayType = "Text", encID = encID, phase = 2, TTS = true, dur = 10, spellID = 1321081,
         difficulties = {15, 16}, isSpecialDisplay = true,
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Staff", name = "Cynosure Staff", text = "Staff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325999,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Staff", name = "Cynosure Staff", text = "Staff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325999,
         phaseTimers = {
             [15] = {[3] = CopyTable(WeaponTimes)},
             [16] = {[3] = CopyTable(WeaponTimes)},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "StaffTargeted", name = "Cynosure Staff (Targeted)", text = "Targeted", DisplayType = "Text", encID = encID, phase = 3, TTS = true, dur = 11.8, spellID = 1325999,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "StaffTargeted", name = "Cynosure Staff (Targeted)", text = "Targeted", DisplayType = "Text", encID = encID, phase = 3, TTS = true, dur = 11.8, spellID = 1325999,
         difficulties = {15, 16}, isSpecialDisplay = true,
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Soak", name = "Stellar Reordering", text = "Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 6.1, spellID = 1331867,
-        -- Each weapon hit or Hammer of Conviction can break matrices and start a soak.
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Soak", name = "Stellar Reordering", text = "Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 6.1, spellID = 1331867,
         phaseTimers = {
             [16] = {
                 [1] = {36.7, 50.1, 66.7, 80.1, 94.7},
@@ -125,40 +114,35 @@ NSI.InitializeAlerts[encID] = function(self)
                 [3] = {38.1, 50.1, 68.1, 80.1, 96.1},
             },
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "LensFlare", name = "Lens Flare", text = "Lens Flare", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319070,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "LensFlare", name = "Lens Flare", text = "Lens Flare", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319070,
         phaseTimers = {
             [15] = {[1] = {98}, [2] = {98}, [3] = {98}},
             [16] = {[1] = {98}, [2] = {98}, [3] = {98}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "DmgAmp", name = "Protocol: Forge Order", text = "Dmg amp inc", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321646,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "DmgAmp", name = "Protocol: Forge Order", text = "Dmg amp inc", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321646,
         phaseTimers = {
             [15] = {[1] = {112.8}, [2] = {112.8}, [3] = {114.1}},
             [16] = {[1] = {ForgeOrderWarningTime}, [2] = {ForgeOrderWarningTime}, [3] = {ForgeOrderWarningTime}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "DmgAmpTimer", name = "Protocol: Forge Order duration", text = "Dmg amp", DisplayType = "Bar", encID = encID, TTS = false, dur = ForgeOrderDuration, spellID = 1321646,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "DmgAmpTimer", name = "Protocol: Forge Order duration", text = "Dmg amp", DisplayType = "Bar", encID = encID, TTS = false, dur = ForgeOrderDuration, spellID = 1321646,
         phaseTimers = {
             [15] = {[1.5] = {ForgeOrderDuration}, [2.5] = {ForgeOrderDuration}, [3.5] = {27}},
             [16] = {[1.5] = {ForgeOrderDuration}, [2.5] = {ForgeOrderDuration}, [3.5] = {ForgeOrderDuration}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Forgewatcher Eccutus", internalID = "Lines", name = "Containment Field", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319227,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "Lines", name = "Containment Field", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1319227,
         phaseTimers = {
             [15] = {[1] = {48}, [2] = {48}, [3] = {48}},
             [16] = {[1] = {37}, [1.5] = {15}, [2] = {37}, [2.5] = {15}, [3] = {37}, [3.5] = {15}},
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 end
 
 NSI.EncounterAlertStart[encID] = function(self)
@@ -190,11 +174,15 @@ NSI.EncounterAlertStart[encID] = function(self)
 
     local lastTargetedCast
     self:EncounterFunction("ForgewatcherTargeted", function(frame, event, warning)
-        local intermission = self.Phase % 1 ~= 0
-        local elapsed = GetTime() - self.PhaseSwapTime
+        local phase = self.Phase
+        local intermission = phase % 1 ~= 0
         local isMediumWarning = warning.severity == Enum.EncounterEventSeverity.Medium
-        if not intermission and isMediumWarning and warning.duration == 3.5 and elapsed >= ForgeOrderWarningTime - 0.5 then
-            warnedPhase = self.Phase
+        local isForgeOrderWarning = not intermission and isMediumWarning and warning.duration == 3.5
+        if not isForgeOrderWarning and not hasTargetedAlerts then return end
+
+        local elapsed = GetTime() - self.PhaseSwapTime
+        if isForgeOrderWarning and elapsed >= ForgeOrderWarningTime - 0.5 then
+            warnedPhase = phase
             return
         end
         if not hasTargetedAlerts then return end
@@ -207,10 +195,10 @@ NSI.EncounterAlertStart[encID] = function(self)
             alertID, castTime = "MatrixTargeted", 20
         elseif isMediumFiveSecondWarning and elapsed >= MatrixTime - 0.5 and elapsed <= MatrixTime + 1.5 then
             alertID, castTime = "MatrixTargeted", MatrixTime
-        elseif self.Phase == 2 or (self.Phase == 3 and isMediumFiveSecondWarning) then
+        elseif phase == 2 or (phase == 3 and isMediumFiveSecondWarning) then
             for _, weaponTime in ipairs(WeaponTimes) do
                 if elapsed >= weaponTime - 0.5 and elapsed <= weaponTime + 1.5 then
-                    alertID = self.Phase == 2 and "ArrowsTargeted" or "StaffTargeted"
+                    alertID = phase == 2 and "ArrowsTargeted" or "StaffTargeted"
                     castTime = weaponTime
                     break
                 end

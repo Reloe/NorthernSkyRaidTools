@@ -77,6 +77,8 @@ L[3544] = {
     -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "The Oracle"},
     -- ["CalamityForetold"] = {text = "Transition", name = "Calamity Foretold", group = "The Oracle"},
     -- ["CosmicThreads"] = {text = "Beams", name = "Cosmic Threads", group = "The Oracle"},
+    -- ["UmbralCollapse"] = {text = "Dispel Debuffs", name = "Umbral Collapse", group = "The Oracle"},
+    -- ["UmbralCollapseTargeted"] = {text = "Dispel debuff", name = "Umbral Collapse (Targeted)", group = "The Oracle"},
     -- ["AtonementStrike"] = {text = "Frontal", name = "Atonement Strike", group = "The Oracle"},
     -- ["LightsHammer"] = {text = "Debuffs", name = "Light's Hammer", group = "The Oracle"},
     -- ["RallyTheLight"] = {text = "Adds", name = "Rally the Light", group = "The Oracle"},
@@ -89,8 +91,8 @@ L[3544] = {
 }
 L[3546] = {
     -- ["Lockdown"] = {text = "Puzzle", name = "Lockdown", group = "Echo of Archaedas (P1)"},
+    -- ["TransitionPuzzle"] = {text = "Transition Puzzle", name = "Transition Puzzle", group = "Echo of Archaedas (P1)"},
     -- ["ForgingStrike"] = {text = "Hit+Knock", name = "Forging Strike", group = "Echo of Archaedas (P1)"},
-    -- ["Taunt"] = {text = "Taunt", name = "Taunt", group = "Echo of Archaedas (P1)"},
     -- ["TauntP2"] = {text = "Taunt", name = "Taunt", group = "Echo of Archaedas (P2)"},
     -- ["DeployConstructs"] = {text = "Adds", name = "Deploy Constructs", group = "Echo of Archaedas (P1)"},
     -- ["CorruptedCustodian"] = {text = "Adds", name = "Corrupted Custodian", group = "Echo of Archaedas (P1)"},

@@ -72,6 +72,7 @@ NSI.LSM:Register("sound", color .. "Pillar|r", [[Interface\Addons\NorthernSkyRai
 NSI.LSM:Register("sound", color .. "Taunt|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Taunt.ogg]])
 NSI.LSM:Register("sound", color .. "Large|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Large.ogg]])
 NSI.LSM:Register("sound", color .. "Solo|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Solo.ogg]])
+NSI.LSM:Register("sound", color .. "No Star|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\NoStar.ogg]])
 NSI.LSM:Register("sound", color .. "Small|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Small.ogg]])
 NSI.LSM:Register("sound", color .. "Server|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Server.ogg]])
 NSI.LSM:Register("sound", color .. "Bouncer|r", [[Interface\Addons\NorthernSkyRaidTools\Media\Sounds\Bouncer.ogg]])
