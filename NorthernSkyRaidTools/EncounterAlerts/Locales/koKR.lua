@@ -8,6 +8,7 @@ NSI.EncounterAlertLocales["koKR"] = L
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
 -- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 L[3540] = {
+    -- ["UnboundAzerite"] = {text = "Adds", name = "Brilliant Ascent (Unbound Azerite)", group = "Azhemoth"},
     ["TankHit"] = {text = "탱커 공격", name = "뼈분쇄 격돌", group = "아제모스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
     ["Pool"] = {text = "바닥 유도", name = "대지파쇄 발구르기", group = "아제모스"},
@@ -21,6 +22,7 @@ L[3540] = {
 }
 -- Keth'rezar, Oblivion's Grasp (3541)
 L[3541] = {
+    -- ["SlamDirection"] = {text = "Left", name = "Slam Direction", group = "Keth'rezar"},
     ["FirstSoak"] = {text = "1조 맞기", name = "심연의 영역 (1조 맞기)", group = "케스레자르"},
     ["SecondSoak"] = {text = "2조 맞기", name = "심연의 영역 (2조 맞기)", group = "케스레자르"},
     ["FirstTankSoak"] = {text = "강타", name = "심연의 영역 (1번 탱커 맞기)", group = "케스레자르"},
@@ -48,10 +50,8 @@ L[3542] = {
 }
 L[3543] = {
     ["TankHit"] = {text = "탱커 공격", name = "공허발톱 격돌", group = "빅실라스"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "빅실라스"},
     ["Beam"] = {text = "광선", name = "오메가 광선", group = "빅실라스"},
     ["Debuffs"] = {text = "기둥", name = "불안정한 마력", group = "빅실라스"},
-    ["Soak"] = {text = "스킬 맞기", name = "Cosmic Collision", group = "빅실라스"},
     ["CannonReady"] = {text = "대포", name = "대포 조준!", group = "빅실라스"},
     -- ["OracleSpawnRight"] = {text = "Oracle Right", name = "Oracle Spawn (Right)", group = "Vixilath"},
     -- ["OracleSpawnLeft"] = {text = "Oracle Left", name = "Oracle Spawn (Left)", group = "Vixilath"},
@@ -66,7 +66,6 @@ L[3545] = {
     ["AstralCinders"] = {text = "해제", name = "은하수 잿더미", group = "제멜루스 본체"},
     ["PsychicSear"] = {text = "산개", name = "Psychic Sear", group = "제멜루스 본체"},
     ["GalacticBlast"] = {text = "공격+넉백", name = "우주의 폭발", group = "제멜루스 본체"},
-    ["Taunt"] = {text = "도발", name = "도발", group = "제멜루스 본체"},
     ["MercurialGemellus"] = {text = "쫄 차단", name = "Mercurial Gemellus", group = "제멜루스 본체"},
     ["Proliferate"] = {text = "별자리 형성", name = "확산", group = "제멜루스 본체"},
 }
@@ -91,6 +90,8 @@ L[3544] = {
     ["MindshatterAssault"] = {text = "스킬 맞기", name = "Mindshatter Assault", group = "예언자"},
 }
 L[3546] = {
+    -- ["DirectiveWhirlwindStart"] = {text = "Bait", name = "Directive: Whirlwind (Start)", group = "Echo of Archaedas (P1)"},
+    -- ["DirectiveWhirlwindEnd"] = {text = "Bait End", name = "Directive: Whirlwind (End)", group = "Echo of Archaedas (P1)"},
     ["Lockdown"] = {text = "퍼즐", name = "Lockdown", group = "아카에다스의 메아리 (1페)"},
     -- ["TransitionPuzzle"] = {text = "Transition Puzzle", name = "Transition Puzzle", group = "Echo of Archaedas (P1)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "Forging Strike", group = "아카에다스의 메아리 (1페)"},
