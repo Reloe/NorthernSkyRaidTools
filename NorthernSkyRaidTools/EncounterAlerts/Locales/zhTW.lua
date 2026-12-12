@@ -91,6 +91,7 @@ L[3544] = {
 }
 L[3546] = {
     -- ["Lockdown"] = {text = "Puzzle", name = "Lockdown", group = "Echo of Archaedas (P1)"},
+    -- ["TransitionPuzzle"] = {text = "Transition Puzzle", name = "Transition Puzzle", group = "Echo of Archaedas (P1)"},
     -- ["ForgingStrike"] = {text = "Hit+Knock", name = "Forging Strike", group = "Echo of Archaedas (P1)"},
     -- ["TauntP2"] = {text = "Taunt", name = "Taunt", group = "Echo of Archaedas (P2)"},
     -- ["DeployConstructs"] = {text = "Adds", name = "Deploy Constructs", group = "Echo of Archaedas (P1)"},

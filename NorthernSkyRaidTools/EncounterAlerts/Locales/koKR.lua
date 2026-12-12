@@ -92,6 +92,7 @@ L[3544] = {
 }
 L[3546] = {
     ["Lockdown"] = {text = "퍼즐", name = "Lockdown", group = "아카에다스의 메아리 (1페)"},
+    -- ["TransitionPuzzle"] = {text = "Transition Puzzle", name = "Transition Puzzle", group = "Echo of Archaedas (P1)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "Forging Strike", group = "아카에다스의 메아리 (1페)"},
     ["TauntP2"] = {text = "도발", name = "도발", group = "아카에다스의 메아리 (2페)"},
     ["DeployConstructs"] = {text = "쫄", name = "Deploy Constructs", group = "아카에다스의 메아리 (1페)"},

@@ -1,7 +1,6 @@
 local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
--- Gemellus Prime
 local encID = 3545
 local GravityPulseCastTime = 1
 local GemellusTimelineEvents = {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED", "ENCOUNTER_TIMELINE_EVENT_REMOVED"}
@@ -17,7 +16,7 @@ local GemellusProliferateStarts = {
 }
 
 local function MainPhaseTimers(opening, between, final)
-    return {[1] = opening, [2] = between, [3] = between, [4] = final or between}
+    return {[1] = opening, [2] = between, [3] = between, [4] = final}
 end
 
 local function AddGemellusTimelineAlert(self, data, mythicCondition)
@@ -107,23 +106,21 @@ NSI.InitializeAlerts[encID] = function(self)
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
 
-    local data = {group = "Gemellus Prime", internalID = "CosmicRip", name = "Cosmic Rip", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "CosmicRip", name = "Cosmic Rip", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
         phaseTimers = {
             [15] = MainPhaseTimers({16.4, 63.9}, {16.5, 64.2}, {17.2, 64.7, 112.1, 159.5}),
             [16] = MainPhaseTimers({16.4, 63.8}, {16.5, 64.5}, {17.1, 66.1, 115.1}),
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
     local transitionCondition = {
         text = "This alert only shows while boss2 exists.",
         func = [[return function() return UnitExists("boss2") end]],
     }
 
-    local data = {group = "Gemellus Prime", internalID = "CosmicRipTransition", name = "Cosmic Rip (Transition)", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "CosmicRipTransition", name = "Cosmic Rip (Transition)", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
         isConditional = transitionCondition, isSpecialDisplay = true, difficulties = {15, 16}, phases = {1, 2, 3},
-    }
-    self:AddEncounterAlert(data)
+    })
 
     local gravityPulses = {
         {suffix = "", nameSuffix = "", leadTime = 8,
@@ -140,12 +137,16 @@ NSI.InitializeAlerts[encID] = function(self)
     local channelDuration = 2
     for _, pulse in ipairs(gravityPulses) do
         local isTransition = not pulse.times
-        local channelEnds = {}
-        for phase, times in pairs(pulse.times or {}) do
-            channelEnds[phase] = {}
-            for index, time in ipairs(times) do
-                channelEnds[phase][index] = time + channelDuration
+        local channelTimers
+        if pulse.times then
+            local channelEnds = {}
+            for phase, times in pairs(pulse.times) do
+                channelEnds[phase] = {}
+                for index, time in ipairs(times) do
+                    channelEnds[phase][index] = time + channelDuration
+                end
             end
+            channelTimers = {[15] = channelEnds}
         end
         AddGemellusTimelineAlert(self, {
             group = "Gemellus Prime", internalID = "GravityPulse"..pulse.suffix, name = "Gravity Pulse"..pulse.nameSuffix,
@@ -158,27 +159,25 @@ NSI.InitializeAlerts[encID] = function(self)
             group = "Gemellus Prime", internalID = "GravityPulseChannel"..pulse.suffix, name = "Gravity Pulse Channel"..pulse.nameSuffix,
             text = "Push", DisplayType = "Text", encID = encID, TTS = false, dur = channelDuration,
             spellID = 1318160, isConditional = pulse.condition,
-            phaseTimers = pulse.times and {[15] = channelEnds},
+            phaseTimers = channelTimers,
             isSpecialDisplay = isTransition, difficulties = isTransition and {15} or nil, phases = isTransition and {1, 2, 3} or nil,
         })
     end
 
-    local data = {group = "Gemellus Prime", internalID = "AstralCinders", name = "Astral Cinders", text = "Dispels", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315895,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "AstralCinders", name = "Astral Cinders", text = "Dispels", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315895,
         loadConditions = healerConditions,
         phaseTimers = {
             [15] = MainPhaseTimers({12.0, 33.8, 54.6, 81.3}, {12.4, 34.0, 54.7}, {12.9, 34.0, 54.7, 82.6, 103.3, 124.0, 144.6, 165.3}),
             [16] = MainPhaseTimers({11.9, 33.8, 55.1, 80.6}, {12.2, 34.2, 55.1}, {11.9, 34.2, 54.9, 81.6, 102.7, 123.3}),
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Gemellus Prime", internalID = "PsychicSear", name = "Psychic Sear", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315869,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "PsychicSear", name = "Psychic Sear", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315869,
         phaseTimers = {
             [15] = MainPhaseTimers({5.7, 40.9, 75.1}, {5.7, 40.4}, {6.1, 40.6, 75.9, 113.5, 147.6}),
             [16] = MainPhaseTimers({5.6, 39.5, 73.6}, {5.5, 39.7}, {5.1, 38.4, 73.6, 106.8}),
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
     local blasts = MainPhaseTimers({20.2, 39.7, 56.8, 73.8, 81.3}, {21.5, 38.9, 56.7}, {21.1, 39.4, 56.4, 74.6, 91.7, 109.9, 136.6, 156.1})
     local taunts = {}
@@ -212,18 +211,16 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     AddGemellusTimelineAlert(self, data, data.isConditional)
 
-    local data = {group = "Gemellus Prime", internalID = "MercurialGemellus", name = "Mercurial Gemellus", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325658,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "MercurialGemellus", name = "Mercurial Gemellus", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325658,
         phaseTimers = {
             [15] = MainPhaseTimers({32.8}, {32.7}, {32.7, 93.0, 154.1}),
             [16] = MainPhaseTimers({32.6}, {32.5}, {32.8, 93.5}),
         },
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Gemellus Prime", internalID = "Proliferate", name = "Proliferate", text = "Star Formation", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318509,
+    self:AddEncounterAlert({group = "Gemellus Prime", internalID = "Proliferate", name = "Proliferate", text = "Star Formation", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318509,
         isSpecialDisplay = true, difficulties = {15, 16}, phases = {1, 2, 3},
-    }
-    self:AddEncounterAlert(data)
+    })
 end
 
 NSI.EncounterAlertStart[encID] = function(self)
@@ -334,11 +331,11 @@ NSI.EncounterAlertStart[encID] = function(self)
         if event == "ENCOUNTER_TIMELINE_EVENT_ADDED" then
             if info.source ~= Enum.EncounterTimelineEventSource.Encounter then return end
             local duration = info.duration
-            local now = GetTime()
-            local transitionStart = timers.transitionStart
             local expectedStart = transitionStarts[self.Phase]
-            local pullElapsed = now - pullStart
             if expectedStart then
+                local now = GetTime()
+                local transitionStart = timers.transitionStart
+                local pullElapsed = now - pullStart
                 -- Proliferate's 20s timer is queued about 19s before its cast. Cinders also has a 20s timer.
                 if duration == 20 and not transitionStart and math.abs(pullElapsed - (expectedStart - 19)) < 2.5 then
                     timers.proliferateEventID = info.id
@@ -378,9 +375,11 @@ NSI.EncounterAlertStart[encID] = function(self)
             return
         end
 
+        local timer = timers.events[info]
+        if not timer and info ~= timers.proliferateEventID then return end
+
         local state
         local states = Enum.EncounterTimelineEventState
-        if not timers.events[info] and info ~= timers.proliferateEventID then return end
         if event == "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED" then
             state = C_EncounterTimeline.GetEventState(info)
             if state ~= states.Finished and state ~= states.Canceled then return end
@@ -390,7 +389,6 @@ NSI.EncounterAlertStart[encID] = function(self)
             end
         end
         if info == timers.proliferateEventID then timers.proliferateEventID = nil end
-        local timer = timers.events[info]
         if not timer then return end
         if state == states.Finished then OnCast(timer.alertID) end
         if timer.warning then timer.warning:Cancel() end
@@ -405,9 +403,8 @@ NSI.EncounterAlertStop[encID] = function(self)
 
     self.GemellusTimelineTimers = nil
     self:EncounterRegister("GemellusTimeline", GemellusTimelineEvents, false)
-    for eventID in pairs(timers.events) do
-        local warning = timers.events[eventID].warning
-        if warning then warning:Cancel() end
+    for _, timer in pairs(timers.events) do
+        if timer.warning then timer.warning:Cancel() end
     end
 end
 

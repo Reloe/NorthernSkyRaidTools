@@ -1,12 +1,12 @@
 local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
--- Azhemoth
 local encID = 3540
 local PhaseChange = {[15] = {duration = 96, delay = 20}, [16] = {duration = 120, delay = 19}}
 local CrystalSpawnTimers = {[15] = {16.3, 48.2, 80.3}, [16] = {19.2, 53.2, 87.2}}
 local CrystalShootTimers = {[15] = {24.2, 56.0, 88.0}, [16] = {27.0, 61.0, 95.0}}
 local ShatteringDescentImpactDelay = 4.6
+local Difficulties = {15, 16}
 
 NSI:RegisterBuiltinAuraGlow("AzhemothRupturingSpikes", {
     name = NSI:Loc("Azhemoth: Rupturing Spikes"),
@@ -110,16 +110,22 @@ local function BuildAzhemothPhaseTimers(timers)
     return phaseTimers
 end
 
-local function ScheduleAzhemothCrystalTimers(self)
-    for timerIndex, timer in ipairs(self.AzhemothCrystalTimers or {}) do timer:Cancel() end
-    local timers = {}
-    self.AzhemothCrystalTimers = timers
+local function CancelAzhemothCrystalTimers(self)
+    local timers = self.AzhemothCrystalTimers
+    if not timers then return end
+    for _, timer in ipairs(timers) do timer:Cancel() end
+    wipe(timers)
+end
 
-    local difficultyID = self:DifficultyCheck({15, 16})
+local function ScheduleAzhemothCrystalTimers(self, difficultyID)
+    CancelAzhemothCrystalTimers(self)
     if not difficultyID then
         SetAzhemothCrystalsActive(self, false)
         return
     end
+
+    local timers = self.AzhemothCrystalTimers or {}
+    self.AzhemothCrystalTimers = timers
     local phase = self.Phase
     local phaseElapsed = GetTime() - self.PhaseSwapTime
     local phaseDelay = (phase > 1 and PhaseChange[difficultyID].delay or 0) + self.AzhemothTimerOffset
@@ -153,85 +159,68 @@ NSI.InitializeAlerts[encID] = function(self)
     nonTankConditions.Roles.DAMAGER = true
     nonTankConditions.Roles.HEALER = true
 
-    local tankHitTimers = {[15] = {4.7, 36.7, 68.7}, [16] = {5.5, 39.5, 73.5, 107.5}}
-    local data = {group = "Azhemoth", internalID = "TankHit", name = "Bonecrumble Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 3, spellID = 1313406,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "TankHit", name = "Bonecrumble Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 3, spellID = 1313406,
         textColors = {1, 0, 0, 1}, loadConditions = tankConditions,
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
         },
-        phaseTimers = BuildAzhemothPhaseTimers(tankHitTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {4.7, 36.7, 68.7}, [16] = {5.5, 39.5, 73.5, 107.5}}),
+    })
 
-    local tauntTimers = {[15] = {5.2, 37.2, 69.2}, [16] = {6.0, 40.0, 74.0, 108.0}}
-    local data = {group = "Azhemoth", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
         textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
         isConditional = {
             text = "This Alert only shows if you do not have threat on boss1.",
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
         },
-        phaseTimers = BuildAzhemothPhaseTimers(tauntTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {5.2, 37.2, 69.2}, [16] = {6.0, 40.0, 74.0, 108.0}}),
+    })
 
-    local poolTimers = {[15] = {9.6, 41.6, 73.6}, [16] = {10.0, 44.0, 78.0, 112.0}}
-    local data = {group = "Azhemoth", internalID = "Pool", name = "Earthfracture Stomp", text = "Bait Pool", DisplayType = "Text", encID = encID, TTS = "Bait", dur = 6, spellID = 1310265,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "Pool", name = "Earthfracture Stomp", text = "Bait Pool", DisplayType = "Text", encID = encID, TTS = "Bait", dur = 6, spellID = 1310265,
         loadConditions = tankConditions,
-        phaseTimers = BuildAzhemothPhaseTimers(poolTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {9.6, 41.6, 73.6}, [16] = {10.0, 44.0, 78.0, 112.0}}),
+    })
 
-    local stompDamageTimers = {[15] = {12.1, 44.1, 76.1}, [16] = {12.5, 46.5, 80.5, 114.5}}
-    local data = {group = "Azhemoth", internalID = "AoE", name = "Earthfracture Stomp (AoE)", text = "AoE", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310265,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "AoE", name = "Earthfracture Stomp (AoE)", text = "AoE", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310265,
         loadConditions = nonTankConditions,
-        phaseTimers = BuildAzhemothPhaseTimers(stompDamageTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {12.1, 44.1, 76.1}, [16] = {12.5, 46.5, 80.5, 114.5}}),
+    })
 
-    local debuffTimers = {[15] = {28.4, 60.3, 92.2}, [16] = {34.1, 68.1, 102.1}}
-    local data = {group = "Azhemoth", internalID = "Debuffs", name = "Rupturing Spikes", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310959,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "Debuffs", name = "Rupturing Spikes", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1310959,
         loadConditions = nonTankConditions,
-        phaseTimers = BuildAzhemothPhaseTimers(debuffTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {28.4, 60.3, 92.2}, [16] = {34.1, 68.1, 102.1}}),
+    })
 
-    local data = {group = "Azhemoth", internalID = "CrystalSpawn", name = "Crystalline Sling (Spawn)", text = "Crystals", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308555,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "CrystalSpawn", name = "Crystalline Sling (Spawn)", text = "Crystals", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308555,
         loadConditions = tankConditions,
         phaseTimers = BuildAzhemothPhaseTimers(CrystalSpawnTimers),
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local data = {group = "Azhemoth", internalID = "CrystalShoot", name = "Crystalline Sling (Shoot)", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 7.8, spellID = 1308555,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "CrystalShoot", name = "Crystalline Sling (Shoot)", text = "Lines", DisplayType = "Text", encID = encID, TTS = false, dur = 7.8, spellID = 1308555,
         phaseTimers = BuildAzhemothPhaseTimers(CrystalShootTimers),
-    }
-    self:AddEncounterAlert(data)
+    })
 
-    local tremorTimers = {[15] = {26.6, 58.6, 90.6}, [16] = {29.6, 63.6, 97.6}}
-    local data = {group = "Azhemoth", internalID = "CrystallineTremor", name = "Crystalline Tremor", text = "AoE", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308609,
-        phaseTimers = BuildAzhemothPhaseTimers(tremorTimers),
-    }
-    self:AddEncounterAlert(data)
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "CrystallineTremor", name = "Crystalline Tremor", text = "AoE", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308609,
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {26.6, 58.6, 90.6}, [16] = {29.6, 63.6, 97.6}}),
+    })
 
-    local dodgeTimers = {[15] = {103.0}, [16] = {127.0}}
-    local data = {group = "Azhemoth", internalID = "Dodge", name = "Crystalline Rebound", text = "Dodge", DisplayType = "Bar", encID = encID, TTS = true, dur = 5, spellID = 1308615,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "Dodge", name = "Crystalline Rebound", text = "Dodge", DisplayType = "Bar", encID = encID, TTS = true, dur = 5, spellID = 1308615,
         Ticks = {2.5},
-        phaseTimers = BuildAzhemothPhaseTimers(dodgeTimers),
-    }
-    self:AddEncounterAlert(data)
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {103.0}, [16] = {127.0}}),
+    })
 
-    local data = {group = "Azhemoth", internalID = "GetSafe", name = "Shattering Descent", text = "Get Safe", DisplayType = "Text", encID = encID, TTS = true, dur = ShatteringDescentImpactDelay,
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "GetSafe", name = "Shattering Descent", text = "Get Safe", DisplayType = "Text", encID = encID, TTS = true, dur = ShatteringDescentImpactDelay,
         textColors = {1, 0, 0, 1}, isSpecialDisplay = true, difficulties = {15, 16}, phases = {2, 3},
-    }
-    self:AddEncounterAlert(data)
+    })
 end
 
 NSI.EncounterAlertStart[encID] = function(self)
     self.AzhemothPhaseEvents = nil
     self.AzhemothTimingConfirmed = false
     self.AzhemothTimerOffset = 0
-    ScheduleAzhemothCrystalTimers(self)
-    local difficultyID = self:DifficultyCheck({15, 16})
+    local difficultyID = self:DifficultyCheck(Difficulties)
+    ScheduleAzhemothCrystalTimers(self, difficultyID)
     if not difficultyID then return end
 
     local state = {}
@@ -275,10 +264,11 @@ NSI.EncounterAlertStart[encID] = function(self)
                 state.warningTime = GetTime()
             end
         elseif event == "UNIT_SPELLCAST_START" then
-            local now = GetTime()
             local warningTime = state.warningTime
             state.warningTime = nil
-            if not warningTime or now > warningTime + 2 or self.Phase >= 3 then return end
+            if not warningTime or self.Phase >= 3 then return end
+            local now = GetTime()
+            if now > warningTime + 2 then return end
 
             state.awaitingDescent = false
             state.reboundComplete = false
@@ -288,7 +278,7 @@ NSI.EncounterAlertStart[encID] = function(self)
             self.AzhemothTimingConfirmed = false
             self.AzhemothTimerOffset = 0
             self:StartReminders(self.Phase)
-            ScheduleAzhemothCrystalTimers(self)
+            ScheduleAzhemothCrystalTimers(self, self:DifficultyCheck(Difficulties))
             if self.Phase == 3 then
                 self:EncounterRegister("AzhemothGetSafe", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ENCOUNTER_WARNING", "UNIT_SPELLCAST_START"}, false)
             end
@@ -308,7 +298,7 @@ NSI.EncounterAlertStart[encID] = function(self)
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
-    for timerIndex, timer in ipairs(self.AzhemothCrystalTimers or {}) do timer:Cancel() end
+    CancelAzhemothCrystalTimers(self)
     self.AzhemothCrystalTimers = nil
     SetAzhemothCrystalsActive(self, false)
     self:EncounterRegister("AzhemothGetSafe", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ENCOUNTER_WARNING", "UNIT_SPELLCAST_START"}, false)
@@ -325,7 +315,8 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
 
     local now = GetTime()
     if now < self.PhaseSwapTime + 10 then return end
-    local phaseTiming = PhaseChange[self:DifficultyCheck({15, 16})]
+    local difficultyID = self:DifficultyCheck(Difficulties)
+    local phaseTiming = PhaseChange[difficultyID]
     if not phaseTiming then return end
     if not self.AzhemothPhaseEvents or now - self.AzhemothPhaseEvents.startTime > 0.3 then
         self.AzhemothPhaseEvents = {startTime = now, count = 0, durationMatched = false}
@@ -342,7 +333,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     if events.startTime < expectedTime - 0.1 or events.startTime > expectedTime + 0.1 then
         self:DelayAllReminders(offset)
         self.AzhemothTimerOffset = offset
-        ScheduleAzhemothCrystalTimers(self)
+        ScheduleAzhemothCrystalTimers(self, difficultyID)
     end
 end
 
