@@ -90,12 +90,11 @@ NSI:RegisterBuiltinAuraTracking("AzhemothCrystallineSling", {
 })
 
 local function SetAzhemothCrystalsActive(self, active)
+    local wasActive = self.AzhemothCrystalsActive == true
     self.AzhemothCrystalsActive = active
     self:SetBuiltinAuraGlowActive("AzhemothCrystallineSling", active)
-    if active then
-        self:InitAuraTracking(true)
-    else
-        self:UpdateAuraTrackingEncounterVisibility()
+    if wasActive ~= active then
+        self:UpdateAuraTrackingEncounterVisibility(active)
     end
 end
 

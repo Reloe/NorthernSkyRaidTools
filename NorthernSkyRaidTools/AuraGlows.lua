@@ -898,6 +898,7 @@ end
 
 local function IsAuraGlowActive(self, key, settings)
     if not settings.enabled then return false end
+    if self.AuraGlowManualState and self.AuraGlowManualState[key] == false then return false end
     local loadMatches
     if self.AuraGlowLoadCache then
         loadMatches = self.AuraGlowLoadCache[key]
@@ -908,24 +909,23 @@ local function IsAuraGlowActive(self, key, settings)
     else
         loadMatches = self:EvaluateLoad(settings)
     end
-    if not loadMatches then return false end
-    local manualState = self.AuraGlowManualState and self.AuraGlowManualState[key]
-    return manualState == nil or manualState
+    return loadMatches
 end
 
 function NSI:UpdateAuraGlowVisibility(onlyKey)
-    for key, states in pairs(self.AuraGlowStates or {}) do
-        if not onlyKey or key == onlyKey then
-            local settings = self:GetAuraGlowSettings(key)
-            local active = settings and IsAuraGlowActive(self, key, settings)
-            for unit, state in pairs(states) do
-                local enabled = active == true and state.available == true and (not state.dirty or state.enabled == true) and UnitExists(unit)
-                    and self.UnitFrames and self.UnitFrames[unit] ~= nil or false
-                if state.enabled ~= enabled then
-                    state.container:SetEnabled(enabled)
-                    state.container:SetShown(enabled)
-                    state.enabled = enabled
-                end
+    local statesByKey = self.AuraGlowStates
+    if not statesByKey then return end
+    if onlyKey then statesByKey = {[onlyKey] = statesByKey[onlyKey]} end
+    for key, states in pairs(statesByKey) do
+        local settings = next(states) and self:GetAuraGlowSettings(key)
+        local active = settings and IsAuraGlowActive(self, key, settings)
+        for unit, state in pairs(states) do
+            local enabled = active == true and state.available == true and (not state.dirty or state.enabled == true) and UnitExists(unit)
+                and self.UnitFrames and self.UnitFrames[unit] ~= nil or false
+            if state.enabled ~= enabled then
+                state.container:SetEnabled(enabled)
+                state.container:SetShown(enabled)
+                state.enabled = enabled
             end
         end
     end
@@ -936,10 +936,10 @@ local function ConfigureAuraGlowState(self, state, work)
     local container = state and state.container
     if not container then
         container = CreateFrame("AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
+        container:SetEnabled(false)
         state = { container = container, display = {} }
         container:SetUnit(work.unit)
         container:SetFrameStrata("TOOLTIP")
-        container:SetEnabled(false)
     end
     if state.targetFrame ~= work.targetFrame then
         container:ClearAllPoints()
@@ -1002,16 +1002,20 @@ function NSI:RebuildAuraGlows(key)
 end
 
 function NSI:InitAuraGlows(onlyKey)
-    if self.IsBuilding then return end
+    if self.IsBuilding or onlyKey == self.AuraGlowDefaultSettingsKey then return end
     self.AuraGlowBuildGeneration = (self.AuraGlowBuildGeneration or 0) + 1
     local generation = self.AuraGlowBuildGeneration
     local queue = {}
+    local visibilityKey = onlyKey
     if auraGlowBuildFrame then
         -- A targeted refresh must keep unfinished work for the other entries.
         if onlyKey and auraGlowBuildFrame.queue then
             for index = auraGlowBuildFrame.nextIndex, #auraGlowBuildFrame.queue do
                 local work = auraGlowBuildFrame.queue[index]
-                if work.key ~= onlyKey then queue[#queue + 1] = work end
+                if work.key ~= onlyKey then
+                    queue[#queue + 1] = work
+                    visibilityKey = nil
+                end
             end
         end
         auraGlowBuildFrame:Hide()
@@ -1021,7 +1025,13 @@ function NSI:InitAuraGlows(onlyKey)
     self.PendingAuraGlowUpdate = nil
     self.AuraGlowStates = self.AuraGlowStates or {}
     self.UnitFrames = self.UnitFrames or {}
-    local entries = self:IterateAuraGlowEntries()
+    local entries
+    if onlyKey then
+        local settings = self:GetAuraGlowSettings(onlyKey)
+        entries = settings and {{key = onlyKey, settings = settings}} or {}
+    else
+        entries = self:IterateAuraGlowEntries()
+    end
     local restricted = self:Restricted()
     if not C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then
         for _, entry in ipairs(entries) do
@@ -1111,13 +1121,18 @@ function NSI:InitAuraGlows(onlyKey)
             end
             if self.IsBuilding then return end
             local remaining = 3
+            local checkedKey, activeSettings
             while remaining > 0 and frame.nextIndex <= #frame.queue do
                 local work = frame.queue[frame.nextIndex]
                 frame.nextIndex = frame.nextIndex + 1
                 remaining = remaining - 1
+                if checkedKey ~= work.key then
+                    checkedKey = work.key
+                    local settings = self:GetAuraGlowSettings(checkedKey)
+                    activeSettings = settings and IsAuraGlowActive(self, checkedKey, settings) and settings
+                end
                 local states = self.AuraGlowStates[work.key]
-                if self:GetAuraGlowSettings(work.key) == work.settings and states and states[work.unit] == work.state
-                    and IsAuraGlowActive(self, work.key, work.settings) then
+                if activeSettings == work.settings and states and states[work.unit] == work.state then
                     local targetFrame = self.UnitFrames and self.UnitFrames[work.unit]
                     if targetFrame and UnitExists(work.unit) then
                         if work.state and self:Restricted() then
@@ -1134,13 +1149,14 @@ function NSI:InitAuraGlows(onlyKey)
                 self.AuraGlowBuildPending = false
                 frame:Hide()
                 frame.queue = nil
-                self:UpdateAuraGlowVisibility()
+                self:UpdateAuraGlowVisibility(frame.visibilityKey)
             end
         end)
     end
     auraGlowBuildFrame.queue = queue
     auraGlowBuildFrame.nextIndex = 1
     auraGlowBuildFrame.generation = generation
+    auraGlowBuildFrame.visibilityKey = visibilityKey
     auraGlowBuildFrame:Show()
 end
 
