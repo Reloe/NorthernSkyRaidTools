@@ -132,6 +132,18 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
+    local whirlwindStarts = {[1] = {49.1, 96.2, 143.4, 190.6}}
+    self:AddEncounterAlert({group = phaseOneGroup, internalID = "DirectiveWhirlwindStart", name = "Directive: Whirlwind (Start)", text = "Bait", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Bait"), dur = 6, spellID = 1322317,
+        phaseTimers = {[15] = whirlwindStarts, [16] = whirlwindStarts},
+    })
+
+    self:AddEncounterAlert({group = phaseOneGroup, internalID = "DirectiveWhirlwindEnd", name = "Directive: Whirlwind (End)", text = "Bait End", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Move"), TTSTimer = 0, dur = 2.6, spellID = 1322317,
+        phaseTimers = {
+            [15] = {[1] = {49.3, 97.6, 144.8, 193.2}},
+            [16] = {[1] = {49.3, 97.3, 144.8, 192.8}},
+        },
+    })
+
     self:AddEncounterAlert({group = phaseOneGroup, internalID = "CorruptedCustodian", name = "Corrupted Custodian", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 4, spellID = 1326117,
         phaseTimers = {
             [15] = {[1] = {213.3, 221.3, 229.3, 237.3}},
