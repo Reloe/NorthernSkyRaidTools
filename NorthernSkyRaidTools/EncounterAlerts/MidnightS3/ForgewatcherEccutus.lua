@@ -24,7 +24,8 @@ NSI:RegisterBuiltinAuraTracking("ForgewatcherDispel", {
     encounterID = encID,
     group = "Season 3",
     defaults = {
-        DisplayType = "Text", AuraNameEnabled = false, HideTooltip = true,
+        DisplayType = "Text", AuraNameEnabled = false, HideDurationText = false, HideTooltip = true,
+        DurationColor = {1, 1, 1, 1}, DurationFontSize = 24, DurationYOffset = -28,
         Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1321121,
         Anchor = "CENTER", relativeTo = "CENTER", CustomAnchorFrame = "UIParent", xOffset = 0, yOffset = 0,
         AuraFilters = {Harmful = "Enabled"}, CandidateFilters = AlignmentBladeFilters,
@@ -73,7 +74,7 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
-    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5,
+    self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "MatrixTargeted", name = "Titanic Matrices (Targeted)", text = "Drop Matrix", DisplayType = "Text", encID = encID, TTS = true, dur = 4.8, Decimals = 5, spellID = 1323778,
         difficulties = {15, 16}, phases = {1, 1.5, 2, 2.5, 3, 3.5}, isSpecialDisplay = true,
     })
 
@@ -125,7 +126,7 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "DmgAmp", name = "Protocol: Forge Order", text = "Dmg amp inc", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1321646,
         phaseTimers = {
-            [15] = {[1] = {112.8}, [2] = {112.8}, [3] = {114.1}},
+            [15] = {[1] = {ForgeOrderWarningTime}, [2] = {ForgeOrderWarningTime}, [3] = {ForgeOrderWarningTime}},
             [16] = {[1] = {ForgeOrderWarningTime}, [2] = {ForgeOrderWarningTime}, [3] = {ForgeOrderWarningTime}},
         },
     })
@@ -180,7 +181,8 @@ NSI.EncounterAlertStart[encID] = function(self)
         local isForgeOrderWarning = not intermission and isMediumWarning and warning.duration == 3.5
         if not isForgeOrderWarning and not hasTargetedAlerts then return end
 
-        local elapsed = GetTime() - self.PhaseSwapTime
+        local now = GetTime()
+        local elapsed = now - self.PhaseSwapTime
         if isForgeOrderWarning and elapsed >= ForgeOrderWarningTime - 0.5 then
             warnedPhase = phase
             return
@@ -216,6 +218,11 @@ NSI.EncounterAlertStart[encID] = function(self)
         lastTargetedCast = castStart
         local info = self:CreateReminder(alert)
         info.phase = self.Phase
+        if alertID == "ArrowsTargeted" then
+            -- The personal warning arrives after the ten-second Arrow debuff has started.
+            info.dur = castStart + info.dur - now
+            if info.dur <= 0 then return end
+        end
         self:DisplayReminder(info)
     end)
     self:EncounterRegister("ForgewatcherTargeted", "ENCOUNTER_WARNING", true)

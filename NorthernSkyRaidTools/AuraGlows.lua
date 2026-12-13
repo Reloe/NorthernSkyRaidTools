@@ -212,6 +212,10 @@ local function CreateBuiltinAuraGlowSettings(self, key, useDefaultDisplaySetting
     if useDefaultDisplaySettings then
         CopyAuraGlowDisplaySettings(settings, GetAuraGlowDefaultSettings(self))
     end
+    for field, value in pairs(definition.defaults or {}) do
+        settings[field] = type(value) == "table" and CopyTable(value) or value
+    end
+    self:ApplyBuiltinAuraSettingsVersion(settings, definition.Version, true)
     return settings
 end
 
@@ -226,6 +230,7 @@ function NSI:GetAuraGlowSettings(key)
             settings = CreateBuiltinAuraGlowSettings(self, key, true)
             NSRT.AuraGlows.Builtins[key] = settings
         else
+            self:ApplyBuiltinAuraSettingsVersion(settings, definition.Version)
             ApplyBuiltinAuraGlowTrigger(settings, definition)
             settings.Name = definition.name or key
             if not settings.enabledEdited then

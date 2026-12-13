@@ -386,6 +386,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self.GroupUpdateTimer = C_Timer.NewTimer(2, function()
             self.GroupUpdateTimer = nil
             self:InitAuraSystem()
+            self:RefreshRaidAuraSounds()
             if self:DifficultyCheck({14, 15, 16}) then
                 self:RefreshDebuffOverviewContainers()
             end
@@ -424,6 +425,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             self:RefreshDebuffOverviewContainers()
         end
     elseif e == "PLAYER_REGEN_ENABLED" and wowevent then
+        self:RefreshRaidAuraSounds()
         if self.PendingAuraTrackingUpdate then
             self:InitAuraTracking(false, self.PendingAuraTrackingReconfigure)
         end

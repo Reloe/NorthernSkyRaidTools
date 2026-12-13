@@ -264,6 +264,10 @@ function NSI:CreateAuraTrackingSettingsDefaults(overrides)
         loadConditions = { Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, EncounterIDs = {}, Difficulties = {} },
     }
     local displayType = overrides and overrides.DisplayType or settings.DisplayType
+    if displayType == "Icon" or displayType == "Circle" then
+        settings.AuraNameXOffset = 0
+        settings.AuraNameYOffset = 4
+    end
     if displayType == "Bar" then
         settings.Width = 300
         settings.Height = 40
@@ -351,6 +355,7 @@ end
 function NSI:ApplyBuiltinAuraTrackingSettings(settings)
     local definition = settings and self.AuraTrackingBossBuiltins[settings.builtin]
     if not definition then return end
+    self:ApplyBuiltinAuraSettingsVersion(settings, definition.Version)
     -- Keep registered trigger tables stable across routine getters and refreshes.
     if AuraTrackingBuiltinTriggerSources[settings] ~= definition.triggerSettings then
         for index, field in ipairs(AuraTrackingTriggerFields) do
@@ -377,6 +382,7 @@ function NSI:CreateBuiltinAuraTrackingSettings(key)
         local parent = self:GetAuraTrackingSettings(definition.defaultAttachTo)
         if parent and parent.Name then settings.AttachTo = parent.Name end
     end
+    self:ApplyBuiltinAuraSettingsVersion(settings, definition.Version, true)
     self:ApplyBuiltinAuraTrackingSettings(settings)
     return settings
 end
@@ -489,6 +495,16 @@ local function IsAuraTrackingIndexedGroupOrBossUnit(unit)
     return unit:match("^party%d+$")
         or unit:match("^raid%d+$")
         or unit:match("^boss%d+$")
+end
+
+local function IsAuraTrackingUnitAvailable(state)
+    local unit = state.unit
+    if IsAuraTrackingIndexedGroupOrBossUnit(unit) and not UnitExists(unit) then return false end
+    if state.definition and state.definition.excludePlayerFromRaid then
+        local playerRaidIndex = UnitInRaid("player")
+        return not issecretvalue(playerRaidIndex) and playerRaidIndex ~= nil and unit ~= "raid" .. playerRaidIndex
+    end
+    return true
 end
 
 local function ResolveAuraTrackingUnits(self, settings)
@@ -1005,13 +1021,13 @@ end
 
 local AuraTrackingDurationFormatterCache = setmetatable({}, {__mode = "k"})
 
-local function GetAuraTrackingDurationFormatter(settings)
+local function GetAuraTrackingDurationFormatter(settings, durationPrefix)
     local decimalEnabled = settings.ShowDecimalSeconds == true
     local decimalThreshold = decimalEnabled and math.min(math.max(tonumber(settings.DecimalThreshold) or 3, 0.1), 59.9) or 0
     local minutesSeconds = settings.DurationFormat == "MinutesSeconds"
     local cache = AuraTrackingDurationFormatterCache[settings]
     if cache and cache.decimalEnabled == decimalEnabled and cache.decimalThreshold == decimalThreshold
-        and cache.minutesSeconds == minutesSeconds then
+        and cache.minutesSeconds == minutesSeconds and cache.durationPrefix == durationPrefix then
         return cache.formatter
     end
 
@@ -1066,6 +1082,12 @@ local function GetAuraTrackingDurationFormatter(settings)
             format = "%.1f",
         }
     end
+    if durationPrefix then
+        local formatPrefix = durationPrefix:gsub("%%", "%%%%")
+        for _, breakpoint in ipairs(breakpoints) do
+            breakpoint.format = formatPrefix .. breakpoint.format
+        end
+    end
 
     local formatter = C_StringUtil.CreateNumericRuleFormatter()
     formatter:SetBreakpoints(breakpoints)
@@ -1073,6 +1095,7 @@ local function GetAuraTrackingDurationFormatter(settings)
         decimalEnabled = decimalEnabled,
         decimalThreshold = decimalThreshold,
         minutesSeconds = minutesSeconds,
+        durationPrefix = durationPrefix,
         formatter = formatter,
     }
     return formatter
@@ -2283,18 +2306,38 @@ local function ConfigureAuraTrackingTitle(self, frame, settings, titleText)
     end
 end
 
-local function PositionAuraTrackingDuration(duration, parent, regions, settings, spellLabel)
+local function PositionAuraTrackingDuration(duration, parent, regions, settings, spellLabel, durationPrefix)
     duration:ClearAllPoints()
     local point = settings.DurationAnchorPoint or "CENTER"
-    local label = spellLabel and regions.auraName
-    if point == "LEFT" and label and label:IsShown() then
+    local inlineName = settings.DisplayType == "Text" or settings.DisplayType == "Bar"
+    local label = inlineName and spellLabel and regions.auraName
+    if durationPrefix then
+        duration:SetPoint("CENTER", parent, "CENTER")
+    elseif point == "LEFT" and label and label:IsShown() then
         duration:SetPoint("LEFT", label, "RIGHT", settings.DurationXOffset, settings.DurationYOffset)
     else
         duration:SetPoint(point, parent, point, settings.DurationXOffset, settings.DurationYOffset)
     end
 end
 
-local function ConfigureAuraTrackingVisual(self, parent, regions, settings, width, height, spellLabel)
+local AuraTrackingOutsideNamePoints = {
+    TOPLEFT = "BOTTOMLEFT", TOP = "BOTTOM", TOPRIGHT = "BOTTOMRIGHT",
+    LEFT = "RIGHT", RIGHT = "LEFT",
+    BOTTOMLEFT = "TOPLEFT", BOTTOM = "TOP", BOTTOMRIGHT = "TOPRIGHT",
+}
+
+function NSI:GetAuraTrackingNameAnchors(settings)
+    local displayType = settings.DisplayType or "Icon"
+    local anchor = settings.AuraNameAnchorPoint
+    if displayType == "Icon" or displayType == "Circle" then
+        anchor = anchor or "TOP"
+        return anchor, AuraTrackingOutsideNamePoints[anchor] or anchor
+    end
+    anchor = anchor or (displayType == "Bar" and "LEFT" or "CENTER")
+    return anchor, anchor
+end
+
+local function ConfigureAuraTrackingVisual(self, parent, regions, settings, width, height, spellLabel, definition)
     local displayType = settings.DisplayType or "Icon"
     local showIcon = displayType == "Icon" or (displayType == "Bar" and settings.BarShowIcon ~= false)
     local iconWidth = showIcon and math.min(height, math.max(0, width - 1)) or 0
@@ -2360,25 +2403,32 @@ local function ConfigureAuraTrackingVisual(self, parent, regions, settings, widt
         regions.circle:SetVertexColor(unpack(settings.RingColor or {1, 1, 1, 1}))
     end
 
-    if (displayType == "Text" or displayType == "Bar") and settings.AuraNameEnabled then
+    if settings.AuraNameEnabled then
         local auraName = EnsureAuraTrackingFontString(regions, "auraName")
-        local anchor = settings.AuraNameAnchorPoint or (displayType == "Bar" and "LEFT" or "CENTER")
+        local anchor, textPoint = self:GetAuraTrackingNameAnchors(settings)
         auraName:ClearAllPoints()
-        auraName:SetPoint(anchor, displayType == "Bar" and regions.bar or parent, anchor, settings.AuraNameXOffset or 0, settings.AuraNameYOffset or 0)
+        auraName:SetPoint(textPoint, displayType == "Bar" and regions.bar or parent, anchor, settings.AuraNameXOffset or 0, settings.AuraNameYOffset or 0)
         auraName:SetFont(GetAuraTrackingFontPath(self, settings), settings.AuraNameFontSize or 24, settings.TextFontFlags)
         auraName:SetTextColor(unpack(settings.AuraNameColor or {1, 1, 1, 1}))
         if spellLabel then
-            auraName:SetText(settings.HideDurationText and spellLabel or spellLabel .. " -")
+            local inlineDuration = not settings.HideDurationText and (displayType == "Text" or displayType == "Bar")
+            auraName:SetText(inlineDuration and spellLabel .. " -" or spellLabel)
         end
         auraName:Show()
     elseif regions.auraName then
         regions.auraName:Hide()
     end
 
+    local durationPrefix
+    local primaryText = settings.CustomTexts and settings.CustomTexts[1]
+    if definition and definition.centerDurationLabel and not settings.HideDurationText
+        and primaryText and primaryText.Enabled and primaryText.Text and primaryText.Text ~= "" then
+        durationPrefix = primaryText.Text .. " "
+    end
     for index = 1, 2 do
         local textSettings = settings.CustomTexts and settings.CustomTexts[index]
         local textKey = "customText" .. index
-        if textSettings and textSettings.Enabled then
+        if textSettings and textSettings.Enabled and (index ~= 1 or not durationPrefix) then
             local text = EnsureAuraTrackingFontString(regions, textKey)
             text:ClearAllPoints()
             text:SetPoint(textSettings.Anchor or "CENTER", displayType == "Bar" and regions.bar or parent, textSettings.relativeTo or "CENTER", textSettings.XOffset or 0, textSettings.YOffset or 0)
@@ -2390,7 +2440,7 @@ local function ConfigureAuraTrackingVisual(self, parent, regions, settings, widt
             regions[textKey]:Hide()
         end
     end
-    return showIcon, useSwipe
+    return showIcon, useSwipe, durationPrefix
 end
 
 local function ConfigureAuraTrackingButton(self, state, button, width, height, settings, unit, key, spellID)
@@ -2499,7 +2549,7 @@ local function ConfigureAuraTrackingButton(self, state, button, width, height, s
         button:ClearDispelTypeText()
     end
 
-    local showIcon, useSwipe = ConfigureAuraTrackingVisual(self, button, regions, settings, width, height, spellLabel)
+    local showIcon, useSwipe, durationPrefix = ConfigureAuraTrackingVisual(self, button, regions, settings, width, height, spellLabel, state.definition)
     if settings.HideStackText then
         button:ClearApplicationCount()
         if regions.count then
@@ -2525,12 +2575,12 @@ local function ConfigureAuraTrackingButton(self, state, button, width, height, s
         end
     else
         local duration = EnsureAuraTrackingFontString(regions, "duration")
-        PositionAuraTrackingDuration(duration, button, regions, settings, spellLabel)
+        PositionAuraTrackingDuration(duration, button, regions, settings, spellLabel, durationPrefix)
         duration:SetFont(fontPath, settings.DurationFontSize, settings.TextFontFlags)
         duration:SetTextColor(unpack(durationColor))
         duration:Show()
         button:SetDurationText(duration, {
-            textFormatter = GetAuraTrackingDurationFormatter(settings),
+            textFormatter = GetAuraTrackingDurationFormatter(settings, durationPrefix),
             textColor = GetAuraTrackingDurationTextColor(settings),
         })
     end
@@ -2571,7 +2621,7 @@ local function ConfigureAuraTrackingButton(self, state, button, width, height, s
             direction = settings.BarInvertFill and Enum.StatusBarTimerDirection.ElapsedTime or Enum.StatusBarTimerDirection.RemainingTime,
         })
     end
-    if not spellLabel and (displayType == "Text" or displayType == "Bar") and settings.AuraNameEnabled then
+    if not spellLabel and settings.AuraNameEnabled then
         button:SetSpellName(regions.auraName)
     end
     if useSwipe then
@@ -3699,7 +3749,7 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
     if matrixRow and unit == "target" then
         shouldShow = shouldShow and not settings.DisableTargetTracking and UnitCanAssist("player", unit, true, true)
     end
-    if IsAuraTrackingIndexedGroupOrBossUnit(unit) and not UnitExists(unit) then
+    if shouldShow and not IsAuraTrackingUnitAvailable(state) then
         shouldShow = false
     end
     if state.requiresAssist ~= nil and state.unitCanAssist ~= state.requiresAssist then
@@ -3722,6 +3772,7 @@ function NSI:LayoutAuraTrackingUnitSet(unitSetKey, allowRestrictedLayout)
     local anchorState = unitSet.states[1]
     local anchorFrame = anchorState and anchorState.anchorFrame
     if not anchorFrame then return end
+    local sharedUnitAnchor = anchorState.definition and anchorState.definition.sharedUnitAnchor
 
     local activeStates = {}
     for _, state in ipairs(unitSet.states) do
@@ -3745,7 +3796,7 @@ function NSI:LayoutAuraTrackingUnitSet(unitSetKey, allowRestrictedLayout)
         local container = state.container
         if not restricted or not state.configurationDeferred then
             container:ClearAllPoints()
-            if not previous then
+            if not previous or sharedUnitAnchor then
                 container:SetPoint(anchorPoint, anchorFrame, anchorPoint)
             elseif growDirection == "LEFT" then
                 container:SetPoint("TOPRIGHT", previous.container, "TOPLEFT", -spacing, 0)
@@ -3765,27 +3816,35 @@ function NSI:LayoutAuraTrackingAttachments(allowRestrictedLayout)
     local restricted = self:Restricted()
     if restricted and not allowRestrictedLayout then return end
     for index, group in ipairs(self.AuraTrackingAttachmentGroups or {}) do
-        local previous
+        local previous, previousSettings, sharedPrevious
         local growDirection = group.settings.GrowDirection or "RIGHT"
         for stateIndex, state in ipairs(group.states) do
-            if state.active and state.container:IsShown() and state.container:IsEnabled() then
+            local sharedUnitAnchor = state.definition and state.definition.sharedUnitAnchor
+            local visible = state.active and state.container:IsShown() and state.container:IsEnabled()
+            if visible or (state.active and sharedUnitAnchor) then
                 local container = state.container
+                local previousContainer = previous
+                if sharedUnitAnchor then
+                    if previousSettings ~= state.sourceSettings then sharedPrevious = previous end
+                    previousContainer = sharedPrevious
+                end
                 if not restricted or not state.configurationDeferred then
                     container:ClearAllPoints()
-                    if not previous then
+                    if not previousContainer then
                         local point = GetAuraTrackingContainerAnchorPoint(group.settings)
                         container:SetPoint(point, group.anchorFrame, point)
                     elseif growDirection == "LEFT" then
-                        container:SetPoint("TOPRIGHT", previous, "TOPLEFT", 1, 0)
+                        container:SetPoint("TOPRIGHT", previousContainer, "TOPLEFT", 1, 0)
                     elseif growDirection == "UP" then
-                        container:SetPoint("BOTTOMLEFT", previous, "TOPLEFT", 0, -1)
+                        container:SetPoint("BOTTOMLEFT", previousContainer, "TOPLEFT", 0, -1)
                     elseif growDirection == "DOWN" or growDirection == "CENTER_VERTICAL" then
-                        container:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 1)
+                        container:SetPoint("TOPLEFT", previousContainer, "BOTTOMLEFT", 0, 1)
                     else
-                        container:SetPoint("TOPLEFT", previous, "TOPRIGHT", -1, 0)
+                        container:SetPoint("TOPLEFT", previousContainer, "TOPRIGHT", -1, 0)
                     end
                 end
-                previous = container
+                if visible then previous = container end
+                previousSettings = state.sourceSettings
             end
         end
     end
@@ -3800,7 +3859,7 @@ function NSI:UpdateAuraTrackingEncounterVisibility(allowRestrictedLayout)
             if state.unit == "player" and playerVehicleDisabled then
                 shouldShow = false
             end
-            if IsAuraTrackingIndexedGroupOrBossUnit(state.unit) and not UnitExists(state.unit) then
+            if shouldShow and not IsAuraTrackingUnitAvailable(state) then
                 shouldShow = false
             end
             if state.requiresAssist ~= nil then
@@ -4008,6 +4067,7 @@ local function BuildAuraTracking(self, reconfigureButtons)
         boss = {},
         roster = rosterRefreshStates,
         playerControl = false,
+        raidExcludesPlayer = false,
     }
     if (NSRT.AuraTrackingSettings.Player and NSRT.AuraTrackingSettings.Player.enabled)
         or (NSRT.AuraTrackingSettings.External and NSRT.AuraTrackingSettings.External.enabled)
@@ -4019,6 +4079,9 @@ local function BuildAuraTracking(self, reconfigureButtons)
         for _, state in pairs(self.AuraTrackingState) do
             if state.container and state.active and type(state.unit) == "string" then
                 local unit = string.lower(state.unit)
+                if state.definition and state.definition.excludePlayerFromRaid then
+                    AuraTrackingUnitRefreshStates.raidExcludesPlayer = true
+                end
                 if unit == "target" or unit == "focus" or unit == "mouseover" then
                     AuraTrackingUnitRefreshStates[unit][#AuraTrackingUnitRefreshStates[unit] + 1] = state
                 elseif unit:match("^boss%d+$") then
@@ -4028,11 +4091,15 @@ local function BuildAuraTracking(self, reconfigureButtons)
         end
     end
 
-    if #AuraTrackingUnitRefreshStates.target > 0 or #AuraTrackingUnitRefreshStates.focus > 0 or #AuraTrackingUnitRefreshStates.mouseover > 0 or #AuraTrackingUnitRefreshStates.boss > 0 or #AuraTrackingUnitRefreshStates.roster > 0 or AuraTrackingUnitRefreshStates.playerControl then
+    if #AuraTrackingUnitRefreshStates.target > 0 or #AuraTrackingUnitRefreshStates.focus > 0 or #AuraTrackingUnitRefreshStates.mouseover > 0 or #AuraTrackingUnitRefreshStates.boss > 0 or #AuraTrackingUnitRefreshStates.roster > 0 or AuraTrackingUnitRefreshStates.playerControl or AuraTrackingUnitRefreshStates.raidExcludesPlayer then
         if not AuraTrackingUnitRefreshFrame then
             AuraTrackingUnitRefreshFrame = CreateFrame("Frame")
             AuraTrackingUnitRefreshFrame:SetScript("OnEvent", function(_, event, unit)
                 if NSI.IsBuilding then return end
+                if event == "GROUP_ROSTER_UPDATE" then
+                    NSI:UpdateAuraTrackingEncounterVisibility()
+                    return
+                end
                 if event == "PLAYER_TARGET_CHANGED" or event == "UNIT_FACTION" or event == "UNIT_FLAGS" or event == "PLAYER_ENTERING_WORLD" then
                     NSI:RefreshAuraMatrixVisibility(event == "PLAYER_TARGET_CHANGED")
                 end
@@ -4131,6 +4198,9 @@ local function BuildAuraTracking(self, reconfigureButtons)
         end
         if #AuraTrackingUnitRefreshStates.boss > 0 then
             AuraTrackingUnitRefreshFrame:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+        end
+        if AuraTrackingUnitRefreshStates.raidExcludesPlayer then
+            AuraTrackingUnitRefreshFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
         end
         if AuraTrackingUnitRefreshStates.playerControl then
             AuraTrackingUnitRefreshFrame:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
@@ -4287,7 +4357,7 @@ local function StartAuraTrackingPreviewTimer(self, key)
                             return
                         end
                         if not settings.HideDurationText and frame.Duration then
-                            frame.Duration:SetText(FormatAuraTrackingDuration(remaining, settings))
+                            frame.Duration:SetText((frame.PreviewDurationPrefix or "") .. FormatAuraTrackingDuration(remaining, settings))
                             if colorUnderThreshold and remaining < durationThreshold then
                                 frame.Duration:SetTextColor(unpack(thresholdColor))
                             else
@@ -4380,7 +4450,9 @@ local function UpdateAuraTrackingPreviewFrame(self, frame, settings, key, entry,
     end
     frame.TextOverlay:SetFrameLevel(frame:GetFrameLevel() + 3)
     frame.visualRegions = frame.visualRegions or {icon = frame.Icon, textOverlay = frame.TextOverlay}
-    local useSwipe = select(2, ConfigureAuraTrackingVisual(self, frame, frame.visualRegions, settings, settings.Width, settings.Height, spellLabel))
+    local definition = self.AuraTrackingBossBuiltins[settings.builtin]
+    local useSwipe, durationPrefix = select(2, ConfigureAuraTrackingVisual(self, frame, frame.visualRegions, settings, settings.Width, settings.Height, spellLabel, definition))
+    frame.PreviewDurationPrefix = durationPrefix
     if settings.HideStackText then
         if frame.Stack then
             frame.Stack:SetText("")
@@ -4404,10 +4476,10 @@ local function UpdateAuraTrackingPreviewFrame(self, frame, settings, key, entry,
         end
     else
         local durationText = EnsureAuraTrackingFontString(frame, "Duration")
-        PositionAuraTrackingDuration(durationText, frame, frame.visualRegions, settings, spellLabel)
+        PositionAuraTrackingDuration(durationText, frame, frame.visualRegions, settings, spellLabel, durationPrefix)
         durationText:SetFont(fontPath, settings.DurationFontSize, settings.TextFontFlags)
         durationText:SetTextColor(unpack(durationColor))
-        durationText:SetText(FormatAuraTrackingDuration(duration, settings))
+        durationText:SetText((durationPrefix or "") .. FormatAuraTrackingDuration(duration, settings))
         if settings.ColorDurationUnderThreshold and duration < math.max(tonumber(settings.ColorDurationThreshold) or 3, 0.1) then
             durationText:SetTextColor(unpack(thresholdColor))
         else
@@ -4448,7 +4520,7 @@ local function UpdateAuraTrackingPreviewFrame(self, frame, settings, key, entry,
         frame.visualRegions.bar:SetMinMaxValues(0, duration)
         frame.visualRegions.bar:SetValue(settings.BarInvertFill and 0 or duration)
     end
-    if not spellLabel and (displayType == "Text" or displayType == "Bar") and settings.AuraNameEnabled then
+    if not spellLabel and settings.AuraNameEnabled then
         frame.visualRegions.auraName:SetText(entry.name)
     end
 end

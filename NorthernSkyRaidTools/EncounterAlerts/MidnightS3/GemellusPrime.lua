@@ -9,10 +9,10 @@ local GemellusTimelineAlerts = {
     [22] = "GravityPulse", [46] = "GravityPulse",
     [18] = "GalacticBlast", [17] = "GalacticBlast",
 }
-local GemellusRepeatTimers = {[17] = true, [21] = true, [46] = true}
+local GemellusRepeatTimers = {[21] = true, [46] = true}
 local GemellusProliferateStarts = {
-    [15] = {90, 192.25, 294.5},
-    [16] = {90, 191.25, 292.5},
+    [15] = {90, 192.3, 294.5},
+    [16] = {90, 191.3, 292.5},
 }
 
 local function MainPhaseTimers(opening, between, final)
@@ -90,6 +90,7 @@ NSI:RegisterBuiltinAuraTracking("GemellusHunger", {
     previewSpellIDs = {1327159, 1327136, 1327119},
     defaults = {
         DisplayType = "Icon", Unit = "player", Limit = 3, GrowDirection = "DOWN",
+        AuraNameEnabled = true, AuraNameFontSize = 18,
         DurationFontSize = 22, xOffset = 0, yOffset = -150,
         TrackingMode = "Filters", PreviewSpellID = 1327119,
         AuraFilters = {Harmful = "Enabled"},
@@ -100,11 +101,12 @@ NSI:RegisterBuiltinAuraTracking("GemellusHunger", {
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
+    for difficultyID = 15, 16 do
+        self:RemoveEncounterAlert(encID, difficultyID, "Taunt")
+    end
 
     local healerConditions = self:DefaultLoadConditions()
     healerConditions.Roles.HEALER = true
-    local tankConditions = self:DefaultLoadConditions()
-    tankConditions.Roles.TANK = true
 
     self:AddEncounterAlert({group = "Gemellus Prime", internalID = "CosmicRip", name = "Cosmic Rip", text = "Spread", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318359,
         phaseTimers = {
@@ -179,14 +181,6 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
-    local blasts = MainPhaseTimers({20.2, 39.7, 56.8, 73.8, 81.3}, {21.5, 38.9, 56.7}, {21.1, 39.4, 56.4, 74.6, 91.7, 109.9, 136.6, 156.1})
-    local taunts = {}
-    for phase, times in pairs(blasts) do
-        taunts[phase] = {}
-        for index, time in ipairs(times) do
-            taunts[phase][index] = time + 0.5
-        end
-    end
     local data = {group = "Gemellus Prime", internalID = "GalacticBlast", name = "Galactic Blast", text = "Hit+Knock", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315808,
         textColors = {1, 0, 0, 1},
         isConditional = {
@@ -194,19 +188,7 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
         },
         phaseTimers = {
-            [15] = blasts,
-        },
-    }
-    AddGemellusTimelineAlert(self, data, data.isConditional)
-
-    local data = {group = "Gemellus Prime", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = true, TTSTimer = 0, dur = 3,
-        textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
-        isConditional = {
-            text = "This Alert only shows if you do not have threat on boss1.",
-            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
-        },
-        phaseTimers = {
-            [15] = taunts,
+            [15] = MainPhaseTimers({20.2, 39.7, 56.8, 73.8, 81.3}, {21.5, 38.9, 56.7}, {21.1, 39.4, 56.4, 74.6, 91.7, 109.9, 136.6, 156.1}),
         },
     }
     AddGemellusTimelineAlert(self, data, data.isConditional)
@@ -260,36 +242,34 @@ NSI.EncounterAlertStart[encID] = function(self)
         return GetTime() + reminder.dur
     end
 
-    local function StartTransition(elapsed)
+    local function QueueTransitionAlert(alertID, impact)
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
+        local alert = alerts and alerts[alertID]
         local now = GetTime()
-        local phase = self.Phase
-        local transitionStart = now - (elapsed or 0)
+        if not alert or not alert.enabled or impact <= now then return end
+
+        local transitionStart = timers.transitionStart
+        table.insert(self.ReminderTimer, C_Timer.NewTimer(math.max(impact - now - alert.dur, 0), function()
+            local remaining = impact - GetTime()
+            if self.GemellusTimelineTimers == timers and timers.transitionStart == transitionStart and remaining > 0 then
+                ShowAlert(alertID, remaining)
+            end
+        end))
+    end
+
+    local function StartTransition(elapsed)
+        local transitionStart = GetTime() - (elapsed or 0)
         timers.proliferateEventID = nil
         timers.transitionStart = transitionStart
+        timers.cosmicRipScheduled = false
         self:HideAllReminders()
         self.ReminderTimer = {}
 
-        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
-        if not alerts then return end
-
-        local impactTimes
+        QueueTransitionAlert("Proliferate", transitionStart + (difficulty == 15 and 9 or 8))
         if difficulty == 15 then
-            local push = phase == 2 and 18.7 or 19.3
-            impactTimes = {Proliferate = 9, CosmicRipTransition = 26, GravityPulseTransition = push, GravityPulseChannelTransition = push + 2}
-        else
-            impactTimes = {Proliferate = 8, CosmicRipTransition = phase == 2 and 25 or 24.8}
-        end
-        for alertID, impactTime in pairs(impactTimes) do
-            local alert = alerts[alertID]
-            local impact = transitionStart + impactTime
-            if alert and alert.enabled and impact > now then
-                table.insert(self.ReminderTimer, C_Timer.NewTimer(math.max(impact - now - alert.dur, 0), function()
-                    local remaining = impact - GetTime()
-                    if self.GemellusTimelineTimers == timers and timers.transitionStart == transitionStart and remaining > 0 then
-                        ShowAlert(alertID, remaining)
-                    end
-                end))
-            end
+            local push = transitionStart + (self.Phase == 2 and 18.7 or 19.3)
+            QueueTransitionAlert("GravityPulseTransition", push)
+            QueueTransitionAlert("GravityPulseChannelTransition", push + 2)
         end
     end
 
@@ -299,28 +279,20 @@ NSI.EncounterAlertStart[encID] = function(self)
         end
     end
 
-    local function OnCast(alertID)
+    local function OnPulseCast(alertID)
         local now = GetTime()
         -- The cooldown can be queued in the same frame that the previous event finishes.
         if lastCast[alertID] and now - lastCast[alertID] < 0.4 then return end
         lastCast[alertID] = now
 
-        local followupID, delay
-        if alertID == "GalacticBlast" then
-            ShowAlert(alertID, 2)
-            followupID, delay = "Taunt", 1.5
-        else
-            WarnPulse(alertID, GravityPulseCastTime)
-            followupID = alertID == "GravityPulse" and "GravityPulseChannel" or "GravityPulseChannelTransition"
-            delay = GravityPulseCastTime
-        end
-
+        WarnPulse(alertID, GravityPulseCastTime)
+        local followupID = alertID == "GravityPulse" and "GravityPulseChannel" or "GravityPulseChannelTransition"
         local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
         local followup = alerts and alerts[followupID]
         if not followup or not followup.enabled then return end
         local phase = self.Phase
         local transitionStart = timers.transitionStart
-        C_Timer.After(delay, function()
+        C_Timer.After(GravityPulseCastTime, function()
             if self.GemellusTimelineTimers == timers and self.Phase == phase and timers.transitionStart == transitionStart then
                 ShowAlert(followupID)
             end
@@ -351,24 +323,31 @@ NSI.EncounterAlertStart[encID] = function(self)
                 end
             end
 
-            if difficulty ~= 16 then return end
-            local alertID = GemellusTimelineAlerts[duration]
-            if not alertID then return end
+            local isClonePush = duration == 6 and timers.transitionStart ~= nil
+            local alertID = difficulty == 16 and GemellusTimelineAlerts[duration]
+            if not alertID and not isClonePush then return end
 
             -- A cast can queue its next timer even when Blizzard canceled the previous event.
-            if GemellusRepeatTimers[duration] then OnCast(alertID) end
+            if alertID and GemellusRepeatTimers[duration] then OnPulseCast(alertID) end
 
             local eventID = info.id
-            local timer = {alertID = alertID}
+            local timer = {alertID = alertID, isClonePush = isClonePush}
             timers.events[eventID] = timer
-            if alertID ~= "GalacticBlast" then
+            if alertID then
                 local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
                 local alert = alerts and alerts[alertID]
                 if alert and alert.enabled then
-                    timer.warning = C_Timer.NewTimer(math.max(duration + GravityPulseCastTime - alert.dur, 0), function()
+                    -- Blast can start as soon as the cooldown expires, before Blizzard's Finished event.
+                    local isBlast = alertID == "GalacticBlast"
+                    local castTime = isBlast and 0 or GravityPulseCastTime
+                    timer.warning = C_Timer.NewTimer(math.max(duration + castTime - alert.dur, 0), function()
                         timer.warning = nil
                         local remaining = C_EncounterTimeline.GetEventTimeRemaining(eventID)
-                        WarnPulse(alertID, remaining and remaining + GravityPulseCastTime)
+                        if isBlast then
+                            if remaining > 0 then timer.warned = ShowAlert(alertID, remaining) end
+                        else
+                            WarnPulse(alertID, remaining + castTime)
+                        end
                     end)
                 end
             end
@@ -390,7 +369,17 @@ NSI.EncounterAlertStart[encID] = function(self)
         end
         if info == timers.proliferateEventID then timers.proliferateEventID = nil end
         if not timer then return end
-        if state == states.Finished then OnCast(timer.alertID) end
+        if state == states.Finished then
+            if timer.alertID == "GalacticBlast" then
+                if not timer.warned then ShowAlert(timer.alertID, 2) end
+            elseif timer.alertID then
+                OnPulseCast(timer.alertID)
+            end
+            if timer.isClonePush and not timers.cosmicRipScheduled then
+                timers.cosmicRipScheduled = true
+                QueueTransitionAlert("CosmicRipTransition", GetTime() + 8)
+            end
+        end
         if timer.warning then timer.warning:Cancel() end
         timers.events[info] = nil
     end)

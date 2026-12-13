@@ -65,25 +65,20 @@ NSI:RegisterBuiltinAuraTracking("AzhemothCrystallineSling", {
     group = "Season 3",
     isActive = function(self) return self.AzhemothCrystalsActive == true end,
     defaults = {
-        DisplayType = "Circle",
-        CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-        ShowBackgroundRing = true,
-        Width = 200,
-        Height = 200,
+        DisplayType = "Text",
+        AuraNameEnabled = false,
+        HideDurationText = true,
         Anchor = "CENTER",
         relativeTo = "CENTER",
         CustomAnchorFrame = "UIParent",
         xOffset = 0,
         yOffset = 0,
-        HideStackText = true,
-        RingColor = {1, 0, 0, 1},
-        DurationColor = {1, 1, 1, 1},
         TrackingMode = "Filters",
         PreviewSpellID = 1308555,
         AuraFilters = {Harmful = "Enabled"},
         CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 12},
         CustomTexts = {
-            {Enabled = true, Text = NSI:Loc("Targeted"), FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "TOP", relativeTo = "BOTTOM", XOffset = 0, YOffset = -4},
+            {Enabled = true, Text = NSI:Loc("Targeted"), FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "CENTER", relativeTo = "CENTER"},
         },
         loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[15] = true, [16] = true}},
     },
@@ -211,6 +206,10 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "Azhemoth", internalID = "GetSafe", name = "Shattering Descent", text = "Get Safe", DisplayType = "Text", encID = encID, TTS = true, dur = ShatteringDescentImpactDelay,
         textColors = {1, 0, 0, 1}, isSpecialDisplay = true, difficulties = {15, 16}, phases = {2, 3},
+    })
+
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "UnboundAzerite", name = "Brilliant Ascent (Unbound Azerite)", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1311501,
+        phaseTimers = BuildAzhemothPhaseTimers({[15] = {109.0}, [16] = {133.0}}),
     })
 end
 

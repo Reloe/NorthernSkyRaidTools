@@ -2,6 +2,7 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3543
+local CollisionFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true}
 
 NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
     name = NSI:Loc("Vixilath: Cosmic Collision"),
@@ -11,7 +12,7 @@ NSI:RegisterBuiltinAuraGlow("VixilathTargeted", {
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
     color = {0, 1, 0, 1},
-    candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
+    candidateFilters = CollisionFilters,
 })
 
 NSI:RegisterBuiltinAuraGlow("VixilathFranticLeap", {
@@ -80,24 +81,36 @@ NSI:RegisterBuiltinAuraTracking("VixilathDropPillar", {
     encounterID = encID, group = "Season 3", defaults = pillarSettings,
 })
 
-local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
-    CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
-    ShowBackgroundRing = true,
+local collisionLoadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[15] = true, [16] = true}}
+local targetedSettings = NSI:CreateAuraTrackingSettingsDefaults({
     DisplayType = "Circle", Unit = "player", TrackingMode = "Filters", PreviewSpellID = 1308158,
-    AuraFilters = {Harmful = "Enabled"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 8, isBossAura = true},
+    AuraFilters = {Harmful = "Enabled"}, CandidateFilters = CollisionFilters,
+    CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]], ShowBackgroundRing = true,
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
-    RingColor = {0, 1, 0, 1}, HideDurationText = false, HideStackText = true,
-    DurationColor = {1, 1, 1, 1},
-    DurationAnchorPoint = "CENTER", DurationXOffset = 0, DurationYOffset = 0,
+    RingColor = {0, 1, 0, 1}, HideDurationText = false, HideStackText = true, HideTooltip = true,
+    DurationColor = {1, 1, 1, 1}, DurationFontSize = 24,
+    loadConditions = collisionLoadConditions,
 })
-soakSettings.CustomTexts[1].Enabled = true
-soakSettings.CustomTexts[1].Anchor = "TOP"
-soakSettings.CustomTexts[1].relativeTo = "BOTTOM"
-soakSettings.CustomTexts[1].YOffset = -4
-soakSettings.CustomTexts[1].Text = NSI:Loc("Soak")
+targetedSettings.CustomTexts[1].Enabled = true
+targetedSettings.CustomTexts[1].Text = NSI:Loc("Targeted") .. " -"
 NSI:RegisterBuiltinAuraTracking("VixilathTargeted", {
-    name = NSI:Loc("Vixilath: Cosmic Collision"),
+    name = NSI:Loc("Vixilath: Cosmic Collision (Targeted)"),
+    encounterID = encID, group = "Season 3", defaults = targetedSettings, centerDurationLabel = true,
+})
+
+local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({
+    DisplayType = "Icon", Unit = "raid", TrackingMode = "Filters", PreviewSpellID = 1308158, Limit = 1,
+    AuraFilters = {Harmful = "Enabled"}, CandidateFilters = CollisionFilters,
+    loadConditions = collisionLoadConditions,
+})
+soakSettings.CustomTexts[2].Enabled = true
+soakSettings.CustomTexts[2].Text = NSI:Loc("Soak")
+soakSettings.CustomTexts[2].YOffset = 4
+NSI:RegisterBuiltinAuraTracking("VixilathRaidSoak", {
+    name = NSI:Loc("Vixilath: Cosmic Collision (Raid Soak)"),
     encounterID = encID, group = "Season 3", defaults = soakSettings,
+    previewSpellIDs = {1308158}, defaultAttachTo = "Player", attachToEnabledOnly = true,
+    sharedUnitAnchor = true, excludePlayerFromRaid = true,
 })
 
 local cannonSpellLabels = {
@@ -135,8 +148,10 @@ end
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 
-    local tankConditions = self:DefaultLoadConditions()
-    tankConditions.Roles.TANK = true
+    for difficultyID = 15, 16 do
+        self:RemoveEncounterAlert(encID, difficultyID, "Taunt")
+        self:RemoveEncounterAlert(encID, difficultyID, "Soak")
+    end
 
     self:AddEncounterAlert({group = "Vixilath", internalID = "TankHit", name = "Voidclaw Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
         textColors = {1, 0, 0, 1},
@@ -147,18 +162,6 @@ NSI.InitializeAlerts[encID] = function(self)
         phaseTimers = {
             [15] = {[1] = {9.2, 29.1, 67.3, 86.7, 106.6, 126.8, 146.7, 168.7, 188.6, 229.3, 248.8, 275.9, 295.8, 316.0, 336.1, 356.8, 376.9, 417.3, 439.3}},
             [16] = {[1] = {9.2, 28.6, 66.4, 85.8, 105.2, 125.9, 145.3, 164.7, 184.2, 204.5, 242.5, 262.3, 281.7, 301.6, 321.0, 340.5, 360.0, 397.6, 417.0, 436.4}},
-        },
-    })
-
-    self:AddEncounterAlert({group = "Vixilath", internalID = "Taunt", name = "Taunt", text = "Taunt", customIcon = 355, DisplayType = "Text", encID = encID, TTS = false, TTSTimer = 0, dur = 3,
-        textColors = {0, 1, 0, 1}, loadConditions = tankConditions, isTaunt = true,
-        isConditional = {
-            text = "This Alert only shows if you do not have threat on boss1.",
-            func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
-        },
-        phaseTimers = {
-            [15] = {[1] = {9.7, 29.6, 67.8, 87.2, 107.1, 127.3, 147.2, 169.2, 189.1, 229.8, 249.3, 276.4, 296.3, 316.5, 336.6, 357.3, 377.4, 417.8, 439.8}},
-            [16] = {[1] = {9.7, 29.1, 66.9, 86.3, 105.7, 126.4, 145.8, 165.2, 184.7, 205.0, 243.0, 262.8, 282.2, 302.1, 321.5, 341.0, 360.5, 398.1, 417.5, 436.9}},
         },
     })
 
@@ -174,13 +177,6 @@ NSI.InitializeAlerts[encID] = function(self)
         phaseTimers = {
             [15] = {[1] = {6.5, 62.2, 100.3, 137.6, 175.8, 231.5, 269.3, 306.5, 344.4, 400.0, 437.9}},
             [16] = {[1] = {6.6, 62.5, 100.1, 137.8, 175.5, 231.4, 271.8, 309.9, 347.6, 403.4}},
-        },
-    })
-
-    self:AddEncounterAlert({group = "Vixilath", internalID = "Soak", name = "Cosmic Collision", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1308158,
-        phaseTimers = {
-            [15] = {[1] = {29.9, 90.3, 132.9, 174.7, 235.4, 279.2, 321.3, 362.9, 423.5}},
-            [16] = {[1] = {29.8, 89.4, 131.9, 174.5, 235.2, 276.9, 319.8, 362.4, 423.1}},
         },
     })
 

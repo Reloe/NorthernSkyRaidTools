@@ -41,7 +41,6 @@ local Taunts = {
     [6795] = true, -- Growl
     [355]   = true, -- Taunt
     [62124]  = true, -- Hand of Reckoning
-    [49576] = true, -- Death Grip
 }
 
 local function RestoreWoWEscapeSequences(text)

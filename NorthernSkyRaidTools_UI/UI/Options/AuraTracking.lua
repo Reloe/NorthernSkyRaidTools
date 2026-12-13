@@ -1233,28 +1233,26 @@ local function BuildAuraTrackingUI(screen)
             tooltip = tip("Text Outline", "Outline style used for duration and stack text"),
             get = function() return s.TextFontFlags end, set = function(_, v) s.TextFontFlags = v; apply(key) end })
 
-        if displayType == "Text" or displayType == "Bar" then
-            add({ Type = "Label", text = "Aura Name Text", highlight = true })
-            add({ Type = "Checkbox", label = "Show Aura Name",
-                get = function() return s.AuraNameEnabled end,
-                set = function(widget, v) s.AuraNameEnabled = v; apply(key); RebuildCurrentTab() end })
-            if s.AuraNameEnabled then
-                add({ Type = "Slider", label = "Font Size", min = 6, max = 80, step = 1,
-                    get = function() return s.AuraNameFontSize or 24 end,
-                    set = function(widget, v) s.AuraNameFontSize = v; apply(key) end })
-                add({ Type = "Color", label = "Text Color",
-                    get = function() return unpack(s.AuraNameColor or {1, 1, 1, 1}) end,
-                    set = function(widget, r, g, b, a) s.AuraNameColor = {r, g, b, a}; apply(key) end })
-                add({ Type = "Dropdown", label = "Text Anchor Point", values = TextAnchorPoints,
-                    get = function() return s.AuraNameAnchorPoint or (displayType == "Bar" and "LEFT" or "CENTER") end,
-                    set = function(widget, v) s.AuraNameAnchorPoint = v; apply(key) end })
-                add({ Type = "Slider", label = "Text X-Offset", min = -500, max = 500, step = 1,
-                    get = function() return s.AuraNameXOffset or 0 end,
-                    set = function(widget, v) s.AuraNameXOffset = v; apply(key) end })
-                add({ Type = "Slider", label = "Text Y-Offset", min = -500, max = 500, step = 1,
-                    get = function() return s.AuraNameYOffset or 0 end,
-                    set = function(widget, v) s.AuraNameYOffset = v; apply(key) end })
-            end
+        add({ Type = "Label", text = "Aura Name Text", highlight = true })
+        add({ Type = "Checkbox", label = "Show Aura Name",
+            get = function() return s.AuraNameEnabled end,
+            set = function(widget, v) s.AuraNameEnabled = v; apply(key); RebuildCurrentTab() end })
+        if s.AuraNameEnabled then
+            add({ Type = "Slider", label = "Font Size", min = 6, max = 80, step = 1,
+                get = function() return s.AuraNameFontSize or 24 end,
+                set = function(widget, v) s.AuraNameFontSize = v; apply(key) end })
+            add({ Type = "Color", label = "Text Color",
+                get = function() return unpack(s.AuraNameColor or {1, 1, 1, 1}) end,
+                set = function(widget, r, g, b, a) s.AuraNameColor = {r, g, b, a}; apply(key) end })
+            add({ Type = "Dropdown", label = "Text Anchor Point", values = TextAnchorPoints,
+                get = function() return (NSI:GetAuraTrackingNameAnchors(s)) end,
+                set = function(widget, v) s.AuraNameAnchorPoint = v; apply(key) end })
+            add({ Type = "Slider", label = "Text X-Offset", min = -500, max = 500, step = 1,
+                get = function() return s.AuraNameXOffset or 0 end,
+                set = function(widget, v) s.AuraNameXOffset = v; apply(key) end })
+            add({ Type = "Slider", label = "Text Y-Offset", min = -500, max = 500, step = 1,
+                get = function() return s.AuraNameYOffset or 0 end,
+                set = function(widget, v) s.AuraNameYOffset = v; apply(key) end })
         end
 
         s.CustomTexts = s.CustomTexts or {}

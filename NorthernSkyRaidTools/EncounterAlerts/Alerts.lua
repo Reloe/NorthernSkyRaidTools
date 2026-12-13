@@ -90,8 +90,9 @@ function NSI:UniqueAlertID(diffTable, ReloeReminder, internalID)
     return id
 end
 
-local function GetAlertVersionNumber(version)
-    return version and type(version) == "table" and version.versionNumber or version
+local function GetSettingsVersionNumber(version)
+    if type(version) == "table" then version = version.versionNumber end
+    return type(version) == "number" and version or nil
 end
 
 local function GetVersionUpdateSteps(version)
@@ -108,45 +109,52 @@ local function GetVersionUpdateSteps(version)
 end
 
 local function ShouldApplyVersionUpdate(existing, alertDef)
-    local newVersion = GetAlertVersionNumber(alertDef and alertDef.Version)
+    local newVersion = GetSettingsVersionNumber(alertDef and alertDef.Version)
     if not newVersion then return false end
 
-    local oldVersion = GetAlertVersionNumber(existing and existing.Version)
+    local oldVersion = GetSettingsVersionNumber(existing and existing.Version)
     return not oldVersion or newVersion > oldVersion
 end
 
-local function ApplyVersionFields(target, updates)
+local function ApplyVersionFields(target, updates, copyTables)
     if type(updates) ~= "table" then return end
     for key, value in pairs(updates) do
-        target[key] = value
+        target[key] = copyTables and type(value) == "table" and CopyTable(value) or value
     end
 end
 
-local function ApplyLegacyVersionFields(target, version)
+local function ApplyLegacyVersionFields(target, version, copyTables)
     if type(version) ~= "table" then return end
 
     for key, value in pairs(version) do
         if key ~= "versionNumber" and type(key) ~= "number" then
-            target[key] = value
+            target[key] = copyTables and type(value) == "table" and CopyTable(value) or value
         end
     end
 end
 
-local function ApplyVersionFieldUpdates(existing, alertDef)
-    local version = alertDef and alertDef.Version
+local function ApplyVersionFieldUpdates(existing, version, copyTables)
     local steps = GetVersionUpdateSteps(version)
     if steps then
-        local oldVersion = GetAlertVersionNumber(existing and existing.Version) or 0
-        local newVersion = GetAlertVersionNumber(version)
+        local oldVersion = GetSettingsVersionNumber(existing and existing.Version) or 0
+        local newVersion = GetSettingsVersionNumber(version)
         for _, versionNumber in ipairs(steps) do
             if versionNumber > oldVersion and (not newVersion or versionNumber <= newVersion) then
-                ApplyVersionFields(existing, version[versionNumber])
+                ApplyVersionFields(existing, version[versionNumber], copyTables)
             end
         end
         return
     end
 
-    ApplyLegacyVersionFields(existing, version)
+    ApplyLegacyVersionFields(existing, version, copyTables)
+end
+
+function NSI:ApplyBuiltinAuraSettingsVersion(settings, version, isNew)
+    local newVersion = GetSettingsVersionNumber(version)
+    if not newVersion or (GetSettingsVersionNumber(settings.Version) or 0) >= newVersion then return end
+
+    if not isNew then ApplyVersionFieldUpdates(settings, version, true) end
+    settings.Version = newVersion
 end
 
 function NSI:GetEncounterAlertID(encID)
@@ -252,7 +260,7 @@ function NSI:InsertEncounterAlert(encId, diffID, alertDef, ReloeReminder)
             existing.enabled = alertDef.DefaultEnabled ~= false
         end
         if ShouldApplyVersionUpdate(existing, alertDef) then
-            ApplyVersionFieldUpdates(existing, alertDef)
+            ApplyVersionFieldUpdates(existing, alertDef.Version)
             self:TranslateEncounterAlert(encId, alertDef.internalID, existing)
         end
         existing.Version = alertDef.Version
