@@ -8,7 +8,7 @@ NSI.EncounterAlertLocales["koKR"] = L
 -- MidnightS3: replace AlertID and fill name/text when real alerts are added.
 -- L[3549] = { ["AlertID"] = {text = "", name = "", group = "Noctinaxx"} } -- The Gearhold; separate instance, same tier
 L[3540] = {
-    -- ["UnboundAzerite"] = {text = "Adds", name = "Brilliant Ascent (Unbound Azerite)", group = "Azhemoth"},
+    ["UnboundAzerite"] = {text = "쫄", name = "찬란한 상승 (속박 풀린 아제라이트)", group = "아제모스"},
     ["TankHit"] = {text = "탱커 공격", name = "뼈분쇄 격돌", group = "아제모스"},
     ["Taunt"] = {text = "도발", name = "도발", group = "아제모스"},
     ["Pool"] = {text = "바닥 유도", name = "대지파쇄 발구르기", group = "아제모스"},
@@ -22,7 +22,7 @@ L[3540] = {
 }
 -- Keth'rezar, Oblivion's Grasp (3541)
 L[3541] = {
-    -- ["SlamDirection"] = {text = "Left", name = "Slam Direction", group = "Keth'rezar"},
+    ["SlamDirection"] = {text = "왼쪽", name = "강타 방향", group = "케스레자르"},
     ["FirstSoak"] = {text = "1조 맞기", name = "심연의 영역 (1조 맞기)", group = "케스레자르"},
     ["SecondSoak"] = {text = "2조 맞기", name = "심연의 영역 (2조 맞기)", group = "케스레자르"},
     ["FirstTankSoak"] = {text = "강타", name = "심연의 영역 (1번 탱커 맞기)", group = "케스레자르"},
@@ -90,8 +90,8 @@ L[3544] = {
     ["MindshatterAssault"] = {text = "스킬 맞기", name = "Mindshatter Assault", group = "예언자"},
 }
 L[3546] = {
-    -- ["DirectiveWhirlwindStart"] = {text = "Bait", name = "Directive: Whirlwind (Start)", group = "Echo of Archaedas (P1)"},
-    -- ["DirectiveWhirlwindEnd"] = {text = "Bait End", name = "Directive: Whirlwind (End)", group = "Echo of Archaedas (P1)"},
+    ["DirectiveWhirlwindStart"] = {text = "유도", name = "Directive: Whirlwind (시작)", group = "아카에다스의 메아리 (1페)"},
+    ["DirectiveWhirlwindEnd"] = {text = "유도 끝", name = "Directive: Whirlwind (종료)", group = "아카에다스의 메아리 (1페)"},
     ["Lockdown"] = {text = "퍼즐", name = "Lockdown", group = "아카에다스의 메아리 (1페)"},
     ["TransitionPuzzle"] = {text = "사이페 퍼즐", name = "사이페 퍼즐", group = "아카에다스의 메아리 (1페)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "Forging Strike", group = "아카에다스의 메아리 (1페)"},
