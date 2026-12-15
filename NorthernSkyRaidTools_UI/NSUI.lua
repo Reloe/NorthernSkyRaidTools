@@ -73,8 +73,8 @@ local TABS_GROUPS                  = {
         title = "Core",
         { name = "General",    textKey = "General", icon = "settings" },
         { name = "ReadyCheck", textKey = "Ready Check", retailOnly = true, icon = "check" },
-        { name = "Reminders",        textKey = "Reminders", retailOnly = true, icon = "bell" },
-        { name = "Reminders-Note",   textKey = "Note-Display", retailOnly = true, icon = "notebook-pen" },
+        { name = "Reminders",        textKey = "Reminders", icon = "bell" },
+        { name = "Reminders-Note",   textKey = "Note-Display", icon = "notebook-pen" },
     },
     {
         title = "Combat",
@@ -306,27 +306,25 @@ function NSUI:Init()
         tabSystem.AllFramesByName[nt.name] = notesFrame
         table.insert(tabSystem.AllFrames, notesFrame)
 
-        if not isForever then
-            local hdrBtn = CreateButton(
-                NSUI,
-                GetLocalizedText(nt.textKey),
-                function() SelectTab(nt.name) end,
-                NOTES_HEADER_BTN_W, NOTES_HEADER_BTN_H,
-                "NSUIHeaderBtn_" .. nt.name,
-                nt.icon,
-                18
-            )
-            hdrBtn:SetPoint(
-                "TOPLEFT", NSUI, "TOPLEFT",
-                162 + 10 + (i - 1) * (NOTES_HEADER_BTN_W + 6),
-                NOTES_HEADER_BTN_Y
-            )
-            hdrBtn._textKey = nt.textKey
-            NSI.UI.Components.StyleAccentButton(hdrBtn)   -- accent background so the notes stand out
+        local hdrBtn = CreateButton(
+            NSUI,
+            GetLocalizedText(nt.textKey),
+            function() SelectTab(nt.name) end,
+            NOTES_HEADER_BTN_W, NOTES_HEADER_BTN_H,
+            "NSUIHeaderBtn_" .. nt.name,
+            nt.icon,
+            18
+        )
+        hdrBtn:SetPoint(
+            "TOPLEFT", NSUI, "TOPLEFT",
+            162 + 10 + (i - 1) * (NOTES_HEADER_BTN_W + 6),
+            NOTES_HEADER_BTN_Y
+        )
+        hdrBtn._textKey = nt.textKey
+        NSI.UI.Components.StyleAccentButton(hdrBtn)
 
-            tabSystem.AllButtonsByName[nt.name] = hdrBtn
-            table.insert(tabSystem.AllButtons, hdrBtn)
-        end
+        tabSystem.AllButtonsByName[nt.name] = hdrBtn
+        table.insert(tabSystem.AllButtons, hdrBtn)
     end
 
     -- --------------------------------------------------------

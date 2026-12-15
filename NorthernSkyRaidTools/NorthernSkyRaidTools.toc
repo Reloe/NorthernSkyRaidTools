@@ -37,7 +37,8 @@ NorthernSkyRaidTools.lua
 Functions.lua
 GameSoundMute.lua
 RuntimeDisplays.lua
-BossData.lua
+BossData.lua [AllowLoadGameType standard]
+BossDataForever.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard]
 Reminders.lua
 BossTimelines\BossTimelines.lua
 BossTimelines\BossTimelines.xml [AllowLoadGameType standard]

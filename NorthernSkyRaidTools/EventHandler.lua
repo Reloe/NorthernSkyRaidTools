@@ -2,6 +2,7 @@ local _, NSI = ... -- Internal namespace
 local f = NSI.NSRTFrame
 local debugLogFrame = CreateFrame("Frame")
 local PendingGroupRosterUpdate = false
+local IsForever = NSI:IsForever()
 f:RegisterEvent("ENCOUNTER_START")
 f:RegisterEvent("ENCOUNTER_END")
 f:RegisterEvent("READY_CHECK")
@@ -47,6 +48,13 @@ end)
 debugLogFrame:SetScript("OnEvent", function(self, e, ...)
     NSI:LogTimeline(e, ...)
 end)
+
+local function GetEncounterDifficulty(self, encounterID, eventDifficultyID)
+    if IsForever then
+        return self.CurrentEncounterIDs[encounterID] and self:GetRaidDifficulty(eventDifficultyID)
+    end
+    return self:DifficultyCheck({14, 15, 16, 220})
+end
 
 function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether the event comes from addon comms. We don't want to allow blizzard events to be fired manually
     if e == "ADDON_LOADED" and wowevent then
@@ -122,8 +130,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
                 local tank = self.AuraTrackingState and self.AuraTrackingState.Tank
                 if (tank and tank.active or false) ~= self:ShouldTrackCoTank() then self:InitAuraSystem() end
             end
-            local diff = self:DifficultyCheck({14, 15, 16})
-            if not diff then self:HideAllReminders(true) end
+            if not self:GetRaidDifficulty() then self:HideAllReminders(true) end
             if self.LoadedProfile then
                 self:UpdateNoteFrame("ReminderFrame", NSRT.ReminderSettings.ReminderFrame, "skip")
                 self:UpdateNoteFrame("PersonalReminderFrame", NSRT.ReminderSettings.PersonalReminderFrame, "skip")
@@ -137,7 +144,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self:HideReadyCheckConsumables()
     elseif e == "ENCOUNTER_START" and wowevent then
         local encounterID, encounterName, eventDifficultyID, groupSize = ...
-        local diff = self:DifficultyCheck({14, 15, 16, 220})
+        local diff = GetEncounterDifficulty(self, encounterID, eventDifficultyID)
         if internal then diff = 16 end
         if not internal then self:LogTimeline(e, ...) end
         if not diff then return end -- everything else is enabled in lfr, normal, heroic, mythic and story mode because people like to test in there.
@@ -171,13 +178,15 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self.RemovedTimelines = {}
         self.CustomEvents = self.CustomEvents or {}
         self.DefaultAlertID = 10000
-        if self.AddAssignments[self.EncounterID] then self.AddAssignments[self.EncounterID](self) end
-        if self.EncounterAlertStart[self.EncounterID] then self.EncounterAlertStart[self.EncounterID](self) end
-        self:FireEncounterAlerts(self.EncounterID, diff)
-        self:StartPaceComparison(self.EncounterID, diff)
-        self.EncounterAlertHookEncounterID = encounterID
-        self.EncounterAlertHookDifficulty = diff
-        self.EncounterAlertHookPhase = self.Phase
+        if not IsForever then
+            if self.AddAssignments[self.EncounterID] then self.AddAssignments[self.EncounterID](self) end
+            if self.EncounterAlertStart[self.EncounterID] then self.EncounterAlertStart[self.EncounterID](self) end
+            self:FireEncounterAlerts(self.EncounterID, diff)
+            self:StartPaceComparison(self.EncounterID, diff)
+            self.EncounterAlertHookEncounterID = encounterID
+            self.EncounterAlertHookDifficulty = diff
+            self.EncounterAlertHookPhase = self.Phase
+        end
         self:StartReminders(self.Phase)
         if NSRT.ReminderSettings.NoteCountdown then
             local frames = {"ReminderFrame", "PersonalReminderFrame"}
@@ -195,11 +204,13 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
                 end
             end
         end
-        self:RunEncounterAlertHooks("onEncounterStart", encounterID, diff, encounterID, encounterName, eventDifficultyID, groupSize)
+        if not IsForever then
+            self:RunEncounterAlertHooks("onEncounterStart", encounterID, diff, encounterID, encounterName, eventDifficultyID, groupSize)
+        end
     elseif e == "ENCOUNTER_END" and wowevent then
         self:LogTimeline(e, ...)
         local encID, encounterName, eventDifficultyID, groupSize, success = ...
-        local diff = self:DifficultyCheck({14, 15, 16, 220})
+        local diff = GetEncounterDifficulty(self, encID, eventDifficultyID)
         if internal then diff = 16 end
         self.CustomEvents = {}
         self.PrePullTimerEndTime = nil
@@ -210,9 +221,11 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             if self.EncounterAlertEnvironments then self.EncounterAlertEnvironments[encID] = nil end
             return
         end
-        self:RunEncounterAlertHooks("onEncounterEnd", encID, diff, encID, encounterName, eventDifficultyID, groupSize, success)
-        self:EncounterRegister(nil, nil, nil, nil, true)
-        self:StopPaceComparison()
+        if not IsForever then
+            self:RunEncounterAlertHooks("onEncounterEnd", encID, diff, encID, encounterName, eventDifficultyID, groupSize, success)
+            self:EncounterRegister(nil, nil, nil, nil, true)
+            self:StopPaceComparison()
+        end
         self:HideAllReminders(true)
         self:InitAuraSystem()
         self.AuraGlowManualState = {}
@@ -263,8 +276,9 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "READY_CHECK" and wowevent then
         local initiator = ...
         local raidDifficulty = self:GetRaidDifficulty()
-        if raidDifficulty and self:IsForever() then
+        if raidDifficulty and IsForever then
             self:RefreshRaidAuraSounds()
+            self:LoadPersReminder(self:GetEncounterIDFromCurrentZone())
         elseif raidDifficulty or self:DifficultyCheck({23}) then
             self:LoadPersReminder(self:GetEncounterIDFromCurrentZone())
             if NSRT.ReadyCheckSettings.ConsumablesDisplay then
@@ -293,7 +307,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         end
     elseif e == "NSI_REM_SHARE"  and internal then
         local unit, reminderstring, assigntable, skipcheck = ...
-        if (UnitIsGroupLeader(unit) or (UnitIsGroupAssistant(unit) and skipcheck)) and (self:DifficultyCheck({14, 15, 16}) or skipcheck) then -- skipcheck allows manually sent reminders to bypass difficulty checks
+        if (UnitIsGroupLeader(unit) or (UnitIsGroupAssistant(unit) and skipcheck)) and (self:GetRaidDifficulty() or skipcheck) then -- skipcheck allows manually sent reminders to bypass difficulty checks
             if reminderstring and type(reminderstring) == "string" and reminderstring ~= "" and ((not NSRT.ReminderSettings.OnlyReceiveGuild) or self:IsInSameGuild(unit)) then
                 self.Reminder = reminderstring
                 NSRT.StoredSharedReminder = reminderstring

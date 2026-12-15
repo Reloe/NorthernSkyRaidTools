@@ -258,6 +258,7 @@ end
 -- ============================================================================
 
 local function BuildReminderScreen(personal, parentFrame)
+    local isForever = NSI:IsForever()
     local activeKey = personal and "ActivePersonalReminder" or "ActiveReminder"
     local storeKey = personal and "PersonalReminders" or "Reminders"
     local screenName = personal and "NSUIPersonalReminderScreen" or "NSUISharedReminderScreen"
@@ -464,7 +465,7 @@ local function BuildReminderScreen(personal, parentFrame)
     local bossDropW       = 180
     local diffDropW       = 110
     local timelineBtnSize = 22
-    local nameEntryW      = 396 - (timelineBtnSize + metaGap)
+    local nameEntryW      = isForever and (396 + diffDropW + metaGap) or (396 - timelineBtnSize - metaGap)
 
     local function BuildBossMetaOptions()
         local options = {
@@ -522,31 +523,34 @@ local function BuildReminderScreen(personal, parentFrame)
         }
     end
 
-    local diffDropdown = DF:CreateDropDown(screen, BuildDifficultyOptions, nil, diffDropW, 22, nil,
-        screenName .. "DiffDropdown", options_dropdown_template)
-    diffDropdown:SetPoint("TOPLEFT", bossDropdown.widget, "TOPRIGHT", metaGap, 0)
-    screen.diffDropdown = diffDropdown
+    local diffDropdown
+    if not isForever then
+        diffDropdown = DF:CreateDropDown(screen, BuildDifficultyOptions, nil, diffDropW, 22, nil,
+            screenName .. "DiffDropdown", options_dropdown_template)
+        diffDropdown:SetPoint("TOPLEFT", bossDropdown.widget, "TOPRIGHT", metaGap, 0)
+        screen.diffDropdown = diffDropdown
+    end
 
     local nameEntry = DF:CreateTextEntry(screen, function() end, nameEntryW, 22, nil, screenName .. "NameEntry", nil,
         options_dropdown_template)
-    nameEntry:SetPoint("TOPLEFT", diffDropdown.widget, "TOPRIGHT", metaGap, 0)
+    nameEntry:SetPoint("TOPLEFT", (diffDropdown or bossDropdown).widget, "TOPRIGHT", metaGap, 0)
     NSI:SetUIFont(nameEntry.editbox, "body")
     screen.nameEntry = nameEntry
 
-    -- Jumps straight to this note in the Timeline (opening it if needed) — mirrors
-    -- the icon-only Timeline button at the top of the NSUI window.
-    local timelineBtn = CreateButton(screen, "",
-        function()
-            if screen.selectedName then
-                NSI:ViewNoteInTimeline(screen.selectedName, personal)
-            end
-        end,
-        timelineBtnSize, timelineBtnSize, screenName .. "TimelineBtn",
-        [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\clock.png]], nil,
-        { title = NSI:Loc("Timeline"), desc = NSI:Loc("View this note in the Timeline") }
-    )
-    timelineBtn:SetPoint("LEFT", nameEntry.widget, "RIGHT", metaGap, 0)
-    screen.timelineBtn = timelineBtn
+    if not isForever then
+        local timelineBtn = CreateButton(screen, "",
+            function()
+                if screen.selectedName then
+                    NSI:ViewNoteInTimeline(screen.selectedName, personal)
+                end
+            end,
+            timelineBtnSize, timelineBtnSize, screenName .. "TimelineBtn",
+            [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\clock.png]], nil,
+            { title = NSI:Loc("Timeline"), desc = NSI:Loc("View this note in the Timeline") }
+        )
+        timelineBtn:SetPoint("LEFT", nameEntry.widget, "RIGHT", metaGap, 0)
+        screen.timelineBtn = timelineBtn
+    end
 
     if personal then
         local specLabel = DF:CreateLabel(screen, NSI:Loc("Auto-load specialization:"), 12)
@@ -667,11 +671,11 @@ local function BuildReminderScreen(personal, parentFrame)
         local locked = readOnly and not canEdit
         if locked then
             bossDropdown:Disable()
-            diffDropdown:Disable()
+            if diffDropdown then diffDropdown:Disable() end
             nameEntry.editbox:SetEnabled(false)
         else
             bossDropdown:Enable()
-            diffDropdown:Enable()
+            if diffDropdown then diffDropdown:Enable() end
             nameEntry.editbox:SetEnabled(true)
         end
     end
@@ -1330,8 +1334,8 @@ local function BuildReminderScreen(personal, parentFrame)
             noteName = NSI:Loc("New Note") .. " " .. n
             n = n + 1
         end
-        local content = "EncounterID:3176;Name:" .. noteName .. ";Difficulty:Mythic\n"
-        store[noteName] = content
+        local firstLine = isForever and BuildFirstLine(nil, noteName) or BuildFirstLine(3176, noteName, "Mythic")
+        store[noteName] = firstLine .. "\n"
         if not personal and NSRT.InviteList then
             NSRT.InviteList[noteName] = {}
         end

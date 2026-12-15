@@ -233,14 +233,14 @@ end
 
 local RaidDifficulties = NSI:IsForever() and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
 
-function NSI:DifficultyCheck(diffs)
-    local diff = select(3, GetInstanceInfo()) or 0
+function NSI:DifficultyCheck(diffs, difficultyID)
+    local diff = difficultyID or select(3, GetInstanceInfo()) or 0
     if diff == 233 then diff = 16 end -- Just treat Flex myth as normal myth
     return (tContains(diffs, diff) and diff) or (NSRT.Settings.Debug and 16)
 end
 
-function NSI:GetRaidDifficulty()
-    return self:DifficultyCheck(RaidDifficulties)
+function NSI:GetRaidDifficulty(difficultyID)
+    return self:DifficultyCheck(RaidDifficulties, difficultyID)
 end
 
 function NSI:GetHash(text)

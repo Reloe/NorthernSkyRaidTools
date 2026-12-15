@@ -264,6 +264,9 @@ function NSI:ProcessReminder()
                     encID = tonumber(encID)
                     firstline = true
                 end
+            elseif line:match("^Name:[^;]+") then
+                encID = 0
+                firstline = true
             end
             local tag = line:match("tag:([^;]+)")
             local DisplayType = line:match("DisplayType:([^;]+)")
@@ -2243,6 +2246,11 @@ function NSI:LoadPersReminder(encID)
 end
 
 function NSI:GetEncounterIDFromCurrentZone()
+    if self.PrePullInstanceEncounters then
+        local instanceID = select(8, GetInstanceInfo())
+        local encounterID = self.PrePullInstanceEncounters[instanceID]
+        if encounterID then return encounterID end
+    end
     local currentArea = GetMinimapZoneText()
     for zoneID, encounterID in pairs(self.PrePullEncounterZones) do
         if C_Map.GetAreaInfo(zoneID) == currentArea then return encounterID end
@@ -2387,7 +2395,7 @@ function NSI:ImportFullReminderString(str, personal, IsUpdate, name)
         str = str..'\n'
     end
     for line in str:gmatch('([^\n]*)\n') do
-        if line:find("EncounterID:") then
+        if line:find("EncounterID:") or line:match("^Name:[^;]+") then
             if values ~= "" then -- meaning we reached a new boss line as the previous one has values already
                 self:ImportReminder(name, values, false, personal, IsUpdate, diff)
                 values = ""
@@ -2918,7 +2926,7 @@ function NSI:UpdateNoteFrame(Name, SettingsTable, text)
             self[Name].CountdownDisplayedText = nil
         end
         if not self[Name.."Mover"].IsActiveFlash then self[Name.."Mover"].Border:SetBackdropColor(unpack(SettingsTable.BGcolor)) end
-        if self:DifficultyCheck({14, 15, 16}) or NSRT.ReminderSettings.ShowOutsideOfRaid then
+        if self:GetRaidDifficulty() or NSRT.ReminderSettings.ShowOutsideOfRaid then
             self[Name]:Show()
         else
             self[Name]:Hide()

@@ -1,6 +1,6 @@
 local NSI = _G.NorthernSkyRaidTools
 
-local BossIcons = {
+local BossIcons = not NSI:IsForever() and {
     [3176] = 7448209, -- Imperator Averzian
     [3177] = 7448210, -- Vorasius
     [3179] = 7448212, -- Fallen King Salhadaar
@@ -30,7 +30,7 @@ local BossIcons = {
     [3544] = 8471841, -- The Oracle
     [3546] = 8471830, -- Echo of Archaedas
     [3547] = 8593048, -- Xal'atath
-}
+} or {}
 
 function NSI:CanDeleteEncounterAlert(alert, encID)
     if type(alert) ~= "table" then return true end

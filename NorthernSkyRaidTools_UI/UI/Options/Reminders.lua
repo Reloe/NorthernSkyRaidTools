@@ -43,7 +43,7 @@ local function BuildSpellDisplayOptions()
 end
 
 local function BuildReminderOptions()
-    return {
+    local options = {
         {
             type = "label",
             get = function() return "Spell Settings" end,
@@ -500,22 +500,6 @@ local function BuildReminderOptions()
             nocombat = true,
         },
         {
-            type = "toggle",
-            boxfirst = true,
-            name = "Automatically Enable New Alerts",
-            desc = "Automatically enables all future Alerts unless they are specifically marked as being default disabled.",
-            get = function() return NSRT.Alerts.ReloeReminders end,
-            set = function(self, fixedparam, value)
-                local wasEnabled = NSRT.Alerts.ReloeReminders == true
-                NSRT.Alerts.ReloeReminders = value
-                if value and not wasEnabled then
-                    NSI:PromptReloeReminderImport()
-                end
-            end,
-            nocombat = true,
-        },
-
-        {
             type = "button",
             name = "Test Active Reminder",
             desc = "Runs a test for the currently active reminder. This will only show phase 1 timers. Press again to cancel the test. This button does nothing if you are using TimelineReminders to display Reminders.",
@@ -532,10 +516,28 @@ local function BuildReminderOptions()
             spacement = true
         },
     }
+    if not NSI:IsForever() then
+        table.insert(options, #options, {
+            type = "toggle",
+            boxfirst = true,
+            name = "Automatically Enable New Alerts",
+            desc = "Automatically enables all future Alerts unless they are specifically marked as being default disabled.",
+            get = function() return NSRT.Alerts.ReloeReminders end,
+            set = function(self, fixedparam, value)
+                local wasEnabled = NSRT.Alerts.ReloeReminders == true
+                NSRT.Alerts.ReloeReminders = value
+                if value and not wasEnabled then
+                    NSI:PromptReloeReminderImport()
+                end
+            end,
+            nocombat = true,
+        })
+    end
+    return options
 end
 
 local function BuildReminderNoteOptions()
-    return {
+    local options = {
         {
             type = "label",
             get = function() return "This tab is purely for Settings to display Reminders as a Note on-screen. They have no effect on how the in-combat alerts work.\nThere are 3 types of displays. The first one shows all reminders, the second one shows only those that will activate for you. And the third shows all text that is not a reminder." end,
@@ -1006,22 +1008,24 @@ local function BuildReminderNoteOptions()
             nocombat = true
 
         },
-        {
+    }
+    if not NSI:IsForever() then
+        options[#options + 1] = {
             type = "breakline",
             spacement = true,
-        },
-        {
+        }
+        options[#options + 1] = {
             type = "label",
             get = function() return "" end,
             text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE"),
             spacement = true,
-        },
-        {
+        }
+        options[#options + 1] = {
             type = "label",
             get = function() return "Timeline" end,
             text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE"),
-        },
-        {
+        }
+        options[#options + 1] = {
             type = "button",
             name = "Open Timeline",
             desc = "Opens the Timeline window (Also opened by the `/ns tl` or `/ns timeline` slash command)",
@@ -1032,7 +1036,8 @@ local function BuildReminderNoteOptions()
             button_template = DF:GetTemplate("button", "details_forge_button_template"),
 
         }
-    }
+    end
+    return options
 end
 
 local function BuildReminderCallback()
