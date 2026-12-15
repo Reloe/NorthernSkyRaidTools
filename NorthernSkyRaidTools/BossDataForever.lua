@@ -25,6 +25,7 @@ local encounters = {
     {3487, "Del'lynar Songwood"},
     {3485, "Torment of the Sayaad"},
     {3490, "Sonya Darkhallow"},
+    {3488, "Umbrinoth"},
 
     -- Onyxia's Lair
     {1084, "Onyxia"},
