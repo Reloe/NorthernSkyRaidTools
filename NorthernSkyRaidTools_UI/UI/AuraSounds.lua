@@ -310,7 +310,7 @@ end
 local function BuildAuraSoundsUI(parent)
     local screen = NSI.UI.Pixel.CreateBoxFrame("Frame", "$parentAuraSounds", parent)
     screen:SetAllPoints()
-    screen.categoryType = NSI:IsForever() and "Custom" or "Raid"
+    screen.categoryType = "Raid"
     local firstCategory = GetAuraSoundCategories(screen.categoryType)[1]
     screen.categoryKey = firstCategory and firstCategory.key
 
