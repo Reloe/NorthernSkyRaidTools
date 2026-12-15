@@ -22,6 +22,7 @@ local ShowContextMenu     = NSI.UI.Components.ShowContextMenu
 local CreateStyledFrame   = NSI.UI.Components.CreateFrame
 local BossData          = NSI.UI.BossData
 local ForeverAlertDifficulty = NSI.ForeverEncounterAlertDifficulty
+local HasBuiltinAlerts = not ForeverAlertDifficulty or next(NSI.InitializeAlerts) ~= nil
 
 local function SetLocalizedText(object, key)
     NSI.UI.Components.RegisterLocalizedText(object, key)
@@ -160,10 +161,10 @@ local function BuildEncounterAlertsUI(parentFrame)
     reloeImportCB:SetLocaleKey("Automatically Enable New Alerts")
     reloeImportCB:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 20 - 22 - 4 - 22 - 6)
     NSI:SetUIFont(reloeImportCB.label, "tiny", "")
-    if ForeverAlertDifficulty then reloeImportCB.frame:Hide() end
+    if not HasBuiltinAlerts then reloeImportCB.frame:Hide() end
 
     -- ── Native ScrollFrame list ─────────────────────────────────────────────
-    local scrollTop    = topY - 20 - 22 - 4 - 22 - 6 - (ForeverAlertDifficulty and 0 or 26)
+    local scrollTop    = topY - 20 - 22 - 4 - 22 - 6 - (HasBuiltinAlerts and 26 or 0)
     local scrollBottom = 18 + pad * 2 + 20 + 2 + (ForeverAlertDifficulty and 0 or 20)
     local listW        = leftWidth - pad * 2   -- 220
 
