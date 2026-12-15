@@ -331,6 +331,7 @@ if IsForever then
         {spellID = 1269555, sound = "Spread", throttleSeconds = 1}, -- Soul Rip
         {spellID = 1286298, sound = "Spread", throttleSeconds = 1}, -- Soul Rip
         {spellID = 1271352, sound = "Debuff", throttleSeconds = 1}, -- Umbral Mark
+        {spellID = 1269532, sound = "Move", throttleSeconds = 1}, -- Assimilation
     }})
     table.insert(NSI.AuraSoundCategories.Raid, {key = "barrow_deeps", label = "Barrow Deeps", entries = {
         {spellID = 1311628, sound = "Move", throttleSeconds = 1}, -- Blizzard
