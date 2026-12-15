@@ -231,10 +231,16 @@ function NSI:GetNote() -- simply for note comparison now
     return _G.VMRT.Note.Text1 or ""
 end
 
-function NSI:DifficultyCheck(diffs) -- check if current difficulty is a Normal/Heroic/Mythic raid. Mythic Flex is treated as Mythic, atleast for now.
+local RaidDifficulties = NSI:IsForever() and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
+
+function NSI:DifficultyCheck(diffs)
     local diff = select(3, GetInstanceInfo()) or 0
     if diff == 233 then diff = 16 end -- Just treat Flex myth as normal myth
     return (tContains(diffs, diff) and diff) or (NSRT.Settings.Debug and 16)
+end
+
+function NSI:GetRaidDifficulty()
+    return self:DifficultyCheck(RaidDifficulties)
 end
 
 function NSI:GetHash(text)

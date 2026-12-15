@@ -1,12 +1,14 @@
 local _, NSI = ... -- Internal namespace
 
+local IsForever = NSI:IsForever()
+
 -- Built-in aura sound entries accept:
 -- {spellID = 12345, sound = "SoundName"}                         -- defaults to unit = "player", eventType = "applied"
 -- {spellID = 12345, sound = "SoundName", unit = "target"}         -- unit can also be cotank, a player name, raid/party unit, bossN, raid, party, boss, focus, etc.
 -- {spellID = 12345, sound = "SoundName", eventType = "removed"}   -- eventType can be "applied", "removed", or "stackGain"
 -- Duplicate spell/unit/event combinations are supported; built-in entry keys are assigned automatically.
 NSI.AuraSoundCategories = {
-    Raid = {
+    Raid = not IsForever and {
         -- Season 1
         {key = 3176, entries = { -- Imperator Averzian
             {spellID = 1260203, sound = "Soak"}, -- Umbral Collapse
@@ -195,8 +197,8 @@ NSI.AuraSoundCategories = {
         }},
         {key = 3547, entries = { -- Xal'atath
         }},
-    },
-    Dungeons = {
+    } or {},
+    Dungeons = not IsForever and {
         -- Season 1
         {key = "magisters_terrace", label = "Magister's Terrace", entries = {
             {spellID = 1225792, sound = "Debuff"}, -- Runic Mark
@@ -310,9 +312,31 @@ NSI.AuraSoundCategories = {
         }},
         {key = "the_stonecore", label = "The Stonecore", entries = {
         }},
-    },
+    } or {},
     Custom = {},
 }
+
+if IsForever then
+    table.insert(NSI.AuraSoundCategories.Raid, {key = "hyjal_summit", label = "Hyjal Summit", entries = {
+        {spellID = 1327369, sound = "Fixate", throttleSeconds = 1}, -- Fixate
+        {spellID = 1250387, sound = "Spread", throttleSeconds = 1}, -- Heaven's Wrath
+        {spellID = 1270650, sound = "RunOut", throttleSeconds = 1}, -- Lunar Fire
+        {spellID = 1271351, sound = "Debuff", throttleSeconds = 1}, -- Lunar Mark
+        {spellID = 1269624, sound = "Debuff", throttleSeconds = 1}, -- Malignancy
+        {spellID = 1289133, sound = "Debuff", throttleSeconds = 1}, -- Mass Insect Swarm
+        {spellID = 1258971, sound = "RunOut", throttleSeconds = 1}, -- Mycosis
+        {spellID = 1272606, sound = "Move", throttleSeconds = 1}, -- Rain of Arrows
+        {spellID = 1298627, sound = "Debuff", throttleSeconds = 1}, -- Reeking Miasma
+        {spellID = 1286299, sound = "Spread", throttleSeconds = 1}, -- Soul Rip
+        {spellID = 1269555, sound = "Spread", throttleSeconds = 1}, -- Soul Rip
+        {spellID = 1286298, sound = "Spread", throttleSeconds = 1}, -- Soul Rip
+        {spellID = 1271352, sound = "Debuff", throttleSeconds = 1}, -- Umbral Mark
+    }})
+    table.insert(NSI.AuraSoundCategories.Raid, {key = "barrow_deeps", label = "Barrow Deeps", entries = {
+        {spellID = 1311628, sound = "Move", throttleSeconds = 1}, -- Blizzard
+        {spellID = 1305338, sound = "Move", throttleSeconds = 1}, -- Snowdrift
+    }})
+end
 
 NSI.AuraSoundDungeonIcons = {
     altar_of_fangs = 7956175,
@@ -437,7 +461,7 @@ function NSI:ResolveAuraSoundUnits(unit)
     if type(unit) == "string" then
         local lower = strlower(strtrim(unit))
         if lower == "cotank" then
-            return self:GetCoTankUnits()
+            return self:GetCoTankUnits(), nil, true
         end
 
         local multiUnitCounts = {raid = 40, party = 4, boss = 10}
@@ -507,6 +531,15 @@ function NSI:GetAuraSoundDefault(spellID)
     return spellID and AuraSoundDefaultBySpellID[spellID]
 end
 
+local function GetAuraSoundCategory(categoryType, categoryKey)
+    local categories = categoryType == "Custom" and NSRT.AuraSounds.CustomCategories or NSI.AuraSoundCategories[categoryType]
+    for _, category in ipairs(categories or {}) do
+        if category.key == categoryKey then
+            return category
+        end
+    end
+end
+
 local function StripSoundColor(sound)
     if type(sound) ~= "string" then return sound end
     return sound:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -532,6 +565,7 @@ local AuraSoundEventTriggers = {
     stackGain = UnitAuraSoundTrigger.ApplicationsIncreased,
     removed = UnitAuraSoundTrigger.Removed,
 }
+local CoTankAuraSounds = {}
 
 local function RemoveRegisteredAuraSound(soundID)
     if type(soundID) == "table" then
@@ -543,12 +577,35 @@ local function RemoveRegisteredAuraSound(soundID)
     end
 end
 
+local function RegisterAuraSound(self, entryKey, units, trigger, spellID, soundPath, throttleSeconds)
+    local soundIDs = {}
+    local outputChannel = NSRT.AuraSounds.SoundChannel or "Master"
+    for _, unitToken in ipairs(units) do
+        local soundInfo = {
+            unitToken = unitToken,
+            spellID = spellID,
+            soundFileName = soundPath,
+            outputChannel = outputChannel,
+            throttleSeconds = throttleSeconds,
+        }
+        soundIDs[#soundIDs + 1] = C_UnitAuras.AddAuraSound(trigger, soundInfo)
+    end
+    local count = #soundIDs
+    if count < 2 then
+        self.AuraSoundIDs[entryKey] = soundIDs[1]
+    else
+        self.AuraSoundIDs[entryKey] = soundIDs
+    end
+    return count == #units
+end
+
 function NSI:ClearRegisteredAuraSounds()
     for _, soundID in pairs(self.AuraSoundIDs or {}) do
         RemoveRegisteredAuraSound(soundID)
     end
     self.AuraSoundIDs = {}
     self.AuraSoundPlayerRaidIndex = nil
+    CoTankAuraSounds = {}
 end
 
 function NSI:RebuildAuraSounds(updateDefaults)
@@ -576,14 +633,27 @@ function NSI:RebuildAuraSounds(updateDefaults)
 end
 
 function NSI:RefreshRaidAuraSounds()
-    if not self.AuraSoundPlayerRaidIndex or self:Restricted() then return end
-    local playerRaidIndex = UnitInRaid("player") or 0
-    if playerRaidIndex == self.AuraSoundPlayerRaidIndex then return end
+    if not self.AuraSoundIDs or self:Restricted() then return end
+    if self.AuraSoundPlayerRaidIndex then
+        local playerRaidIndex = UnitInRaid("player") or 0
+        if playerRaidIndex ~= self.AuraSoundPlayerRaidIndex then
+            self.AuraSoundPlayerRaidIndex = playerRaidIndex
+            for key, info in pairs(NSRT.AuraSounds) do
+                if type(info) == "table" and info.sound and type(info.unit) == "string" and strlower(strtrim(info.unit)) == "raid" then
+                    self:AddAuraSound(info.spellID, info.sound, key, info.unit, info.eventType, info.throttleSeconds)
+                end
+            end
+        end
+    end
 
-    self.AuraSoundPlayerRaidIndex = playerRaidIndex
-    for key, info in pairs(NSRT.AuraSounds) do
-        if type(info) == "table" and info.sound and type(info.unit) == "string" and strlower(strtrim(info.unit)) == "raid" then
-            self:AddAuraSound(info.spellID, info.sound, key, info.unit, info.eventType, info.throttleSeconds)
+    if not next(CoTankAuraSounds) then return end
+    local units = self:GetCoTankUnits()
+    local unitKey = table.concat(units, ",")
+    for key, info in pairs(CoTankAuraSounds) do
+        if info.unitKey ~= unitKey then
+            RemoveRegisteredAuraSound(self.AuraSoundIDs[key])
+            local registered = RegisterAuraSound(self, key, units, info.trigger, info.spellID, info.soundPath, info.throttleSeconds)
+            info.unitKey = registered and unitKey or nil
         end
     end
 end
@@ -592,17 +662,29 @@ function NSI:AddAuraSound(spellID, sound, entryKey, unit, eventType, throttleSec
     spellID = tonumber(spellID)
     if not spellID then return end
     if self:Restricted() then return end
-    local units, playerRaidIndex = self:ResolveAuraSoundUnits(unit)
-    if not eventType or eventType == "" then eventType = "applied" end
-
     if not self.AuraSoundIDs then self.AuraSoundIDs = {} end
-    if entryKey and self.AuraSoundIDs[entryKey] then
+    if entryKey then
         RemoveRegisteredAuraSound(self.AuraSoundIDs[entryKey])
         self.AuraSoundIDs[entryKey] = nil
+        CoTankAuraSounds[entryKey] = nil
     end
-    if not units or #units == 0 then return end
+    if not sound then return end
+
+    local units, playerRaidIndex, isCoTank = self:ResolveAuraSoundUnits(unit)
+    if not units or (not entryKey and #units == 0) then return end
+    if not eventType or eventType == "" then eventType = "applied" end
     entryKey = entryKey or self:GetAuraSoundKey(spellID, units[1], eventType)
-    if not sound then return end -- essentially calling the function without a soundpath removes the sound (when user removes it in the UI)
+    local saved = NSRT.AuraSounds[entryKey]
+    if IsForever and type(saved) == "table" then
+        local categoryType = saved.categoryType
+        -- Applied defaults are saved without category metadata.
+        if categoryType == "Dungeons"
+            or (categoryType == "Raid" and not GetAuraSoundCategory(categoryType, saved.categoryKey))
+            or (not categoryType and saved.edited == false and not AuraSoundDefaultBySpellID[spellID])
+        then
+            return
+        end
+    end
     local soundPath = GetSoundPath(sound)
     if soundPath and soundPath ~= 1 then
         if playerRaidIndex then self.AuraSoundPlayerRaidIndex = playerRaidIndex end
@@ -610,22 +692,19 @@ function NSI:AddAuraSound(spellID, sound, entryKey, unit, eventType, throttleSec
         throttleSeconds = tonumber(throttleSeconds)
         if not throttleSeconds or throttleSeconds < 0 then throttleSeconds = 1 end
         throttleSeconds = math.min(throttleSeconds, 5)
-        local saved = entryKey and NSRT.AuraSounds[entryKey]
         if type(saved) == "table" and saved.throttleSeconds ~= nil then
             saved.throttleSeconds = throttleSeconds
         end
-        local soundIDs = {}
-        for _, unitToken in ipairs(units) do
-            local soundInfo = {
-                unitToken = unitToken,
+        local registered = RegisterAuraSound(self, entryKey, units, trigger, spellID, soundPath, throttleSeconds)
+        if isCoTank then
+            CoTankAuraSounds[entryKey] = {
+                unitKey = registered and table.concat(units, ",") or nil,
+                trigger = trigger,
                 spellID = spellID,
-                soundFileName = soundPath,
-                outputChannel = NSRT.AuraSounds.SoundChannel or "Master",
+                soundPath = soundPath,
                 throttleSeconds = throttleSeconds,
             }
-            soundIDs[#soundIDs + 1] = C_UnitAuras.AddAuraSound(trigger, soundInfo)
         end
-        self.AuraSoundIDs[entryKey] = (#soundIDs == 1) and soundIDs[1] or soundIDs
     end
 end
 
@@ -679,15 +758,6 @@ function NSI:SaveAuraSound(entryKey, spellID, sound, categoryType, categoryKey, 
     end
     self:AddAuraSound(spellID, sound, entryKey, unit, eventType, throttleSeconds)
     return entryKey
-end
-
-local function GetAuraSoundCategory(categoryType, categoryKey)
-    local categories = categoryType == "Custom" and NSRT.AuraSounds.CustomCategories or NSI.AuraSoundCategories[categoryType]
-    for _, category in ipairs(categories or {}) do
-        if category.key == categoryKey then
-            return category
-        end
-    end
 end
 
 function NSI:ExportAuraSoundCategories(categoryType, categoryKeys, group)
