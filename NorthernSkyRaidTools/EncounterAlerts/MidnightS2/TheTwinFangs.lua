@@ -1,6 +1,12 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3421
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1293979, sound = "Targeted"}, -- Corrosive Spit
+    {spellID = 1290814, sound = "Spread"}, -- Coiling Ichor
+}})
+
 -- /run NSAPI:DebugEncounter(3421)
 
 local soakTimers = {

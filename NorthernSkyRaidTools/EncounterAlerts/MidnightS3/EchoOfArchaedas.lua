@@ -2,6 +2,20 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3546
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1321541, sound = "Spread"}, -- Lockdown
+    {spellID = 1335603, sound = "Spread"}, -- Umbral Grasp
+    {spellID = 1325254, sound = "Spread"}, -- Dark Lightning
+    {spellID = 1330866, sound = "DropStar"}, -- Darkened Cosmos
+    {spellID = 1321860, sound = "Targeted"}, -- Forging Strike
+    {spellID = 1323435, sound = "Targeted"}, -- Eclipsed Verdict
+    {spellID = 1326106, sound = "Go Light", eventType = "removed"}, -- Unauthorized Access
+    {spellID = 1326854, sound = "Fixate"}, -- Containment
+    {spellID = 1324619, sound = "Done", eventType = "removed"}, -- Mainframe Component
+    {spellID = 1324619, sound = "Collect"}, -- Mainframe Component
+}})
+
 local TransitionPuzzleTime = 211
 local MythicPhaseTwoDurations = {[30.5] = true, [16] = true, [22] = true}
 

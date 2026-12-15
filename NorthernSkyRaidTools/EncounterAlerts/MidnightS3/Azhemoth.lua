@@ -2,6 +2,13 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3540
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1313462, sound = "Fixate"}, -- Fixate
+    {spellID = 1310960, sound = "DropPool"}, -- Rupturing Spikes
+    {spellID = 1308553, sound = "Targeted"}, -- Crystalline Sling
+}})
+
 local PhaseChange = {[15] = {duration = 96, delay = 20}, [16] = {duration = 120, delay = 19}}
 local CrystalSpawnTimers = {[15] = {16.3, 48.2, 80.3}, [16] = {19.2, 53.2, 87.2}}
 local CrystalShootTimers = {[15] = {24.2, 56.0, 88.0}, [16] = {27.0, 61.0, 95.0}}

@@ -96,6 +96,11 @@ EncounterAlerts/MidnightS3/TheOracle.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/EchoOfArchaedas.lua [AllowLoadGameType standard]
 EncounterAlerts/MidnightS3/Xalatath.lua [AllowLoadGameType standard]
 
+# Aura Sounds
+AuraSounds/Dungeons.lua [AllowLoadGameType standard]
+AuraSounds/Forever/HyjalSummit.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard]
+AuraSounds/Forever/BarrowDeeps.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard]
+
 # Encounter Alerts Localization
 EncounterAlerts\Locales\Core.lua
 EncounterAlerts\Locales\enUS.lua [AllowLoadGameType standard]

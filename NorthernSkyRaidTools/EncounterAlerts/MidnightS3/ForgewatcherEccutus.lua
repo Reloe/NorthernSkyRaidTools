@@ -2,6 +2,15 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3542
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1321121, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+    {spellID = 1326794, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+    {spellID = 1326795, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+    {spellID = 1326797, sound = "Targeted"}, -- Targeting Signature (Alignment Blade)
+    {spellID = 1323845, sound = "Beam"}, -- Energy Beam
+}})
+
 local MatrixTime = 13.0
 local ForgeOrderWarningTime = 111
 local ForgeOrderDuration = 35

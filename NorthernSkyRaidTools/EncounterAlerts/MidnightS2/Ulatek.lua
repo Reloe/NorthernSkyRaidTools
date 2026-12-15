@@ -1,6 +1,15 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3492
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1305163, sound = "Targeted"}, -- Petrifying Sting
+    {spellID = 1293046, sound = "Targeted"}, -- Serpent's Bite
+    {spellID = 1312967, sound = "Spread"}, -- Volatile Purge
+    {spellID = 1301118, sound = "Debuff"}, -- Grasping Fangs
+    {spellID = 1311611, sound = "Break"}, -- Grasping Fangs
+}})
+
 -- /run NSAPI:DebugEncounter(3492)
 
 local p3WavesSoakGlowKey = "UlatekP3WavesSoak"

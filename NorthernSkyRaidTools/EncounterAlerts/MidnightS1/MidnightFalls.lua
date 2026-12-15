@@ -1,6 +1,17 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3183
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1284527, sound = "Targeted"}, -- Galvanize
+    {spellID = 1281184, sound = "Spread"}, -- Criticality
+    {spellID = 1249609, sound = "Rune"}, -- Dark Rune
+    {spellID = 1285510, sound = "Targeted"}, -- Starsplinter
+    {spellID = 1279512, sound = "Targeted"}, -- Starsplinter
+    {spellID = 1286294, sound = "Red"}, -- Blue Memory Game
+    {spellID = 1284984, sound = "Blue"}, -- Red Memory Game
+}})
+
 -- /run NSAPI:DebugEncounter(3183)
 
 NSI.InitializeAlerts[encID] = function(self)

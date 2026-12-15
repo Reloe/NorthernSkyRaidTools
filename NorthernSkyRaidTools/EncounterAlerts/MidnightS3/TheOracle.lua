@@ -2,6 +2,17 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3544
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1326654, sound = "Fixate"}, -- Ravenous Shade
+    {spellID = 1326658, sound = "Fixate", throttleSeconds = 3}, -- Fixate
+    {spellID = 1317908, sound = "Targeted"}, -- Devour Soul
+    {spellID = 1317910, sound = "Targeted"}, -- Devour Soul
+    {spellID = 1317648, sound = "Targeted"}, -- Devour Soul
+    {spellID = 1317861, sound = "Targeted"}, -- Devour Soul
+    {spellID = 1335119, sound = "empty"}, -- Umbral Collapse
+}})
+
 local ConsumeShatteredMindGlowKey = "TheOracleConsumeShatteredMind"
 local DevourSoulGlowKey = "TheOracleDevourSoul"
 local UmbralCollapseFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}}

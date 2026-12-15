@@ -170,7 +170,7 @@ local function GetAuraSoundCategories(categoryType)
         local ordered, seen = {}, {}
         for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
             for categoryIndex, category in ipairs(categories) do
-                local categorySeasons = NSI.AuraSoundDungeonSeasonKeys[category.key] or 1
+                local categorySeasons = category.seasons or 1
                 local matchesSeason = categorySeasons == season
                 if type(categorySeasons) == "table" then
                     for categorySeasonIndex, categorySeason in ipairs(categorySeasons) do
@@ -485,7 +485,7 @@ local function BuildAuraSoundsUI(parent)
             local seasons = {{}, {}, {}}
             if screen.categoryType == "Dungeons" then
                 for _, category in ipairs(categories) do
-                    local categorySeasons = NSI.AuraSoundDungeonSeasonKeys[category.key] or 1
+                    local categorySeasons = category.seasons or 1
                     if type(categorySeasons) == "table" then
                         for _, season in ipairs(categorySeasons) do
                             table.insert(seasons[season], category)
@@ -618,8 +618,8 @@ local function BuildAuraSoundsUI(parent)
                     local icon
                     if screen.categoryType == "Raid" and BossData and BossData.BossIcons then
                         icon = BossData.BossIcons[category.key]
-                    elseif screen.categoryType == "Dungeons" and NSI.AuraSoundDungeonIcons then
-                        icon = NSI.AuraSoundDungeonIcons[category.key]
+                    elseif screen.categoryType == "Dungeons" then
+                        icon = category.icon
                     end
                     row.icon:SetTexture(icon)
                     row.icon:SetShown(icon ~= nil)

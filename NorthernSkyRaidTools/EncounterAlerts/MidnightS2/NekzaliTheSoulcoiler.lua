@@ -1,6 +1,13 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3470
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1306666, sound = "Targeted"}, -- Hungering Pyre
+    {spellID = 1294933, sound = "Clear"}, -- Slithering Flame
+    {spellID = 1287427, sound = "Debuff"}, -- Essence Rend
+}})
+
 -- /run NSAPI:DebugEncounter(3470)
 
 NSI:RegisterBuiltinAuraGlow("NekzaliEssenceRendDispel", {

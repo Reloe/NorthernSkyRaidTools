@@ -3,6 +3,22 @@ local _, NSI = ... -- Internal namespace
 -- The Coiled Altar (3429)
 
 local encID = 3429
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1283485, sound = "Targeted"}, -- Guillotine
+    {spellID = 1299266, sound = "Targeted"}, -- Grim Guillotine
+    {spellID = 1297435, sound = "Targeted"}, -- Dreadmarch
+    {spellID = 1282419, sound = "5seconds321"}, -- Volatile Venom
+    {spellID = 1310498, sound = "5seconds321"}, -- Mutagenic Venom
+    {spellID = 1282419, sound = "Move", eventType = "removed"}, -- Volatile Venom
+    {spellID = 1310498, sound = "Move", eventType = "removed"}, -- Mutagenic Venom
+    {spellID = 1286901, sound = "Bomb"}, -- Gloombomb
+    {spellID = 1310881, sound = "Bomb"}, -- Gloombomb
+    {spellID = 1286837, sound = "Collect"}, -- Gravebound
+    {spellID = 1286837, sound = "Done", eventType = "removed"}, -- Gravebound
+    {spellID = 1285911, sound = "Fixate"}, -- Unnerving Fixation
+}})
+
 -- /run NSAPI:DebugEncounter(3429)
 
 local eternalNightfallDuration = 17

@@ -1,6 +1,18 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3181
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1232470, sound = "Obelisk"}, -- Grasp of Emptiness
+    {spellID = 1260027, sound = "Obelisk"}, -- Grasp of Emptiness Mythic
+    {spellID = 1239111, sound = "Break"}, -- Aspect of the End
+    {spellID = 1233602, sound = "Targeted"}, -- Silverstrike Arrow
+    {spellID = 1237623, sound = "Targeted"}, -- Ranger Captain's Mark
+    {spellID = 1259861, sound = "Targeted"}, -- Ranger Captain's Mark Mythic
+    {spellID = 1283236, sound = "DropPool"}, -- Void Expulsion
+    {spellID = 1238708, sound = "Feather"}, -- Feather
+}})
+
 -- /run NSAPI:DebugEncounter(3181)
 
 NSI.InitializeAlerts[encID] = function(self)

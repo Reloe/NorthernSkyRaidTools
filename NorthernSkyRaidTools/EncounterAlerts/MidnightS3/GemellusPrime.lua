@@ -2,6 +2,15 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3545
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1315808, sound = "Taunt", unit = "cotank"}, -- Galactic Blast
+    {spellID = 1315863, sound = "Spread"}, -- Psychic Sear
+    {spellID = 1327119, sound = "Large"}, -- Hunger: Star (Large)
+    {spellID = 1327159, sound = "No Star"}, -- Hunger: Entropy
+    {spellID = 1327136, sound = "Small"}, -- Hunger: Mote (Small)
+}})
+
 local GravityPulseCastTime = 1
 local GemellusTimelineEvents = {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED", "ENCOUNTER_TIMELINE_EVENT_REMOVED"}
 local GemellusTimelineAlerts = {

@@ -2,6 +2,12 @@ local addonName, NSI = ...
 if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3541
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1305273, sound = "Orb"}, -- Writhing Madness
+    {spellID = 1305273, sound = "Orb", eventType = "stackGain"}, -- Writhing Madness
+}})
+
 local LineTimes = {
     [15] = {[1] = {101.0, 201.0}},
     [16] = {[1] = {96.6, 196.8}, [2] = {20.7, 54.7, 83.9}},

@@ -1,6 +1,13 @@
 local _, NSI = ... -- Internal namespace
 
 local encID = 3159
+
+NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
+    {spellID = 1222088, sound = "Spread"}, -- Festering Vines
+    {spellID = 1221639, sound = "Boss"}, -- Shroomling Fixate
+    {spellID = 1299508, sound = "Ranged"}, -- Fungling Fixate
+}})
+
 -- /run NSAPI:DebugEncounter(3159)
 
 
