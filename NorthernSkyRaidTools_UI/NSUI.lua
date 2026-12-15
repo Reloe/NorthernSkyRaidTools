@@ -78,7 +78,7 @@ local TABS_GROUPS                  = {
     },
     {
         title = "Combat",
-        { name = "EncounterAlerts",  textKey = "Encounter Alerts", retailOnly = true, icon = "swords" },
+        { name = "EncounterAlerts",  textKey = "Encounter Alerts", icon = "swords" },
         { name = "PaceComparison", textKey = "Pace-Comparison", retailOnly = true, icon = "chart-column" },
         { name = "InterruptDisplay", textKey = "Interrupt Display", retailOnly = true, icon = "ban" },
     },

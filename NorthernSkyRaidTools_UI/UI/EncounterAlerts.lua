@@ -21,6 +21,7 @@ local ReskinScrollbar     = NSI.UI.Components.ReskinScrollbar
 local ShowContextMenu     = NSI.UI.Components.ShowContextMenu
 local CreateStyledFrame   = NSI.UI.Components.CreateFrame
 local BossData          = NSI.UI.BossData
+local ForeverAlertDifficulty = NSI.ForeverEncounterAlertDifficulty
 
 local function SetLocalizedText(object, key)
     NSI.UI.Components.RegisterLocalizedText(object, key)
@@ -59,7 +60,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     local selectedDiffID = nil
     local selectedKey   = nil
     local filterEncID        = nil
-    local filterDiffID       = 16    -- default Mythic
+    local filterDiffID       = ForeverAlertDifficulty or 16
     local searchText         = ""
     local groupsByEnc        = {}    -- [encID] = { [groupName] = true } — populated each RebuildScrollData
     local copiedAlertSection = nil
@@ -94,8 +95,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         return opts
     end
 
-    local bossDDWidth = 134
-    local diffDDWidth = leftWidth - pad * 2 - bossDDWidth - 6   -- 80
+    local bossDDWidth = ForeverAlertDifficulty and leftWidth - pad * 2 or 134
 
     local function getFilterBossSelected()
         if not filterEncID then return NSI:Loc("All Bosses") end
@@ -127,9 +127,12 @@ local function BuildEncounterAlertsUI(parentFrame)
         return NSI:Loc(names[filterDiffID]) or tostring(filterDiffID)
     end
 
-    local diffDD = CreateDropdown(screen, nil, BuildDiffOptions, getDiffSelected,
-        diffDDWidth, 22, "NSUIEncAlertDiffFilter")
-    diffDD:SetPoint("TOPLEFT", filterDD.frame, "TOPRIGHT", 6, 0)
+    local diffDD
+    if not ForeverAlertDifficulty then
+        diffDD = CreateDropdown(screen, nil, BuildDiffOptions, getDiffSelected,
+            leftWidth - pad * 2 - bossDDWidth - 6, 22, "NSUIEncAlertDiffFilter")
+        diffDD:SetPoint("TOPLEFT", filterDD.frame, "TOPRIGHT", 6, 0)
+    end
 
     -- ── List filter: narrows the alerts you can select from ─────────────────
     local searchEntry = NSI.UI.Components.CreateSearchBox(screen, leftWidth - pad * 2, 22, "NSUIEncAlertSearch", function(text)
@@ -157,10 +160,11 @@ local function BuildEncounterAlertsUI(parentFrame)
     reloeImportCB:SetLocaleKey("Automatically Enable New Alerts")
     reloeImportCB:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, topY - 20 - 22 - 4 - 22 - 6)
     NSI:SetUIFont(reloeImportCB.label, "tiny", "")
+    if ForeverAlertDifficulty then reloeImportCB.frame:Hide() end
 
     -- ── Native ScrollFrame list ─────────────────────────────────────────────
-    local scrollTop    = topY - 20 - 22 - 4 - 22 - 6 - 26
-    local scrollHeight = tab_content_height + scrollTop - 18 - pad * 2 - 20 - 20 - 2  -- extra rows: import/export(18+2), additional-options(18+2)
+    local scrollTop    = topY - 20 - 22 - 4 - 22 - 6 - (ForeverAlertDifficulty and 0 or 26)
+    local scrollBottom = 18 + pad * 2 + 20 + 2 + (ForeverAlertDifficulty and 0 or 20)
     local listW        = leftWidth - pad * 2   -- 220
 
     local listScroll = CreateFrame("ScrollFrame", "NSUIEncAlertListScroll", screen,
@@ -169,7 +173,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     listScroll:SetWidth(listW)
     listScroll:SetPoint("TOPLEFT", screen, "TOPLEFT", pad, scrollTop)
     -- bottom edge sits above the Create / Import / Export rows, so it follows the window
-    listScroll:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, tab_content_height + scrollTop - scrollHeight - 0)
+    listScroll:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, scrollBottom)
     ReskinScrollbar(listScroll)
 
     local listChild = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, listScroll)
@@ -403,7 +407,7 @@ local function BuildEncounterAlertsUI(parentFrame)
 
         -- Single loop: all alerts live in NSRT.EncounterAlerts; ReloeReminder distinguishes them
         for encID, encTable in pairs(NSRT.EncounterAlerts or {}) do
-            if not filterEncID or filterEncID == encID then
+            if NSI.BossNames[encID] and (not filterEncID or filterEncID == encID) then
                 local diffTable = type(encTable) == "table" and encTable[filterDiffID]
                 if type(diffTable) == "table" then
                     for key, entry in pairs(diffTable) do
@@ -459,7 +463,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                 if not allGroupKeys[gk] then
                     local sep = gk:find("|")
                     local eid = sep and tonumber(gk:sub(1, sep - 1))
-                    if not filterEncID or eid == filterEncID then
+                    if NSI.BossNames[eid] and (not filterEncID or eid == filterEncID) then
                         table.insert(toRemove, gk)
                     end
                 end
@@ -1232,6 +1236,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         end
     end, listW, 18)
     addOptBtn:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", pad, addOptY)
+    if ForeverAlertDifficulty then addOptBtn.frame:Hide() end
 
     -- ================================================================
     -- Right Panel
@@ -2423,6 +2428,10 @@ local function BuildEncounterAlertsUI(parentFrame)
         90, 22, "NSUIEncAlertTrigDiff")
     trigDiffDD:SetPoint("TOPLEFT", trigBossDD.frame, "TOPRIGHT", 6, 0)
     trigF.trigDiffDD = trigDiffDD
+    if ForeverAlertDifficulty then
+        trigDiffLbl:Hide()
+        trigDiffDD.frame:Hide()
+    end
 
     local RebuildTimeRows
 
@@ -2759,7 +2768,7 @@ local function BuildEncounterAlertsUI(parentFrame)
 
     searchScroll.Trigger = trigScroll
     Reg("Trigger", "Encounter", "Boss", trigBossLbl)
-    Reg("Trigger", "Encounter", "Difficulty", trigDiffLbl)
+    if not ForeverAlertDifficulty then Reg("Trigger", "Encounter", "Difficulty", trigDiffLbl) end
     Reg("Trigger", "Timing", "Phase", phaseLbl)
     Reg("Trigger", "Timing", "Trigger Times (seconds into phase)", timesLbl)
     Reg("Trigger", "Timing", "Add time (s)", addTimeLbl)
@@ -3872,7 +3881,8 @@ local function BuildEncounterAlertsUI(parentFrame)
 
     screen.OpenAlert = function(screenFrame, encID, diffID, internalID)
         if not encID or not diffID or not internalID then return false end
-        local difficultyAlerts = NSRT.EncounterAlerts and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][diffID]
+        if not NSI.BossNames[encID] or (ForeverAlertDifficulty and diffID ~= ForeverAlertDifficulty) then return false end
+        local difficultyAlerts = NSI:GetEncounterAlertsForDifficulty(encID, diffID)
         if not difficultyAlerts then return false end
 
         local alertKey

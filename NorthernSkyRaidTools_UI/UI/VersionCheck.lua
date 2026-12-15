@@ -37,7 +37,8 @@ local function BuildVersionCheckUI(parent)
     local PAD, CARD_PAD, CARD_GAP = 10, C.CardPad, C.CardGap
     local componentType = checkable_components[1]
     local selectedEncID, selectedAlertID
-    local selectedDiffID = 16
+    local foreverAlertDifficulty = NSI.ForeverEncounterAlertDifficulty
+    local selectedDiffID = foreverAlertDifficulty or 16
     local UpdateComponentType, RefreshAlertSelection, RunVersionCheck, SelectEncounterAlert
     local typeDropdown, encounterDropdown, difficultyDropdown, alertDropdown, presetDropdown
     local nameEntry
@@ -141,7 +142,7 @@ local function BuildVersionCheckUI(parent)
 
     local function BuildAlertOptions()
         local options = {}
-        local alerts = NSRT.EncounterAlerts[selectedEncID] and NSRT.EncounterAlerts[selectedEncID][selectedDiffID]
+        local alerts = NSI:GetEncounterAlertsForDifficulty(selectedEncID, selectedDiffID)
         for alertKey, alert in pairs(alerts or {}) do
             local name = alert.name or T("Unnamed")
             options[#options + 1] = {
@@ -208,6 +209,7 @@ local function BuildVersionCheckUI(parent)
         return ""
     end, 210, ROW_H, "NSRTVersionCheckDifficulty", nil, nil, nil, nil, 80)
     difficultyDropdown:SetPoint("LEFT", encounterDropdown.frame, "RIGHT", 16, 0)
+    if foreverAlertDifficulty then difficultyDropdown.frame:Hide() end
 
     alertDropdown = C.CreateDropdown(encounterRow, T("Alert"), BuildAlertOptions, function()
         for _, option in ipairs(BuildAlertOptions()) do
@@ -215,7 +217,7 @@ local function BuildVersionCheckUI(parent)
         end
         return T("No alerts available")
     end, 340, ROW_H, "NSRTVersionCheckAlert", nil, 12, nil, nil, 50)
-    alertDropdown:SetPoint("LEFT", difficultyDropdown.frame, "RIGHT", 16, 0)
+    alertDropdown:SetPoint("LEFT", foreverAlertDifficulty and encounterDropdown.frame or difficultyDropdown.frame, "RIGHT", 16, 0)
 
     -- Row 3: hide responses, presets
     local optionRow = CreateFrame("Frame", nil, content)

@@ -37,6 +37,8 @@ NSI.CurrentEncounterIDList = {}
 NSI.CurrentEncounterIDs = {}
 NSI.EncounterOrder = {}
 NSI.BossNames = {}
+-- Store an alert once per boss across the Forever raid difficulty IDs.
+NSI.ForeverEncounterAlertDifficulty = 0
 NSI.PrePullEncounterZones = {}
 NSI.PrePullInstanceEncounters = {
     [249] = 1084, -- Onyxia's Lair

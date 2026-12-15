@@ -323,7 +323,7 @@ function NSI:RunCustomAlertPreview(alertData, encID, alertID)
 end
 
 function NSI:RunEncounterAlertHooks(hookKey, encID, diffID, ...)
-    local alerts = NSRT.EncounterAlerts and NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][diffID]
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, diffID)
     if not alerts then
         if hookKey == "onEncounterEnd" and self.EncounterAlertEnvironments then
             self.EncounterAlertEnvironments[encID] = nil

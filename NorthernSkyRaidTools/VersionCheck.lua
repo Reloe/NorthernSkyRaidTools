@@ -52,7 +52,7 @@ function NSI:GetVersionNumber(type, name, unit, encID, diffID)
         local reminder = self.Reminder and self.Reminder ~= "" and self:GetHash(self.Reminder) or "Reminder Missing"
         return unit, reminder, "", ignoreCheck
     elseif type == "Encounter Alert" then
-        local alerts = NSRT.EncounterAlerts[encID] and NSRT.EncounterAlerts[encID][diffID]
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, diffID)
         if alerts then
             for alertKey, alert in pairs(alerts) do
                 if (alert.internalID or alertKey) == name then

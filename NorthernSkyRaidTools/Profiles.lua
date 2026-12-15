@@ -1099,7 +1099,7 @@ function NSI:ExportAlertsString(encID, diffID)
             end
         else
             for eid, encTable in pairs(source or {}) do
-                if type(encTable) == "table" and encTable[diffID] then
+                if self.BossNames[eid] and type(encTable) == "table" and encTable[diffID] then
                     encounterAlerts[eid] = { [diffID] = encTable[diffID] }
                 end
             end

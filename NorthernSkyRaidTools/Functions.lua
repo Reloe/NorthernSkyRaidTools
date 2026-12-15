@@ -231,7 +231,11 @@ function NSI:GetNote() -- simply for note comparison now
     return _G.VMRT.Note.Text1 or ""
 end
 
-local RaidDifficulties = NSI:IsForever() and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
+local IsForever = NSI:IsForever()
+local RaidDifficulties = IsForever and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
+local RetailEncounterDifficulties = {14, 15, 16, 220}
+local TimelineDifficulties = IsForever and RaidDifficulties or {8, 14, 15, 16}
+local TimelineDifficultyNames = { [8] = "Mythic+", [14] = "Normal", [15] = "Heroic", [16] = "Mythic" }
 
 function NSI:DifficultyCheck(diffs, difficultyID)
     local diff = difficultyID or select(3, GetInstanceInfo()) or 0
@@ -241,6 +245,17 @@ end
 
 function NSI:GetRaidDifficulty(difficultyID)
     return self:DifficultyCheck(RaidDifficulties, difficultyID)
+end
+
+function NSI:GetTimelineDifficulty(difficultyID)
+    return self:DifficultyCheck(TimelineDifficulties, difficultyID)
+end
+
+function NSI:GetEncounterDifficulty(encounterID, difficultyID)
+    if IsForever then
+        return self.CurrentEncounterIDs[encounterID] and self:GetRaidDifficulty(difficultyID)
+    end
+    return self:DifficultyCheck(RetailEncounterDifficulties)
 end
 
 function NSI:GetHash(text)
@@ -700,8 +715,9 @@ end
 
 function NSI:LogTimeline(e, ...)
     if not NSRT.Settings.DebugLogs then return end
-    local id = self:DifficultyCheck({8, 14, 15, 16})
-    if not id then return end
+    local isEncounterEvent = e == "ENCOUNTER_START" or e == "ENCOUNTER_END"
+    local difficultyID = IsForever and isEncounterEvent and select(3, ...)
+    if not self:GetTimelineDifficulty(difficultyID) then return end
     local function GetBossUnitState()
         local bossUnits = {}
         for i = 1, 8 do
@@ -709,12 +725,13 @@ function NSI:LogTimeline(e, ...)
             if UnitExists(unit) then
                 local reaction = UnitReaction("player", unit)
                 local state = unit
-                if reaction then
+                if not issecretvalue(reaction) and reaction then
                     state = state .. ":r" .. reaction
                 end
-                if UnitCanAttack("player", unit) then
+                local canAttack, isFriend = UnitCanAttack("player", unit), UnitIsFriend("player", unit)
+                if not issecretvalue(canAttack) and canAttack then
                     state = state .. ":attack"
-                elseif UnitIsFriend("player", unit) then
+                elseif not issecretvalue(isFriend) and isFriend then
                     state = state .. ":friend"
                 end
                 bossUnits[#bossUnits + 1] = state
@@ -729,7 +746,7 @@ function NSI:LogTimeline(e, ...)
         self.CurrentEncounterData = {
             Name = encName,
             encID = encID,
-            difficulty = difficultyID == 8 and "Mythic+" or difficultyID == 16 and "Mythic" or difficultyID == 15 and "Heroic" or difficultyID == 14 and "Normal",
+            difficulty = IsForever and (GetDifficultyInfo(difficultyID) or tostring(difficultyID)) or TimelineDifficultyNames[difficultyID],
             pullTime = now,
             startTime = string.format("%02d:%02d", date.hour, date.minute),
             success = false,
@@ -757,18 +774,22 @@ function NSI:LogTimeline(e, ...)
         end
     elseif self.CurrentEncounterData then
         local info = ...
+        if issecretvalue(info) then return end
         local data = {}
         local now = GetTime()
         local stateNames = { [0] = "Active", [1] = "Paused", [2] = "Finished", [3] = "Canceled" }
         if e == "ENCOUNTER_TIMELINE_EVENT_ADDED" then
+            if hasanysecretvalues(info.duration, info.id, info.maxQueueDuration) then return end
             data.dur = info.duration
             data.id = info.id
             data.Queue = info.maxQueueDuration
         elseif e == "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED" then
             data.id = info
             local stateVal = C_EncounterTimeline.GetEventState(info)
+            if issecretvalue(stateVal) then return end
             data.state = stateNames[stateVal] or tostring(stateVal)
         elseif e == "ENCOUNTER_WARNING" then
+            if hasanysecretvalues(info.duration, info.severity) then return end
             data.id = "nil"
             data.dur = info.duration
             data.severity = info.severity

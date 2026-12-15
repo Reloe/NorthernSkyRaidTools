@@ -1934,8 +1934,8 @@ function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
         for reminderIndex, reminder in ipairs(self.PrePullReminders[pullEncounterID] or {}) do
             SchedulePrePullReminder(reminder, reminder.time)
         end
-        local difficulty = self:DifficultyCheck({14, 15, 16, 220})
-        local diffTable = difficulty and NSRT.EncounterAlerts[pullEncounterID] and NSRT.EncounterAlerts[pullEncounterID][difficulty]
+        local difficulty = self:GetEncounterDifficulty(pullEncounterID)
+        local diffTable = difficulty and self:GetEncounterAlertsForDifficulty(pullEncounterID, self.ForeverEncounterAlertDifficulty or difficulty)
         for alertKey, alert in pairs(diffTable or {}) do
             if type(alert) == "table" and alert.enabled and self:EvaluateLoad(alert, nil, nil, pullEncounterID) then
                 if alert.phaseTimers then
@@ -2787,10 +2787,8 @@ end
 -- Iterates NSRT.EncounterAlerts[encID][id] and fires all enabled ReloeReminder alerts.
 -- loadConditions role filtering is handled at display time, not here.
 function NSI:FireEncounterAlerts(encID, id)
-    if not NSRT.EncounterAlerts or not NSRT.EncounterAlerts[encID] then return end
-    local diffTable = NSRT.EncounterAlerts[encID][id]
+    local diffTable = self:GetEncounterAlertsForDifficulty(encID, id)
     if not diffTable then return end
-    local now = GetTime()
     for _, entry in pairs(diffTable) do
         if type(entry) == "table" and entry.enabled and not entry.isSpecialDisplay then
             entry.IsAlert = true
@@ -3026,7 +3024,7 @@ function NSI:EvaluateLoad(info, ignoreEncounter, ignoreDifficulty, encounterID)
     local cond = info.loadConditions
     if not cond then return true end
     if not ignoreDifficulty and cond.Difficulties and next(cond.Difficulties) then
-        local difficultyID = self:DifficultyCheck({14, 15, 16})
+        local difficultyID = self:GetRaidDifficulty()
         if not difficultyID or not (cond.Difficulties[difficultyID] or cond.Difficulties[tostring(difficultyID)]) then return false end
     end
     if not ignoreEncounter and cond.EncounterIDs and next(cond.EncounterIDs) then

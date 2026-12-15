@@ -49,13 +49,6 @@ debugLogFrame:SetScript("OnEvent", function(self, e, ...)
     NSI:LogTimeline(e, ...)
 end)
 
-local function GetEncounterDifficulty(self, encounterID, eventDifficultyID)
-    if IsForever then
-        return self.CurrentEncounterIDs[encounterID] and self:GetRaidDifficulty(eventDifficultyID)
-    end
-    return self:DifficultyCheck({14, 15, 16, 220})
-end
-
 function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether the event comes from addon comms. We don't want to allow blizzard events to be fired manually
     if e == "ADDON_LOADED" and wowevent then
         local name = ...
@@ -144,10 +137,11 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self:HideReadyCheckConsumables()
     elseif e == "ENCOUNTER_START" and wowevent then
         local encounterID, encounterName, eventDifficultyID, groupSize = ...
-        local diff = GetEncounterDifficulty(self, encounterID, eventDifficultyID)
+        local diff = self:GetEncounterDifficulty(encounterID, eventDifficultyID)
         if internal then diff = 16 end
         if not internal then self:LogTimeline(e, ...) end
-        if not diff then return end -- everything else is enabled in lfr, normal, heroic, mythic and story mode because people like to test in there.
+        if not diff then return end
+        local alertDifficulty = self.ForeverEncounterAlertDifficulty or diff
         if self.NSUI then self:StopAllPreviews() end
         self.NSRTFrame.generic_display:Hide()
         self.EncounterID = encounterID
@@ -181,12 +175,12 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         if not IsForever then
             if self.AddAssignments[self.EncounterID] then self.AddAssignments[self.EncounterID](self) end
             if self.EncounterAlertStart[self.EncounterID] then self.EncounterAlertStart[self.EncounterID](self) end
-            self:FireEncounterAlerts(self.EncounterID, diff)
-            self:StartPaceComparison(self.EncounterID, diff)
-            self.EncounterAlertHookEncounterID = encounterID
-            self.EncounterAlertHookDifficulty = diff
-            self.EncounterAlertHookPhase = self.Phase
         end
+        self:FireEncounterAlerts(encounterID, alertDifficulty)
+        if not IsForever then self:StartPaceComparison(encounterID, diff) end
+        self.EncounterAlertHookEncounterID = encounterID
+        self.EncounterAlertHookDifficulty = alertDifficulty
+        self.EncounterAlertHookPhase = self.Phase
         self:StartReminders(self.Phase)
         if NSRT.ReminderSettings.NoteCountdown then
             local frames = {"ReminderFrame", "PersonalReminderFrame"}
@@ -204,13 +198,11 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
                 end
             end
         end
-        if not IsForever then
-            self:RunEncounterAlertHooks("onEncounterStart", encounterID, diff, encounterID, encounterName, eventDifficultyID, groupSize)
-        end
+        self:RunEncounterAlertHooks("onEncounterStart", encounterID, alertDifficulty, encounterID, encounterName, eventDifficultyID, groupSize)
     elseif e == "ENCOUNTER_END" and wowevent then
         self:LogTimeline(e, ...)
         local encID, encounterName, eventDifficultyID, groupSize, success = ...
-        local diff = GetEncounterDifficulty(self, encID, eventDifficultyID)
+        local diff = self:GetEncounterDifficulty(encID, eventDifficultyID)
         if internal then diff = 16 end
         self.CustomEvents = {}
         self.PrePullTimerEndTime = nil
@@ -221,11 +213,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             if self.EncounterAlertEnvironments then self.EncounterAlertEnvironments[encID] = nil end
             return
         end
-        if not IsForever then
-            self:RunEncounterAlertHooks("onEncounterEnd", encID, diff, encID, encounterName, eventDifficultyID, groupSize, success)
-            self:EncounterRegister(nil, nil, nil, nil, true)
-            self:StopPaceComparison()
-        end
+        local alertDifficulty = self.ForeverEncounterAlertDifficulty or diff
+        self:RunEncounterAlertHooks("onEncounterEnd", encID, alertDifficulty, encID, encounterName, eventDifficultyID, groupSize, success)
+        self:EncounterRegister(nil, nil, nil, nil, true)
+        if not IsForever then self:StopPaceComparison() end
         self:HideAllReminders(true)
         self:InitAuraSystem()
         self.AuraGlowManualState = {}
@@ -470,8 +461,9 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self.AuraGlowLoadCache = nil
         self:InitAuraGlows()
     elseif e == "ENCOUNTER_TIMELINE_EVENT_ADDED" and wowevent then
-        if not self:DifficultyCheck({8, 14, 15, 16}) then return end
+        if not self:GetTimelineDifficulty() then return end
         local info = ...
+        if issecretvalue(info) or hasanysecretvalues(info.source, info.id) then return end
         if info.source ~= Enum.EncounterTimelineEventSource.Encounter then
             self.CustomEvents = self.CustomEvents or {}
             self.CustomEvents[info.id] = true
@@ -480,8 +472,9 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self:LogTimeline(e, ...)
         if self:Restricted() and self.EncounterID and self.DetectPhaseChange[self.EncounterID] then self.DetectPhaseChange[self.EncounterID](self, e, info) end
     elseif e == "ENCOUNTER_TIMELINE_EVENT_REMOVED" and wowevent then
-        if not self:DifficultyCheck({8, 14, 15, 16}) then return end
+        if not self:GetTimelineDifficulty() then return end
         local eventID = ...
+        if issecretvalue(eventID) then return end
         if self.CustomEvents and self.CustomEvents[eventID] then
             return
         end
@@ -489,12 +482,13 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         if self:Restricted() and self.EncounterID and self.DetectPhaseChange[self.EncounterID] then self.DetectPhaseChange[self.EncounterID](self, e, info) end
     elseif e == "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED" and wowevent then
         local eventID = ...
-        if not self:DifficultyCheck({8, 14, 15, 16}) then return end
+        if issecretvalue(eventID) or not self:GetTimelineDifficulty() then return end
         if self.CustomEvents and self.CustomEvents[eventID] then
             return
         end
         self:LogTimeline(e, ...)
         local state = C_EncounterTimeline.GetEventState(eventID)
+        if issecretvalue(state) then return end
         if self:Restricted() and self.EncounterID and self.DetectPhaseChange[self.EncounterID] then self.DetectPhaseChange[self.EncounterID](self, e, nil, state, eventID) end
         if state == Enum.EncounterTimelineEventState.Canceled then
             self:EventHandler("ENCOUNTER_TIMELINE_EVENT_REMOVED", true, false, eventID)
