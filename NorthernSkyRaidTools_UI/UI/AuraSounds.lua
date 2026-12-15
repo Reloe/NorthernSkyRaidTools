@@ -164,7 +164,7 @@ local function GetAuraSoundCategories(categoryType)
     end
     if categoryType == "Raid" then
         table.sort(categories, function(a, b)
-            return (NSI.EncounterOrder[a.key] or 9999) < (NSI.EncounterOrder[b.key] or 9999)
+            return (NSI.EncounterOrder[a.key] or 0) < (NSI.EncounterOrder[b.key] or 0)
         end)
     elseif categoryType == "Dungeons" then
         local ordered, seen = {}, {}
@@ -190,6 +190,11 @@ local function GetAuraSoundCategories(categoryType)
         end)
     end
     return categories
+end
+
+local function GetAuraSoundCategoryName(categoryType, category)
+    local name = category.label or (categoryType == "Raid" and NSI.BossNames[category.key]) or tostring(category.key)
+    return T(name)
 end
 
 local function FindAuraSoundCategory(categoryType, categoryKey)
@@ -305,7 +310,7 @@ end
 local function BuildAuraSoundsUI(parent)
     local screen = NSI.UI.Pixel.CreateBoxFrame("Frame", "$parentAuraSounds", parent)
     screen:SetAllPoints()
-    screen.categoryType = NSI:IsForever() and "Custom" or "Raid"
+    screen.categoryType = "Raid"
     local firstCategory = GetAuraSoundCategories(screen.categoryType)[1]
     screen.categoryKey = firstCategory and firstCategory.key
 
@@ -475,7 +480,7 @@ local function BuildAuraSoundsUI(parent)
 
     local function RefreshCategoryList()
         local categories = GetAuraSoundCategories(screen.categoryType)
-        local sections
+        local sections = {}
         if screen.categoryType == "Raid" or screen.categoryType == "Dungeons" then
             local seasons = {{}, {}, {}}
             if screen.categoryType == "Dungeons" then
@@ -490,21 +495,25 @@ local function BuildAuraSoundsUI(parent)
                     end
                 end
             else
+                local unseasonedCategories = {}
                 for _, category in ipairs(categories) do
                     local season = NSI.EncounterSeasons[category.key]
-                    table.insert(seasons[season], category)
+                    table.insert(seasons[season] or unseasonedCategories, category)
+                end
+                if #unseasonedCategories > 0 then
+                    sections[#sections + 1] = {categories = unseasonedCategories}
                 end
             end
-            sections = {}
             for seasonIndex, season in ipairs(NSI.MidnightSeasonOrder) do
-                sections[#sections + 1] = {
-                    key = screen.categoryType .. "Season" .. season,
-                    label = T("Season " .. season),
-                    categories = seasons[season],
-                }
+                if #seasons[season] > 0 then
+                    sections[#sections + 1] = {
+                        key = screen.categoryType .. "Season" .. season,
+                        label = T("Season " .. season),
+                        categories = seasons[season],
+                    }
+                end
             end
         elseif screen.categoryType == "Custom" then
-            sections = {}
             local ungroupedCategories = {}
             for _, category in ipairs(categories) do
                 if not category.groupKey then
@@ -550,9 +559,7 @@ local function BuildAuraSoundsUI(parent)
             for _, section in ipairs(sections) do
                 local matches = {}
                 for _, category in ipairs(section.categories) do
-                    local name = screen.categoryType == "Raid"
-                        and NSI:Loc(NSI.BossNames[category.key] or tostring(category.key))
-                        or NSI:Loc(category.label or tostring(category.key))
+                    local name = GetAuraSoundCategoryName(screen.categoryType, category)
                     if name:lower():find(query, 1, true) then matches[#matches + 1] = category end
                 end
                 if #matches > 0 then
@@ -619,11 +626,7 @@ local function BuildAuraSoundsUI(parent)
                     row.name:ClearAllPoints()
                     row.name:SetPoint("LEFT", icon and row.icon or row, icon and "RIGHT" or "LEFT", icon and 4 or 4, 0)
                     row.name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-                    if screen.categoryType == "Raid" then
-                        row.name:SetText(NSI:Loc(NSI.BossNames[category.key] or ("Encounter " .. tostring(category.key))))
-                    else
-                        row.name:SetText(NSI:Loc(category.label or tostring(category.key)))
-                    end
+                    row.name:SetText(GetAuraSoundCategoryName(screen.categoryType, category))
                     if screen.categoryKey == category.key then
                         row.__background:SetVertexColor(Accent())
                         row.__background:SetAlpha(STYLE.selected_row_alpha)
@@ -661,7 +664,7 @@ local function BuildAuraSoundsUI(parent)
         local first = GetAuraSoundCategories(categoryType)[1]
         screen.categoryKey = first and first.key
         raidTypeButton:Deselect()
-        dungeonTypeButton:Deselect()
+        if dungeonTypeButton then dungeonTypeButton:Deselect() end
         customTypeButton:Deselect()
         if categoryType == "Raid" then raidTypeButton:Select()
         elseif categoryType == "Dungeons" then dungeonTypeButton:Select()
@@ -672,12 +675,14 @@ local function BuildAuraSoundsUI(parent)
     raidTypeButton = CreateLocalizedSubButton(screen, "Raid Bosses", function() SelectCategoryType("Raid") end,
         100, "NSRTAuraSoundRaidType")
     raidTypeButton:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -12)
-    dungeonTypeButton = CreateLocalizedSubButton(screen, "Dungeons", function() SelectCategoryType("Dungeons") end,
-        84, "NSRTAuraSoundDungeonType")
-    dungeonTypeButton:SetPoint("LEFT", raidTypeButton.frame, "RIGHT", 4, 0)
+    if #NSI.AuraSoundCategories.Dungeons > 0 then
+        dungeonTypeButton = CreateLocalizedSubButton(screen, "Dungeons", function() SelectCategoryType("Dungeons") end,
+            84, "NSRTAuraSoundDungeonType")
+        dungeonTypeButton:SetPoint("LEFT", raidTypeButton.frame, "RIGHT", 4, 0)
+    end
     customTypeButton = CreateLocalizedSubButton(screen, "Custom", function() SelectCategoryType("Custom") end,
         70, "NSRTAuraSoundCustomType")
-    customTypeButton:SetPoint("LEFT", dungeonTypeButton.frame, "RIGHT", 4, 0)
+    customTypeButton:SetPoint("LEFT", (dungeonTypeButton or raidTypeButton).frame, "RIGHT", 4, 0)
 
     local function AddTypeExport(button, categoryType, label)
         button.frame:RegisterForClicks("LeftButtonUp")
@@ -688,7 +693,7 @@ local function BuildAuraSoundsUI(parent)
         end)
     end
     AddTypeExport(raidTypeButton, "Raid", "Raid Bosses")
-    AddTypeExport(dungeonTypeButton, "Dungeons", "Dungeons")
+    if dungeonTypeButton then AddTypeExport(dungeonTypeButton, "Dungeons", "Dungeons") end
     AddTypeExport(customTypeButton, "Custom", "Custom")
 
     screen.RefreshCategoryList = RefreshCategoryList
@@ -910,7 +915,13 @@ local function BuildAuraSoundsUI(parent)
             defaultSoundsCB:SetValue(NSRT.AuraSounds.UseDefaultDungeonAuraSounds)
         end
         if resetCategoryButton then
-            resetCategoryButton:SetText(T(self.categoryType == "Dungeons" and "Reset This Dungeon" or "Reset This Boss"))
+            local label = "Reset This Boss"
+            if self.categoryType == "Dungeons" then
+                label = "Reset This Dungeon"
+            elseif self.categoryType == "Raid" and self.categoryKey and not NSI.EncounterSeasons[self.categoryKey] then
+                label = "Reset This Raid"
+            end
+            resetCategoryButton:SetText(T(label))
             resetCategoryButton.frame:SetShown(self.categoryType ~= "Custom")
         end
     end
@@ -1163,9 +1174,7 @@ local function BuildAuraSoundsUI(parent)
         placeholder = T("Search module..."),
         collect = function(add)
             local category = FindAuraSoundCategory(screen.categoryType, screen.categoryKey)
-            local crumb = category and (screen.categoryType == "Raid"
-                and NSI:Loc(NSI.BossNames[category.key] or tostring(category.key))
-                or NSI:Loc(category.label or tostring(category.key))) or ""
+            local crumb = category and GetAuraSoundCategoryName(screen.categoryType, category) or ""
             for i, entry in ipairs(PrepareAuraSoundData(screen)) do
                 local label = string.format("%s (%d)", entry.name or "", entry.spellID or 0)
                 add(label, crumb, nil, function()

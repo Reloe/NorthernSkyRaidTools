@@ -1,6 +1,7 @@
 local _, NSI = ... -- Internal namespace
 local f = NSI.NSRTFrame
 local debugLogFrame = CreateFrame("Frame")
+local PendingGroupRosterUpdate = false
 f:RegisterEvent("ENCOUNTER_START")
 f:RegisterEvent("ENCOUNTER_END")
 f:RegisterEvent("READY_CHECK")
@@ -16,6 +17,7 @@ f:RegisterEvent("ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED")
 f:RegisterEvent("START_PLAYER_COUNTDOWN")
 f:RegisterEvent("CANCEL_PLAYER_COUNTDOWN")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
+f:RegisterEvent("PLAYER_ROLES_ASSIGNED")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_LOGOUT")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -116,7 +118,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "PLAYER_ENTERING_WORLD" then
         local IsLogin, IsReload = ...
         C_Timer.After(0.01, function()
-            if not IsLogin and not IsReload and not self.GroupUpdateTimer and self:IsForever() then
+            if not IsLogin and not IsReload and not PendingGroupRosterUpdate and self:IsForever() then
                 local tank = self.AuraTrackingState and self.AuraTrackingState.Tank
                 if (tank and tank.active or false) ~= self:ShouldTrackCoTank() then self:InitAuraSystem() end
             end
@@ -260,7 +262,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         end
     elseif e == "READY_CHECK" and wowevent then
         local initiator = ...
-        if self:DifficultyCheck({14, 15, 16, 23}) then
+        local raidDifficulty = self:GetRaidDifficulty()
+        if raidDifficulty and self:IsForever() then
+            self:RefreshRaidAuraSounds()
+        elseif raidDifficulty or self:DifficultyCheck({23}) then
             self:LoadPersReminder(self:GetEncounterIDFromCurrentZone())
             if NSRT.ReadyCheckSettings.ConsumablesDisplay then
                 self:ShowReadyCheckConsumables(initiator)
@@ -303,7 +308,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "NSI_READY_CHECK" and internal then
         self:InitAuraSystem()
         self:RebuildAuraSounds()
-        if self:DifficultyCheck({14, 15, 16}) then
+        if self:GetRaidDifficulty() then
             self:CacheUnitFrames()
             self:RefreshDebuffOverviewContainers()
         end
@@ -380,20 +385,27 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         if UnitExists(unit) and UnitIsUnit("player", unit) then return end -- don't add new nickname if it's yourself because already adding it to the database when you edit it
         if requestback and (UnitInRaid(unit) or UnitInParty(unit)) then self:SendNickName(channel, false) end -- send nickname back to the person who requested it
         self:NewNickName(unit, nickname, name, realm, channel)
-    elseif e == "GROUP_ROSTER_UPDATE" and wowevent then
-        if self.ArrangeGroups then self:ArrangeGroups() end
+    elseif (e == "GROUP_ROSTER_UPDATE" or e == "PLAYER_ROLES_ASSIGNED") and wowevent then
+        local rosterChanged = e == "GROUP_ROSTER_UPDATE"
+        if rosterChanged then
+            PendingGroupRosterUpdate = true
+            if self.ArrangeGroups then self:ArrangeGroups() end
+        end
         if self.GroupUpdateTimer then self.GroupUpdateTimer:Cancel() end
         self.GroupUpdateTimer = C_Timer.NewTimer(2, function()
             self.GroupUpdateTimer = nil
-            self:InitAuraSystem()
+            local updateRoster = PendingGroupRosterUpdate
+            PendingGroupRosterUpdate = false
+            if updateRoster then self:InitAuraSystem() end
             self:RefreshRaidAuraSounds()
-            if self:DifficultyCheck({14, 15, 16}) then
+            if not updateRoster then return end
+            if self:GetRaidDifficulty() then
                 self:RefreshDebuffOverviewContainers()
             end
             self:CacheUnitFrames()
             if self.UpdateRaidBuffFrame then self:UpdateRaidBuffFrame() end
         end)
-        if self:Restricted() then return end
+        if not rosterChanged or self:Restricted() then return end
         if self.InviteInProgress and self.InviteList then
             if not UnitInRaid("player") then
                 C_PartyInfo.ConvertToRaid()
@@ -411,6 +423,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             self:RequestBreakTimerSync()
         end
         if (restrictionType == Enum.AddOnRestrictionType.Combat or restrictionType == Enum.AddOnRestrictionType.Encounter) and restrictionState == Enum.AddOnRestrictionState.Inactive then
+            self:RefreshRaidAuraSounds()
             if self.PendingAuraTrackingUpdate then
                 self:InitAuraTracking(false, self.PendingAuraTrackingReconfigure)
             end
