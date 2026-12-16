@@ -14,6 +14,7 @@
 --  applied exactly once.
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Comms = {}
 LC.Comms = Comms
 
@@ -202,7 +203,7 @@ end
 local function NoteVersion(senderKey, v)
     if versionNoted[senderKey] then return end
     versionNoted[senderKey] = true
-    LC.Print(string.format(LC.Loc("%s is on a different Loot Council version."), LC.Roster.Display(senderKey)))
+    NSI:Print(string.format(LC.Loc("%s is on a different Loot Council version."), LC.Roster.Display(senderKey)), "warn")
 end
 
 -- Validate and route one decoded envelope from senderKey.

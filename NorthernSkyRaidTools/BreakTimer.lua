@@ -26,7 +26,7 @@ local function FormatBreakTime(seconds)
 end
 
 local function PrintBreak(text)
-    print("|cFF00FFFFNSRT|r "..text)
+    NSI:Print(text)
 end
 
 function NSI:PlayBreakSound()

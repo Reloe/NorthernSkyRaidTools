@@ -10,6 +10,7 @@
 --  Nothing here runs during an encounter except hiding windows (ENCOUNTER_START).
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Loot = {}
 LC.Loot = Loot
 
@@ -67,12 +68,14 @@ local function OnRoll(event, rollID)
         end
         return
     end
+    -- Toys and mounts keep Blizzard's roll for everyone, whatever the auto-pass setting says.
+    if LC.Compat.IsRollToyOrMount(rollID) then return end
     local safe, reason = Loot.SafeToPass()
     if safe then
         pcall(RollOnLoot, rollID, 0)
     elseif not passWarned then
         passWarned = true
-        LC.Print(string.format(LC.Loc("Not auto-passing: %s. Roll as usual."), LC.Loc(reason)))
+        NSI:Print(string.format(LC.Loc("Not auto-passing: %s. Roll as usual."), LC.Loc(reason)), "warn")
     end
 end
 
@@ -148,7 +151,7 @@ function Loot.TryOpen()
     if attempt < 8 then
         rescanTimers[#rescanTimers + 1] = C_Timer.NewTimer(math.min(1 + attempt, 4), Loot.TryOpen)
     else
-        LC.Print(LC.Loc("No loot was found for this kill."))
+        NSI:Print(LC.Loc("No loot was found for this kill."), "warn")
     end
 end
 
@@ -168,7 +171,7 @@ function Loot.Stage(drops)
         rescanTimers[#rescanTimers + 1] = C_Timer.NewTimer(delay, Loot.RescanQueue)
     end
     if LC.Session.IsOpen() then
-        LC.Print(string.format(LC.Loc("%d new items are waiting. Close the current session to start a new one (/ns lc start)."), added))
+        NSI:Print(string.format(LC.Loc("%d new items are waiting. Close the current session to start a new one (/ns lc start)."), added), "warn")
     else
         LC.Fire("NSRT_LC_SETUP")
     end
@@ -189,19 +192,19 @@ function Loot.WhyNotML()
         tostring(cur and cur.leader), LC.State.Name())
 end
 
--- Start a session from the queue (Session Setup "Start"). Excluded items are dropped.
+-- Start a session from the queue (Session Setup "Start"). Items left out stay queued for the next session.
 function Loot.StartSession()
     if not (LC.Ruleset.IsActive() and LC.Ruleset.IAmML()) then
-        LC.Print(LC.Loc("Only the loot master can start a session."))
-        LC.Print(Loot.WhyNotML())
+        NSI:Print(LC.Loc("Only the loot master can start a session."), "warn")
+        NSI:Print(Loot.WhyNotML(), "warn")
         return false
     end
     if LC.Session.IsOpen() and not LC.Preview then
-        LC.Print(LC.Loc("A session is already open. Close it first."))
+        NSI:Print(LC.Loc("A session is already open. Close it first."), "warn")
         return false
     end
     local items, roster = LC.Queue.Take()
-    if #items == 0 then LC.Print(LC.Loc("Nothing to start: no items are selected.")) return false end
+    if #items == 0 then NSI:Print(LC.Loc("Nothing to start: no items are selected."), "warn") return false end
     local me = LC.Roster.MyKey()
     local drops, latest = {}, items[1]
     for i, it in ipairs(items) do
@@ -220,6 +223,10 @@ function Loot.StartSession()
         for _, delay in ipairs({ 3, 8, 20 }) do
             rescanTimers[#rescanTimers + 1] = C_Timer.NewTimer(delay, Loot.Rescan)
         end
+    else
+        -- The session did not open: the items go back in the queue and roll over to the next session.
+        LC.Queue.Restore(items, roster)
+        NSI:Print(LC.Loc("The loot session could not be started. Your items are still waiting."), "error")
     end
     return ok
 end

@@ -39,9 +39,9 @@ local function ShowImportPopup()
             d:SetStatus(NSI:Loc("Invalid import string. Please check and try again."), true)
             return false
         end
-        print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Imported %d alert(s)."), count))
+        NSI:Print(string.format(NSI:Loc("Imported %d alert(s)."), count))
         if overwriteCount and overwriteCount > 0 then
-            print("|cFFFFFF00NSRT:|r " .. string.format(NSI:Loc("Overwritten %d alert(s)."), overwriteCount))
+            NSI:Print(string.format(NSI:Loc("Overwritten %d alert(s)."), overwriteCount), "warn")
         end
         local NSUI = Core.NSUI
         local enc = NSUI and NSUI.encounters_frame

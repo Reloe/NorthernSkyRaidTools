@@ -594,11 +594,11 @@ end)
 -- rewritten on every open so the count is current.
 local function ClearHistory()
     local n = #LC.History.Query()
-    if n == 0 then LC.Print(LC.Loc("The history is already empty.")) return end
+    if n == 0 then NSI:Print(LC.Loc("The history is already empty.")) return end
     local dlg = C.CreateDialog("NSLCHistoryClear", LC.Loc("Clear history"), "", LC.Loc("Clear history"),
         function()
             local removed = LC.History.Clear()
-            LC.Print(string.format(LC.Loc("Cleared %d history entries."), removed))
+            NSI:Print(string.format(LC.Loc("Cleared %d history entries."), removed))
             HF.Refresh()
         end, LC.Loc("Cancel"), nil)
     LC.Frames.Shell.RaisePopup(dlg)

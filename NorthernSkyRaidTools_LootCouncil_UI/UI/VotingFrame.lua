@@ -80,6 +80,19 @@ local function Candidates(dropID)
     local snaps = state.snapshots and state.snapshots[dropID] or {}
     -- r = the player's response (nil when they have not answered); the snapshot they sent at session open
     -- fills in the gear, tier and sim columns so a non-responder or a timed-out player is still judged on facts.
+    -- Sort rank for the Response column, highest first = the order of the response buttons (this drop's
+    -- slot list), then Auto pass, then No response / Waiting last.
+    local equipLoc = drop and drop.itemID and select(4, C_Item.GetItemInfoInstant(drop.itemID))
+    local buttons = LC.Ruleset.ResponsesFor(equipLoc ~= "" and equipLoc or nil)
+    local nButtons = #buttons
+    local function RespRank(r)
+        if not r then return 0 end
+        if r.auto then return 1 end
+        for i, b in ipairs(buttons) do
+            if b.id == r.response then return nButtons - i + 3 end
+        end
+        return 2                              -- unknown / removed response: after the buttons, before Auto pass
+    end
     local function Row(key, r)
         local snap = snaps[key]
         local src = r or snap
@@ -88,6 +101,7 @@ local function Candidates(dropID)
             rank = LC.Roster.GuildRankName(key), rankIndex = LC.Roster.GuildRank(key),
             tg = src and src.tg, tierSlot = tierSlot, note = r and r.note or "", tier = src and src.tier or 0,
             votes = LC.Session.VoteCount(state, dropID, key), voters = voters[key] or {},
+            responseRank = RespRank(r),
         }
         for _, voter in ipairs(row.voters) do if voter == me then row.myVote = true end end
         table.sort(row.voters)
@@ -147,7 +161,7 @@ end
 local function Award(row, reason)
     if not (row and selectedDrop) then return end
     local ok, why = LC.Awards.Award(selectedDrop, row.key, reason)
-    if not ok and why then LC.Print(LC.Loc(why)) end
+    if not ok and why then NSI:Print(LC.Loc(why), "warn") end
 end
 
 local function ReasonItems(row)
@@ -375,7 +389,7 @@ function VF.Build()
         { key = "name", title = "Name", flex = 1, sortValue = function(r) return (r.key or ""):lower() end },
         { key = "rank", title = "Rank", width = 100, sortValue = function(r) return r.rankIndex or 99 end,
           text = function(r) return r.rank or "-" end },
-        { key = "response", title = "Response", width = 130, sortValue = function(r) return r.responseID or "~" end },
+        { key = "response", title = "Response", width = 130, sortValue = function(r) return (r.responseRank or 0) * 1000 + (r.votes or 0) end },
         { key = "gearicons", title = "Equipped", width = GEAR_W, sortable = false,
           init = function(cell)
               cell.gear = {}
@@ -498,7 +512,7 @@ function VF.Build()
              local a = st and selectedDrop and st.awards[selectedDrop]
              if a and a.winner == r.key then return { 0.10, 0.34, 0.17, 1 } end
          end,
-         defaultSort = { key = "votes", asc = false } })
+         defaultSort = { key = "response", asc = false } })
     candTable.frame:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -60)
     -- window width - strip card - gaps - card padding; window height - title, header, action card
     -- anchored on both sides, so the table (and its scroll bar) follows every resize of the window

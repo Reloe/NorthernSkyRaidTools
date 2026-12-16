@@ -21,10 +21,10 @@ SlashCmdList["NSUI"] = function(msg)
     elseif msg == "debug" then
         if NSRT.Settings["Debug"] then
             NSRT.Settings["Debug"] = false
-            print(NSI:Loc("|cFF00FFFFNSRT|r Debug mode is now disabled"))
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Debug mode is now disabled"))
         else
             NSRT.Settings["Debug"] = true
-            print(NSI:Loc("|cFF00FFFFNSRT|r Debug mode is now enabled, please disable it when you are done testing."))
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Debug mode is now enabled, please disable it when you are done testing."))
         end
     elseif msg == "cd" then
         if not LoadUI() then return end
@@ -77,17 +77,17 @@ SlashCmdList["NSUI"] = function(msg)
         NSRT.Settings.DebugLogs = not NSRT.Settings.DebugLogs
         NSI:UpdateDebugLogEvents()
         if NSRT.Settings.DebugLogs then
-            print(NSI:Loc("|cFF00FFFFNSRT|r Debug logs are now enabled"))
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Debug logs are now enabled"))
         else
-            print(NSI:Loc("|cFF00FFFFNSRT|r Debug logs are now disabled."))
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Debug logs are now disabled."))
         end
     elseif msg == "resetlogs" then
         NSRTTimelineData = {}
-        print(NSI:Loc("|cFF00FFFFNSRT|r Timeline logs have been reset."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Timeline logs have been reset."))
     elseif msg == "lc" or msg:match("^lc%s") then
         NSI.Modules:HandleLootCommand(msg:match("^%a+%s*(.*)$"))
     elseif msg == "help" then
-        print(NSI:Loc("|cFF00FFFFNSRT|r Available commands: (either '/ns' or '/nsrt' work)\n"))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Available commands: (either '/ns' or '/nsrt' work)\n"))
         print(NSI:Loc("  |cFF00FFFF/ns debug|r - Toggle debug mode - mainly used for development"))
         print(NSI:Loc("  |cFF00FFFF/ns wipe|r - Wipe ALL NSRT settings and reload UI"))
         print(NSI:Loc("  |cFF00FFFF/ns cd|r - Toggle cooldowns frame"))
@@ -108,7 +108,7 @@ SlashCmdList["NSUI"] = function(msg)
     elseif msg == "" then
         if LoadUI(true) then NSI.NSUI:ToggleOptions() end
     elseif msg then
-        print(NSI:Loc("|cFF00FFFFNSRT|r Unknown command. Type |cFF00FFFF/ns help|r for a list of commands."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Unknown command. Type |cFF00FFFF/ns help|r for a list of commands."), "warn")
     else
         if LoadUI(true) then NSI.NSUI:ToggleOptions() end
     end

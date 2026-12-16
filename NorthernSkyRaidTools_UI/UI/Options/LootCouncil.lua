@@ -28,7 +28,7 @@ local function Ruleset()
 end
 
 local function NeedModule()
-    print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is off. Turn on the switch at the top of this tab, or enable the addon in the AddOns list and /reload."))
+    NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is off. Turn on the switch at the top of this tab, or enable the addon in the AddOns list and /reload."), "warn")
 end
 
 local function Settings()
@@ -258,6 +258,12 @@ local function BuildOptions()
     add({ type = "break" })
 
     add({ type = "label", get = function() return "Your Loot Settings (only affect you)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
+    add({
+        type = "toggle", boxfirst = true, name = "Tell me when a raid uses Northern Sky",
+        desc = "Prints a chat message when you join a raid whose leader has the loot council on, so you know it is active for that session.",
+        get = function() local s = Settings(); return not s or s.joinNotice ~= false end,
+        set = function(_, _, value) local s = Settings(); if s then s.joinNotice = value end end,
+    })
     add({
         type = "toggle", boxfirst = true, name = "Auto-pass Blizzard rolls",
         desc = "When a raid uses the loot council, pass on Blizzard's roll so the loot master can collect the item. Skipped when the loot master is offline or in another zone.",

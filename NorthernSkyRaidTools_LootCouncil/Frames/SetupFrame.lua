@@ -2,8 +2,8 @@
 --  Frames/SetupFrame.lua - Session Setup: the first window the loot master sees after a kill (S-0)
 --
 --  Lists everything waiting (this kill plus anything saved from earlier kills, up to 3 hours old).
---  Each row has an include toggle (red = left out; left-out items are dropped when the session
---  starts). Start opens one session with every included item. "Award later?" turns Start into
+--  Each row has an include toggle (left-out items skip this session and stay queued for the next one;
+--  right-click > Remove takes an item out for good). Start opens one session with every included item. "Award later?" turns Start into
 --  "Save for later": the window closes and the items stay queued for the next kill or /ns lc start.
 --  Cancel just closes; nothing is lost. The window sizes itself to the list (up to MAX_ROWS entries, then the
 --  list scrolls) and cannot be resized. The + box under the list opens a picker of the tradable items in the
@@ -14,8 +14,9 @@ local NSI = LC.NSI
 local Setup = {}
 LC.Frames.SetupFrame = Setup
 
-local frame, card, rows, info, empty, startBtn, later, clearBtn, scroll, addBtn
-local awardLater, wasShown = false, false
+local frame, card, rows, info, empty, startBtn, later, clearBtn, scroll, addBtn, actionsCard
+local awardLater, wasShown, minimized = false, false, false
+local HEADER_H = 28                                -- the title bar: all that is left when minimised
 local ROW_H, MAX_ROWS, W, INFO_H, FOOT_H, ADD_H = 40, 7, 420, 20, 52, 44
 local ICONS = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\]]
 
@@ -23,6 +24,15 @@ local function Waiting()
     local n = 0
     for _, it in ipairs(LC.Queue.Items()) do if not it.excluded then n = n + 1 end end
     return n
+end
+
+-- Right-click on a row: remove it from the list for good.
+local function RowMenu(row)
+    if not row.id then return end
+    local id = row.id
+    NSI.UI.Components.ShowContextMenu({
+        { type = "button", label = LC.Loc("Remove"), fnc = function() LC.Queue.Remove(id) end },
+    })
 end
 
 local function BuildRow(i)
@@ -58,6 +68,10 @@ local function BuildRow(i)
     row.hit = CreateFrame("Frame", nil, row)
     row.hit:SetAllPoints(row.name)
     row.hit:EnableMouse(true)
+    row.hit:SetPropagateMouseClicks(true)          -- the click goes on to the row, which owns the menu
+    row:EnableMouse(true)
+    row:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then RowMenu(row) end end)
+    row.icon.frame:HookScript("OnMouseUp", function(_, button) if button == "RightButton" then RowMenu(row) end end)
     row.hit:SetScript("OnEnter", function(self)
         if not row.link then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -107,9 +121,9 @@ function Setup.Refresh(tries)
     addBtn.frame:ClearAllPoints()
     addBtn.frame:SetPoint("TOPLEFT", card.content, "TOPLEFT", 30, -(viewH + 6))
     card:SetHeight(LC.Frames.Shell.CardHeight(card, viewH + ADD_H + INFO_H))
-    frame:SetHeight(-frame.contentTop + 6 + card:GetHeight() + 8 + FOOT_H)
+    frame:SetHeight(minimized and HEADER_H or (-frame.contentTop + 6 + card:GetHeight() + 8 + FOOT_H))
     local left = LC.Queue.SecondsLeft()
-    info:SetText(total == 0 and "" or string.format(LC.Loc("%d waiting. Oldest expires in %s."), total,
+    info:SetText(total == 0 and "" or string.format(LC.Loc("%d waiting. Oldest expires in %s."), Waiting(),
         left and NSI.UI.Components.FormatDuration(math.max(left, 0)) or "?"))
     startBtn:SetText(awardLater and LC.Loc("Save for later") or LC.Loc("Start"))
     if clearBtn then clearBtn.frame:SetShown(total > 0) end
@@ -237,11 +251,37 @@ function Setup.OpenPicker()
     RefreshPicker()
 end
 
+-- Double-clicking the title bar folds the window down to the title bar and back, so it can stay open without
+-- taking space. The top-left corner stays put.
+local function SetMinimized(value)
+    minimized = value and true or false
+    Setup.ClosePicker()
+    if frame.GetLeft and frame:GetLeft() then
+        local left, top = frame:GetLeft(), frame:GetTop()
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+        LC.DB.Settings().framePos = LC.DB.Settings().framePos or {}
+        LC.DB.Settings().framePos[frame:GetName()] = { "TOPLEFT", "BOTTOMLEFT", left, top }
+    end
+    card:SetShown(not minimized)
+    actionsCard:SetShown(not minimized)
+    Setup.Refresh()
+end
+
+-- A test (/ns lc test) or the preview only exists to show this window: leaving it without starting ends the test.
+local function EndTestIfRunning()
+    if LC.Preview or (LC.Sim and LC.Sim.loopback) then
+        LC.Sim.StopAny()
+        return true
+    end
+    return false
+end
+
 function Setup.Build()
     if frame or not (NSI.UI and NSI.UI.Window) then return end
     local C = NSI.UI.Components
     frame = LC.Frames.Shell.Create({ name = "NSLCSetupFrame", title = LC.Loc("Loot Session Setup"), width = W, height = 200,
-        point = { "CENTER", 0, 60 } })
+        point = { "CENTER", 0, 60 }, noCloseButton = true })
     rows = {}
     frame:SetResizable(false)                          -- sizes itself to the list
     if frame.resizeGrip then frame.resizeGrip:Hide(); frame.resizeGrip:EnableMouse(false) end
@@ -268,26 +308,61 @@ function Setup.Build()
     actions:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 8)
     actions:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -8, 8)
     actions:SetHeight(LC.Frames.Shell.CardHeight(actions, 24))
+    actionsCard = actions
     actions = actions.content
     later = C.CreateCheckButton(actions, LC.Loc("Award later?"), function() return awardLater end,
         function(_, v) awardLater = v and true or false; Setup.Refresh() end, 140, 22)
     later.frame:SetPoint("LEFT", actions, "LEFT", 0, 0)
     startBtn = C.CreateButton(actions, LC.Loc("Start"), function()
         if awardLater then
+            if EndTestIfRunning() then return end
             Setup.Close()
-            LC.Print(string.format(LC.Loc("%d items saved for later. /ns lc start opens this window again."), Waiting()))
+            NSI:Print(string.format(LC.Loc("%d items saved for later. /ns lc start opens this window again."), Waiting()))
         elseif LC.Loot.StartSession() then
             LC.Frames.Shell.Hide(frame)
         end
     end, 110, 24)
     startBtn:SetPoint("RIGHT", actions, "RIGHT", -118, 0)
     local cancel = C.CreateButton(actions, LC.Loc("Cancel"), function()
+        if EndTestIfRunning() then return end
         Setup.Close()
-        if Waiting() > 0 then LC.Print(string.format(LC.Loc("%d items are still waiting. /ns lc start opens this window again."), Waiting())) end
+        if Waiting() > 0 then NSI:Print(string.format(LC.Loc("%d items are still waiting. /ns lc start opens this window again."), Waiting())) end
     end, 110, 24)
     cancel:SetPoint("RIGHT", actions, "RIGHT", 0, 0)
-    frame:SetScript("OnShow", function() Setup.Refresh() end)
+    frame:SetScript("OnShow", function()
+        card:SetShown(not minimized)
+        actionsCard:SetShown(not minimized)
+        Setup.Refresh()
+        if LC.Frames.SessionBar then LC.Frames.SessionBar.Refresh() end
+    end)
+    frame:HookScript("OnHide", function()
+        if LC.Frames.SessionBar then LC.Frames.SessionBar.Refresh() end
+    end)
+
+    -- The title bar takes the mouse for its tooltip and double-click; clicks still reach the window, so
+    -- click-and-drag moves it as before.
+    local bar, lastClick = frame.TitleBar, 0
+    bar:EnableMouse(true)
+    bar:SetPropagateMouseClicks(true)
+    bar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(LC.Loc("Double-click to minimize or restore. Click and drag to move the window."), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bar:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        local now = GetTime()
+        if now - lastClick < 0.3 then
+            lastClick = 0
+            SetMinimized(not minimized)
+        else
+            lastClick = now
+        end
+    end)
 end
+
+function Setup.IsShown() return frame ~= nil and frame:IsShown() end
 
 function Setup.Close()
     Setup.ClosePicker()
@@ -300,10 +375,10 @@ function Setup.Open(quiet)
     Setup.Build()
     if not frame then return end
     if LC.Session.IsOpen() and not LC.Preview then
-        LC.Print(LC.Loc("A session is already open. End it first (/ns lc end)."))
+        NSI:Print(LC.Loc("A session is already open. End it first (/ns lc end)."), "warn")
         return
     end
-    if LC.Queue.Count() == 0 and not quiet then LC.Print(LC.Loc("No items are waiting.")) end
+    if LC.Queue.Count() == 0 and not quiet then NSI:Print(LC.Loc("No items are waiting.")) end
     LC.Frames.Shell.Reopen(frame)
     Setup.Refresh()
 end

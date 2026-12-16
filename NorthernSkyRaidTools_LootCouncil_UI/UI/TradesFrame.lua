@@ -47,7 +47,7 @@ local function TryTrade(row, button)
     local q = row and row.q
     if not q or (q.state ~= "waiting" and q.state ~= "failed") then return end
     local ok, why = LC.Trade.Open(q)
-    if not ok and why then LC.Print(string.format("%s: %s.", LC.Roster.Display(q.player) or tostring(q.player), LC.Loc(why))) end
+    if not ok and why then NSI:Print(string.format("%s: %s.", LC.Roster.Display(q.player) or tostring(q.player), LC.Loc(why)), "warn") end
 end
 
 function TF.Build()

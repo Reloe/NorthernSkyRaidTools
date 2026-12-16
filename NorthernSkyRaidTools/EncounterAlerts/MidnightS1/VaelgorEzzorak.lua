@@ -33,7 +33,7 @@ NSI.InitializeAlerts[encID] = function(self)
     data.timers = nil
     data.id = 0
     data.phase = nil
-    data.Preview = [[return function(NSI) print(NSI:EncounterAlertLoc("|cFF00FFFFNSRT:|r no preview available for this Alert. It uses the settings of the Text Display from General tab.")) end]]
+    data.Preview = [[return function(NSI) NSI:Print(NSI:EncounterAlertLoc("|cFF00FFFFNSRT:|r no preview available for this Alert. It uses the settings of the Text Display from General tab.")) end]]
     data.difficulties = {14, 15, 16}
     data.BlockCopy = true
     self:AddEncounterAlert(data)

@@ -9,6 +9,7 @@
 --    - the 4-hour window is read from the bag tooltip, expired items are flagged, not offered.
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Trade = {}
 LC.Trade = Trade
 
@@ -114,7 +115,7 @@ end
 
 -- /ns lc bags: what each queued trade would pick from your bags, and why.
 function Trade.Report()
-    if #Trade.queue == 0 then LC.Print(LC.Loc("The trade queue is empty.")) return end
+    if #Trade.queue == 0 then NSI:Print(LC.Loc("The trade queue is empty.")) return end
     local skip = {}
     for _, q in ipairs(Trade.queue) do
         local name = C_Item.GetItemNameByID(q.itemID) or tostring(q.itemID)
@@ -129,7 +130,7 @@ function Trade.Report()
             how = string.format("bag %d slot %d, %s (bonus IDs %s)", bag, slot,
                 score >= 2 and LC.Loc("same bonus IDs") or (score > 1 and LC.Loc("closest match") or LC.Loc("matched on item and difficulty")), ids)
         end
-        LC.Print(string.format("%s (%s) -> %s: %s", name, q.difficulty and (Items().DifficultyName[q.difficulty] or q.difficulty) or "any",
+        NSI:Print(string.format("%s (%s) -> %s: %s", name, q.difficulty and (Items().DifficultyName[q.difficulty] or q.difficulty) or "any",
             LC.Roster.Display(q.player) or tostring(q.player), how))
     end
 end
@@ -242,7 +243,7 @@ function Trade.Receive(links, from)
             end
         end
         if d then
-            LC.Print(string.format(LC.Loc("Received %s from %s for the loot council."), link, LC.Roster.ShortName(from)))
+            NSI:Print(string.format(LC.Loc("Received %s from %s for the loot council."), link, LC.Roster.ShortName(from)))
         end
     end
     if queueChanged then LC.Fire("NSRT_LC_QUEUE_CHANGED") end
@@ -289,7 +290,7 @@ local function OnTradeShow()
                 slot = slot + 1
             else
                 q.state = "failed"
-                LC.Print(string.format(LC.Loc("Could not find %s in your bags."), tostring(q.itemID)))
+                NSI:Print(string.format(LC.Loc("Could not find %s in your bags."), tostring(q.itemID)), "warn")
             end
         end
     end

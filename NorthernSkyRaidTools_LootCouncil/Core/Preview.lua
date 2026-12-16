@@ -11,6 +11,7 @@
 --  /ns lc preview stop       leave preview mode
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Preview = {}
 LC.Preview_ = Preview          -- LC.Preview itself is the on/off flag read by the rest of the module
 
@@ -128,7 +129,7 @@ function Preview.Stop()
     LC.Fire("NSRT_LC_SESSION_CLOSED")
     LC.Fire("NSRT_LC_RULESET_CHANGED", false)
     LC.State.Schedule(0)
-    LC.Print(LC.Loc("Preview stopped."))
+    NSI:Print(LC.Loc("Preview stopped."))
 end
 
 local function Start()
@@ -178,7 +179,7 @@ local function Start()
 end
 
 local function Frames()
-    if not LC.EnsureKit() then LC.Print(LC.Loc("The UI kit could not be loaded.")) return false end
+    if not LC.EnsureKit() then NSI:Print(LC.Loc("The UI kit could not be loaded."), "error") return false end
     for _, name in ipairs({ "LootFrame", "SessionBar", "SetupFrame" }) do
         local f = LC.Frames[name]
         if f and f.Build then f.Build() end
@@ -190,11 +191,11 @@ function Preview.Run(arg)
     arg = (arg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if arg == "stop" then Preview.Stop() return end
     if LC.Session.IsOpen() and not LC.Preview then
-        LC.Print(LC.Loc("A real session is open. Finish it before using the preview."))
+        NSI:Print(LC.Loc("A real session is open. Finish it before using the preview."), "warn")
         return
     end
     if LC.Sim.loopback then
-        LC.Print(LC.Loc("A test session is running. Use /ns lc stop first."))
+        NSI:Print(LC.Loc("A test session is running. Use /ns lc stop first."), "warn")
         return
     end
     Start()
@@ -210,14 +211,14 @@ function Preview.Run(arg)
     elseif arg == "history" then LC.UI.HistoryFrame.Open()
     elseif arg == "responses" then LC.UI.ResponseEditor.Open()
     elseif arg == "lead" then
-        LC.Frames.LeadPrompt.Show(function() LC.Print("Lead prompt: Yes (preview, nothing changed)") end,
-            function() LC.Print("Lead prompt: No (preview, nothing changed)") end)
+        LC.Frames.LeadPrompt.Show(function() NSI:Print("Lead prompt: Yes (preview, nothing changed)") end,
+            function() NSI:Print("Lead prompt: No (preview, nothing changed)") end)
     else
         LC.Frames.LootFrame.Reopen()
         LC.Frames.SessionBar.Refresh()
         LC.Frames.SetupFrame.Open()
         LC.UI.VotingFrame.Open()
-        LC.Print(LC.Loc("Preview on. Also try: /ns lc preview setup | council | loot | trades | history | responses | lead | stop"))
+        NSI:Print(LC.Loc("Preview on. Also try: /ns lc preview setup | council | loot | trades | history | responses | lead | stop"))
     end
 end
 

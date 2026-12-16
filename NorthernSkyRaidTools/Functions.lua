@@ -589,7 +589,7 @@ function NSI:DecodeExportData(text, exportType)
     local prefix = "!NSRT:" .. exportType .. ":"
     if text:sub(1, #prefix) ~= prefix then
         if text:sub(1, 6) ~= "!NSRT:" then
-            print("|cFFFF0000NSRT:|r " .. self:Loc("This import string was exported before patch 12.1.5 and can no longer be imported."))
+            self:Print(self:Loc("This import string was exported before patch 12.1.5 and can no longer be imported."), "error")
         end
         return
     end

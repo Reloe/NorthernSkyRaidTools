@@ -747,7 +747,7 @@ function NSI:ArrangeStates(DisplayType)
                 v.Frame:SetPoint("RIGHT",  "NSUIReminderCircleMover", "LEFT",  -(ANCHOR_PAD + (i-1)*(sz+Spacing)), 0)
             end
         else
-            print("NSRT: Reminder anchoring issue @ NSI:ArrangeStates (unknown type: "..tostring(DisplayType)..")")
+            self:Print("Reminder anchoring issue @ NSI:ArrangeStates (unknown type: "..tostring(DisplayType)..")", "error")
         end
     end
 end
@@ -1641,7 +1641,7 @@ function NSI:StartReminders(phase, testrun, elapsed)
     end
     if testrun then
         if self:IsUsingTLReminders() then
-            print("You have selected to display Reminders through TimelineReminders, thus the test run of NSRT will not display anything.")
+            self:Print("You have selected to display Reminders through TimelineReminders, thus the test run of NSRT will not display anything.", "warn")
             return
         end
         if not self.ProcessedReminder then self:ProcessReminder() end

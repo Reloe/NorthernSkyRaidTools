@@ -36,14 +36,12 @@ function LC.Loc(key)
     return key
 end
 
-function LC.Print(msg)
-    print("|cFF00FFFFNSRT|r " .. tostring(msg))
-end
-
+-- Developer output, only while /ns debug is on.
 function LC.Debug(...)
-    if NSRT and NSRT.Settings and NSRT.Settings.Debug then
-        print("|cFF00FFFFNSLC|r", ...)
-    end
+    if not (NSRT and NSRT.Settings and NSRT.Settings.Debug and NSI and NSI.Print) then return end
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    NSI:Print("[LC] " .. table.concat(parts, " "), "debug")
 end
 
 -- Internal listeners: frames subscribe here; the same events also go out on NSRT's callbacks.
@@ -91,16 +89,16 @@ end
 function LC.EnsureUI()
     if LC.UI.Loaded then return true end
     if not LC.EnsureKit() then
-        LC.Print(LC.Loc("The shared UI kit (NorthernSkyRaidTools_Kit) could not be loaded. Check that the folder is in your AddOns directory and enabled."))
+        NSI:Print(LC.Loc("The shared UI kit (NorthernSkyRaidTools_Kit) could not be loaded. Check that the folder is in your AddOns directory and enabled."), "error")
         return false
     end
     local ok, reason = C_AddOns.LoadAddOn("NorthernSkyRaidTools_LootCouncil_UI")
     if not ok then
-        LC.Print(string.format(LC.Loc("The Loot Council windows could not be loaded (%s). Check that NorthernSkyRaidTools_LootCouncil_UI is in your AddOns directory and enabled, then /reload."), tostring(reason)))
+        NSI:Print(string.format(LC.Loc("The Loot Council windows could not be loaded (%s). Check that NorthernSkyRaidTools_LootCouncil_UI is in your AddOns directory and enabled, then /reload."), tostring(reason)), "error")
         return false
     end
     if not LC.UI.Loaded then
-        LC.Print(LC.Loc("The Loot Council windows loaded with errors. Please send the Lua error text."))
+        NSI:Print(LC.Loc("The Loot Council windows loaded with errors. Please send the Lua error text."), "error")
         return false
     end
     return true

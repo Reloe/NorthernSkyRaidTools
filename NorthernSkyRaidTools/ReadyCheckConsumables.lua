@@ -744,7 +744,7 @@ local function Button_PostClick(self)
     end
     if NSRTConsumablesDebug then -- toggle with: /run NSRTConsumablesDebug = true
         local name = button.chosenID and (C_Item.GetItemInfo(button.chosenID) or ("item:" .. button.chosenID))
-        print(("|cFF00FFFFNSRT|r click: slot=%s type=%s chosenID=%s name=%s owned=%s macro=%q item=%s"):format(
+        NSI:Print(("click: slot=%s type=%s chosenID=%s name=%s owned=%s macro=%q item=%s"):format(
             tostring(button.slot and button.slot.cat.key), tostring(self:GetAttribute("type")),
             tostring(button.chosenID), tostring(name),
             tostring(button.chosenID and C_Item.GetItemCount(button.chosenID)),

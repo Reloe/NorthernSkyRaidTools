@@ -103,7 +103,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         self:ProcessReminder()
         self:UpdateReminderFrame(true)
         if NSRT.Settings["Debug"] then
-            print("|cFF00FFFFNSRT|r Debug mode is currently enabled. Please disable it with '/ns debug' unless you are specifically testing something.")
+            NSI:Print("Debug mode is currently enabled. Please disable it with '/ns debug' unless you are specifically testing something.", "warn")
         end
         self:ImportReloeReminders()
         self:CacheUnitFrames()

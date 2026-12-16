@@ -270,7 +270,7 @@ function NSI:StopGroupSortForCombat(units)
     end
     if #combatPlayers > 0 then
         self:StopGroupSort()
-        print("Group sorting stopped because the following players are in combat: "..table.concat(combatPlayers, ", ")..".")
+        self:Print("Group sorting stopped because the following players are in combat: "..table.concat(combatPlayers, ", ")..".", "warn")
         return true
     end
 end
@@ -278,7 +278,7 @@ end
 function NSI:AbortGroupSort()
     if not self.Groups.Processing and not self.Groups.SortPending then return end
     self:StopGroupSort()
-    print("Group sorting aborted.")
+    self:Print("Group sorting aborted.", "warn")
 end
 
 function NSI:ShiftLeader(group)
@@ -457,10 +457,10 @@ function NSI:ArrangeGroups(firstcall, finalcheck)
 end
 
 function NSI:SplitGroupInit(Flex, default, odds, MythicFlex)
-    if C_ChatInfo.InChatMessagingLockdown() then print("Addon Messages are currently restricted and thus this action cannot be performed") return end
+    if C_ChatInfo.InChatMessagingLockdown() then self:Print("Addon Messages are currently restricted and thus this action cannot be performed", "warn") return end
     if UnitIsGroupAssistant("player") or UnitIsGroupLeader("player") and UnitInRaid("player") then
         local now = GetTime()
-        if self.Groups.Processing and self.Groups.ProcessStart and now < self.Groups.ProcessStart + 25 then print("there is still a group process going on, please wait") return end
+        if self.Groups.Processing and self.Groups.ProcessStart and now < self.Groups.ProcessStart + 25 then self:Print("there is still a group process going on, please wait", "warn") return end
         if not self.LastGroupSort or self.LastGroupSort < now - 5 then
             self.LastGroupSort = GetTime()
             local _, instanceType, difficultyID = GetInstanceInfo()
@@ -473,7 +473,7 @@ function NSI:SplitGroupInit(Flex, default, odds, MythicFlex)
                 if self.Groups.SortPending then self:SortGroup(Flex, default, odds, MythicFlex) end
             end)
         else
-            print("You hit the spam protection for sorting groups, please wait at least 5 seconds between pressing the button.")
+            self:Print("You hit the spam protection for sorting groups, please wait at least 5 seconds between pressing the button.", "warn")
         end
     end
 end
@@ -653,9 +653,9 @@ end
 
 function NSI:ArrangeFromReminder(str)
     local now = GetTime()
-    if self.Groups and self.Groups.Processing and self.Groups.ProcessStart and now < self.Groups.ProcessStart + 25 then print("there is still a group process going on, please wait") return end
+    if self.Groups and self.Groups.Processing and self.Groups.ProcessStart and now < self.Groups.ProcessStart + 25 then self:Print("there is still a group process going on, please wait", "warn") return end
     if self.LastGroupSort and self.LastGroupSort > now - 5 then
-        print("You hit the spam protection for sorting groups, please wait at least 5 seconds between pressing the button.")
+        self:Print("You hit the spam protection for sorting groups, please wait at least 5 seconds between pressing the button.", "warn")
         return
     end
     self.LastGroupSort = now
@@ -664,8 +664,8 @@ function NSI:ArrangeFromReminder(str)
     self.Groups.Processing = false
     self.Groups.units = {}
     self.Groups.total = 0
-    if self:Restricted() then print("You are currently in combat, cannot sort groups right now.") return end
-    if not list then print("No invite list found.") return end
+    if self:Restricted() then self:Print("You are currently in combat, cannot sort groups right now.", "warn") return end
+    if not list then self:Print("No invite list found.", "warn") return end
     local count = 0
     local missingPlayers = ""
     for i, name in ipairs(list) do
@@ -690,7 +690,7 @@ function NSI:ArrangeFromReminder(str)
         table.sort(self.Groups.units, function(a, b) return a.sort < b.sort end)
     end
     if missingPlayers ~= "" then
-        print("The following players are missing in the group. Arranging with all present players instead: "..missingPlayers)
+        self:Print("The following players are missing in the group. Arranging with all present players instead: "..missingPlayers, "warn")
     end
     self.Groups.units = self:ShiftLeader(self.Groups.units)
     self:ArrangeGroups(true)

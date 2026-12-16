@@ -53,7 +53,7 @@ function NSI:ConfirmApplyProfileToAllCharacters(name)
             pendingApplyProfileName = nil
             applyProfileToAllPopup:Hide()
             if NSI:SetMainProfile(profileName, true) then
-                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(T("Profile '|cFFFFFFFF%s|r' is now the main profile for all characters."), profileName))
+                NSI:Print(format(T("Profile '|cFFFFFFFF%s|r' is now the main profile for all characters."), profileName))
                 local generalTab = NSUI.MenuFrame:GetTabFrameByName("General")
                 generalTab:RefreshOptions()
             end
@@ -210,7 +210,7 @@ local function BuildImportStringUI()
             pendingSharedImport = { string = importString, overwrite = overwrite, profileName = profileName }
             sharedImportPopup:Show()
         elseif importedName then
-            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(T("Imported profile '|cFFFFFFFF%s|r'."), importedName))
+            NSI:Print(format(T("Imported profile '|cFFFFFFFF%s|r'."), importedName))
             popup:Hide()
             NSUI.MenuFrame:SelectTabByName("General")
             NSI:ConfirmApplyProfileToAllCharacters(importedName)

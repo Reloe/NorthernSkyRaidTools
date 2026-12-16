@@ -24,6 +24,8 @@
 --    titleIcons    { left = {texture, size}, right = {texture, size} }
 --    discordUrl    URL shown (and selectable) in the footer
 --    userScale     number | function -> user scale; puts the window in pixel space
+--    closeOnRightClick  default true; false = right-click does nothing
+--    closeButton   default true; false = no X button (the window can only be hidden by code)
 --
 --  Returned frame (a plain WoW Frame plus):
 --    .TitleBar .Title .Footer .Close   (.StatusBar and .closeButton are aliases)
@@ -92,8 +94,10 @@ function Window.Create(opts)
     -- (Child widgets take their own clicks, so this only sees empty space.)
     window:SetScript("OnMouseDown", function(self, button)
         if button == "RightButton" then
-            StopMoving(self)
-            self:Hide()
+            if opts.closeOnRightClick ~= false then
+                StopMoving(self)
+                self:Hide()
+            end
             return
         end
         if not self._moving then
@@ -157,12 +161,14 @@ function Window.Create(opts)
         return button
     end
 
-    local close = Components.CreateButton(titleBar, "", function() window:Hide() end,
-        HEADER_BTN, HEADER_BTN, name .. "CloseButton", CLOSE_ICON)
-    Components.StyleBareIconButton(close, 16)
-    window:AddHeaderButton(close)
-    window.Close = close.frame
-    window.closeButton = close.frame
+    if opts.closeButton ~= false then
+        local close = Components.CreateButton(titleBar, "", function() window:Hide() end,
+            HEADER_BTN, HEADER_BTN, name .. "CloseButton", CLOSE_ICON)
+        Components.StyleBareIconButton(close, 16)
+        window:AddHeaderButton(close)
+        window.Close = close.frame
+        window.closeButton = close.frame
+    end
 
     -- ---- scale control (left side) --------------------------------------
     -- config.scale is the saved user scale. The slider applies on release (the

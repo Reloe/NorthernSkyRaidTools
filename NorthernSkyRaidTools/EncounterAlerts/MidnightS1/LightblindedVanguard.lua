@@ -52,7 +52,7 @@ NSI.InitializeAlerts[encID] = function(self)
     local data = {Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}}, internalID = "TauntAlerts", text = "Taunt", DisplayType = "Text", encID = encID, phase = 1, TTS = true, dur = 3, spellID = nil, id = 0, customIcon = 355,
         enabled = true, isSpecialDisplay = true, loadConditions = tankConditions, Font = "Expressway", FontSize = 50, Anchor = "TOP", relativeTo = "BOTTOM", xOffset = 0, yOffset = 0, BlockCopy = true,
         Preview = [[return function(NSI)
-            print(NSI:EncounterAlertLoc("|cFF00FFFFNSRT:|r no preview available for this Alert. It is anchored to the enemy nameplate"))
+            NSI:Print(NSI:EncounterAlertLoc("|cFF00FFFFNSRT:|r no preview available for this Alert. It is anchored to the enemy nameplate"))
         end]],
         timers = {
             [15] = {29, 71, 113, 127, 151, 191, 243, 303, 323, 346, 33, 75, 115, 131, 155, 175, 195, 247, 307, 327, 350},

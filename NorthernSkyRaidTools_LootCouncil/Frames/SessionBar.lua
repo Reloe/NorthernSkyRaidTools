@@ -188,7 +188,9 @@ function Bar.Refresh()
     end
     voting = false
     local waiting = isML and LC.Ruleset.IsActive() and LC.Queue.Count() or 0
-    if waiting > 0 and not (state and not state.closed) then
+    -- the Setup window is already showing the waiting items; the bar's "Setup" shortcut is for when it is closed
+    local setupOpen = LC.Frames.SetupFrame and LC.Frames.SetupFrame.IsShown and LC.Frames.SetupFrame.IsShown()
+    if waiting > 0 and not setupOpen and not (state and not state.closed) then
         SetMode(false)
         SetColor(IDLE_COLOR); state_label:SetText(LC.Loc("Ready"))
         text:SetText(string.format(LC.Loc("%d items waiting for a session"), waiting))

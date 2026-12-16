@@ -66,16 +66,16 @@ function Modules:SetActive(key, on)
     local m = registry[key]
     if not m then return false end
     if not self:IsLoaded(key) then
-        print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is not loaded. Enable the addon in the game's AddOns list, then /reload."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is not loaded. Enable the addon in the game's AddOns list, then /reload."), "warn")
         return false
     end
     local mod = NSI[key]
     if on then
         if mod and mod.Restart then mod.Restart() end
-        print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is on."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is on."))
     else
         if mod and mod.Shutdown then mod.Shutdown() end
-        print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused: you will not take part until you turn it back on (it turns itself on at every login)."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused: you will not take part until you turn it back on (it turns itself on at every login)."))
     end
     return true
 end
@@ -84,7 +84,7 @@ end
 function NSI:LoadKit()
     if C_AddOns.IsAddOnLoaded(KIT) then return true end
     local ok, reason = C_AddOns.LoadAddOn(KIT)
-    if not ok then print("|cFF00FFFFNSRT|r Could not load " .. KIT .. ": " .. tostring(reason)) end
+    if not ok then NSI:Print("Could not load " .. KIT .. ": " .. tostring(reason), "error") end
     return ok and true or false
 end
 
@@ -104,13 +104,13 @@ function Modules:HandleLootCommand(arg)
     if arg == "on" then self:SetActive("LootCouncil", true) return end
     if arg == "off" then self:SetActive("LootCouncil", false) return end
     if not self:IsEnabled("LootCouncil") then
-        print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is turned off. Enable the addon in the game's AddOns list, then /reload."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is turned off. Enable the addon in the game's AddOns list, then /reload."), "warn")
         return
     end
     if not self:Load("LootCouncil") then return end
     local LC = NSI.LootCouncil
     if LC.dead then
-        print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused. Turn it on with |cFF00FFFF/ns lc on|r or the switch in the Loot Council options."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused. Turn it on with |cFF00FFFF/ns lc on|r or the switch in the Loot Council options."), "warn")
         return
     end
     local preview = arg:match("^preview%s*(.*)$")      -- hidden: look at every window with fake data
@@ -132,6 +132,6 @@ function Modules:HandleLootCommand(arg)
     elseif arg == "" or arg == "loot" then              -- the loot council window
         if LC.UI.Open then LC.UI.Open() elseif LC.EnsureUI() and LC.UI.Open then LC.UI.Open() end
     else
-        print(NSI:Loc("|cFF00FFFFNSRT|r Unknown loot council command. Type |cFF00FFFF/ns help|r for a list."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Unknown loot council command. Type |cFF00FFFF/ns help|r for a list."), "warn")
     end
 end
