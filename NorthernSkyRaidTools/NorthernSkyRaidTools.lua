@@ -134,6 +134,17 @@ function NSI:LoadUI(showOptions, pendingTabName)
     return self.NSUI and self.NSUI.Initialized == true
 end
 
+function NSI:RunWhenUIReady(action)
+    if self:LoadUI() then
+        action()
+    elseif self.NSUI and self.NSUI.Initializing then
+        self.NSUI.PendingActions = self.NSUI.PendingActions or {}
+        table.insert(self.NSUI.PendingActions, action)
+    else
+        self:ShowUIDisabledMessage()
+    end
+end
+
 function NSI:ShowUIDisabledMessage()
     if C_AddOns.GetAddOnEnableState(self.UIAddonName, UnitGUID("player")) ~= 0 then return end
     self:Print(self:Loc("|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."), "warn")

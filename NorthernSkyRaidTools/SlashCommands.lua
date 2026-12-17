@@ -27,12 +27,10 @@ SlashCmdList["NSUI"] = function(msg)
             NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Debug mode is now enabled, please disable it when you are done testing."))
         end
     elseif msg == "cd" then
-        if not LoadUI() then return end
-        if NSI.NSUI.cooldowns_frame:IsShown() then
-            NSI.NSUI.cooldowns_frame:Hide()
-        else
-            NSI.NSUI.cooldowns_frame:Show()
-        end
+        NSI:RunWhenUIReady(function()
+            local frame = NSI.NSUI.cooldowns_frame
+            frame:SetShown(not frame:IsShown())
+        end)
     elseif msg == "reminders" or msg == "r" then
         OpenUI("SharedNotes")
     elseif msg == "preminders" or msg == "pr" then
@@ -62,9 +60,9 @@ SlashCmdList["NSUI"] = function(msg)
     elseif msg == "pclear" or msg == "pc" then -- Clear Active Personal Reminder
         NSI:SetReminder(nil, true)
     elseif msg == "timeline" or msg == "tl" then
-        if LoadUI() then
+        NSI:RunWhenUIReady(function()
             NSI:ToggleTimelineWindow()
-        end
+        end)
     elseif msg:match("^break") or msg:match("^brb") then
         NSI:BreakCommand(msg:match("^%a+%s*(.*)$"))
     elseif msg == "invite" then
