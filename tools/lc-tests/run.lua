@@ -1,4 +1,4 @@
--- Pure-logic specs for the Loot Council. Run from the repo root: runlua tools/lc-tests/run.lua
+-- Pure-logic specs for the Loot Council. Run from the repo root: lua tools/lc-tests/run.lua
 -- Lua 5.4 host: shims below stand in for the WoW globals the pure files touch at load time.
 unpack = unpack or table.unpack
 date = date or os.date
@@ -6,9 +6,10 @@ wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
 CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end, UnregisterAllEvents = function() end } end
 C_Timer = { After = function() end, NewTimer = function() return { Cancel = function() end } end }
 GetServerTime = function() return 1000 end
-local LC = { PROTOCOL = 1, Frames = {}, UI = {}, RegisterShutdown = function() end, Fire = function() end, On = function() end,
+local LC = { NSI = { IsMidnightSeason3 = function() return false end },
+    PROTOCOL = 1, Frames = {}, UI = {}, RegisterShutdown = function() end, Fire = function() end, On = function() end,
     Loc = function(k) return k end, Debug = function() end, Print = function() end,
-    SafeCall = function(f, ...) return pcall(f, ...) end }
+    SafeCall = function(f, ...) return true, f(...) end }
 local ROOT = "NorthernSkyRaidTools_LootCouncil/"
 local function load(path) local f = assert(loadfile(ROOT .. path)); f("NSLC", LC) end
 LC.Roster = { Key = function(n) return (n:find("-", 1, true)) and n or (n .. "-R") end, IsAssistant = function(k) return k == "Asst-R" end,
@@ -295,8 +296,20 @@ do
     eq(I.TierSlotOfDrop(nil, nil, 999), nil, "unknown drop without encounter has no slot")
     LC.Season = { tokensBySlot = { LEGS = { 500 } } }
     eq(I.TierSlotOfDrop(nil, nil, 500), "LEGS", "changing season rebuilds token lookup")
-    eq(I.TierSlotOfDrop(nil, nil, 270914), nil, "old season token lookup discarded")
-    LC.Season, C_Item = saved, nil
+    eq(I.TierSlotOfDrop(nil, nil, 270914), nil, "unretained season token lookup discarded")
+
+    local originalNSI = LC.NSI
+    LC.NSI = { IsMidnightSeason3 = function() return true end,
+        EncounterIDsBySeason = { [3] = { 3541 } }, BossNames = { [3541] = "Test boss" } }
+    load("Data/Season.lua")
+    eq(LC.Season.key, "midnight-s3", "season 3 has its own history")
+    eq(LC.PreviousSeason.key, "current", "season 2 retains its history")
+    eq(LC.Season.encounters[3541], "Test boss", "season 3 uses core encounter names")
+    eq(I.TierSlotOfDrop(nil, nil, 281875), "HEAD", "season 3 token")
+    eq(I.TierSlotOfDrop(nil, nil, 270914), "HEAD", "retained season 2 token")
+    eq(I.TierSlotOfDrop(nil, 301), "HEAD", "previous tier remains identifiable")
+    eq(I.IsTier(301), false, "previous tier is excluded from current tier counts")
+    LC.NSI, LC.Season, LC.PreviousSeason, C_Item = originalNSI, saved, nil, nil
 end
 
 -- Bonus roll entries
