@@ -682,7 +682,7 @@ local function Build()
     -- only while a session is open.
     root:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_DISABLED" then
-            print(NSI.UI.Style.AccentCode() .. "NSRT|r " .. Loc("Layout editing was cancelled because combat started."))
+            NSI:Print(Loc("Layout editing was cancelled because combat started."), "warn")
             EditMode.Close(false)
         elseif grid and grid:IsShown() then          -- UI scale / resolution changed
             C_Timer.After(0, LayoutGrid)
@@ -698,7 +698,7 @@ function EditMode.IsActive() return active end
 function EditMode.Open()
     if active then return end
     if InCombatLockdown() then
-        print(NSI.UI.Style.AccentCode() .. "NSRT|r " .. Loc("The layout cannot be edited in combat."))
+        NSI:Print(Loc("The layout cannot be edited in combat."), "warn")
         return
     end
     if not root then Build() end

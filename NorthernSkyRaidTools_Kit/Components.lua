@@ -2188,7 +2188,7 @@ local function ResolveCallback(v)
     if type(v) == "string" then
         local fn, err = loadstring(v)
         if not fn then
-            print("|cFFFF0000NSRT BuildWidgets:|r failed to compile callback:", err)
+            NSI:Print("BuildWidgets: failed to compile callback: " .. tostring(err), "error")
             return nil
         end
         return fn()   -- the string must evaluate to a function

@@ -3,8 +3,9 @@
 --
 --  When a boss dies the loot master sees the Session Setup window. Anything not started is kept
 --  here (saved per character) and shows up again at the next kill or with /ns lc start. An item
---  leaves the queue when a session starts with it, when it is excluded at start, when it is
---  cleared, or when it is older than Queue.TTL (3 hours from the kill).
+--  leaves the queue when a session starts with it, when it is removed (Queue.Remove), when it is
+--  cleared, or when it is older than Queue.TTL (3 hours from the kill). Items left out (unticked) when a
+--  session starts stay queued, ticked again, for the next one.
 --
 --  A transient override list (preview and /ns lc test) is used instead of the saved queue so fake
 --  items never reach saved data. Prune is pure and covered by tools/lc-tests.
@@ -118,25 +119,59 @@ function Queue.SetExcluded(id, value)
     LC.Fire("NSRT_LC_QUEUE_CHANGED")
 end
 
+-- Take one entry out of the queue for good (unlike SetExcluded, which only leaves it out of the next session).
+function Queue.Remove(id)
+    local q = Store()
+    for i, it in ipairs(Queue.Items()) do
+        if it.id == id then
+            table.remove(q.items, i)
+            if #q.items == 0 then q.roster = {} end
+            LC.Fire("NSRT_LC_QUEUE_CHANGED")
+            return true
+        end
+    end
+    return false
+end
+
 function Queue.Clear()
     local q = Store()
     q.items, q.roster = {}, {}
     LC.Fire("NSRT_LC_QUEUE_CHANGED")
 end
 
--- Starting a session: returns the included items and the combined kill roster, and empties the queue.
--- Excluded items are discarded with it.
+-- Starting a session: returns the included items and the combined kill roster. The included items leave the
+-- queue; items that were left out stay for the next session (ticked again). With nothing included, nothing is
+-- taken and the queue is untouched.
 function Queue.Take()
     local q = Store()
-    local items, roster = {}, {}
+    local items, roster, rest = {}, {}, {}
     for _, it in ipairs(Queue.Items()) do
-        if not it.excluded then items[#items + 1] = it end
+        if it.excluded then rest[#rest + 1] = it else items[#items + 1] = it end
     end
+    if #items == 0 then return items, roster end
     for key in pairs(q.roster) do roster[#roster + 1] = key end
     table.sort(roster)
-    q.items, q.roster = {}, {}
+    for _, it in ipairs(rest) do it.excluded = false end
+    q.items = rest
+    if #rest == 0 then q.roster = {} end          -- the roster is kept while items still wait for their session
     LC.Fire("NSRT_LC_QUEUE_CHANGED")
     return items, roster
+end
+
+-- Put items from a failed Take back at the front of the queue, with their kill roster, so the next session picks them up.
+function Queue.Restore(items, roster)
+    if not items or #items == 0 then return end
+    local q = Store()
+    local have = {}
+    for _, it in ipairs(q.items) do have[it.id] = true end
+    local back = {}
+    for _, it in ipairs(items) do
+        if not have[it.id] then back[#back + 1] = it end
+    end
+    for _, it in ipairs(q.items) do back[#back + 1] = it end
+    q.items = back
+    for _, key in ipairs(roster or {}) do q.roster[key] = true end
+    LC.Fire("NSRT_LC_QUEUE_CHANGED")
 end
 
 function Queue.Shutdown() override = nil end

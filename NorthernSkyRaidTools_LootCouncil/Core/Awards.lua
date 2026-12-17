@@ -3,6 +3,7 @@
 --  The ML emits log events; every client records history from the award events it sees.
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Awards = {}
 LC.Awards = Awards
 
@@ -48,8 +49,8 @@ function Awards.Reassign(dropID, winner, reason, why, opts)
     if ok and old ~= winner then
         Awards.AnnounceChange(dropID, old)
         if oldTrade and oldTrade.to then
-            LC.Print(string.format(LC.Loc("%s was already traded to %s. Ask them to trade it on to %s."),
-                Awards.ItemText(dropID), LC.Roster.ShortName(oldTrade.to), LC.Roster.ShortName(winner)))
+            NSI:Print(string.format(LC.Loc("%s was already traded to %s. Ask them to trade it on to %s."),
+                Awards.ItemText(dropID), LC.Roster.ShortName(oldTrade.to), LC.Roster.ShortName(winner)), "warn")
         end
     end
     return ok
@@ -78,7 +79,7 @@ function Awards.AnnounceAward(dropID)
     local line = Awards.Line(dropID)
     if not line then return end
     local text = string.format(LC.Loc("Loot Council: %s"), line)
-    if LC.Preview or (LC.Sim and LC.Sim.loopback) then LC.Print(text) return end
+    if LC.Preview or (LC.Sim and LC.Sim.loopback) then NSI:Print(text) return end
     local rs = LC.Ruleset.Get()
     if rs and rs.chatAnnounce == false then return end
     LC.Comms.Chat(text)
@@ -94,8 +95,8 @@ function Awards.AnnounceChange(dropID, oldWinner)
     local head = string.format(LC.Loc("Loot Council: award changed. %s was awarded to %s, now going to %s."),
         Awards.ItemText(dropID), LC.Roster.ShortName(oldWinner), LC.Roster.ShortName(a.winner))
     if LC.Preview or (LC.Sim and LC.Sim.loopback) then
-        LC.Print(head)
-        LC.Print(line)
+        NSI:Print(head)
+        NSI:Print(line)
         return
     end
     local rs = LC.Ruleset.Get()

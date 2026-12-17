@@ -1105,7 +1105,7 @@ local function BuildEncounterAlertsUI(parentFrame)
 
     local importSelectedBossBtn = CreateLocalizedButton(addOptFrame, "Import Selected Boss Alerts", function()
         if not filterEncID or filterEncID == 0 then
-            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Select a boss first."))
+            NSI:Print(NSI:Loc("Select a boss first."), "warn")
             return
         end
         NSI:ImportReloeReminders(filterEncID, true)
@@ -3746,7 +3746,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                 if fn then
                     fn()(NSI)
                 else
-                    print("|cFFFF0000NSRT Preview error:|r", err)
+                    NSI:Print("Preview error: " .. tostring(err), "error")
                 end
             else
                 preview()

@@ -9,6 +9,7 @@
 --  when you lead. A ruleset carries `active`: false stands participants down.
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local Ruleset = {}
 LC.Ruleset = Ruleset
 
@@ -202,6 +203,11 @@ function Ruleset.Receive(msg, sender)
         local rs = Ruleset.Sanitize(msg.rs)
         local hash = Ruleset.Hash(rs)
         if msg.h and msg.h ~= hash then return end        -- corrupted or hand-edited in transit
+        local cur = Ruleset.current
+        local already = cur and cur.active and cur.leader == sender   -- rulesets are re-sent on every edit: tell once
+        if not already and LC.DB.Settings().joinNotice ~= false then
+            NSI:Print(LC.Loc("You joined a raid using Northern Sky Raid Tools. The loot council is active for this session."))
+        end
         Ruleset.current = { rs = rs, hash = hash, leader = sender, active = true }
     else
         Ruleset.current = { rs = nil, hash = "", leader = sender, active = false }

@@ -82,7 +82,7 @@ end
 function NSI:UniqueAlertID(diffTable, ReloeReminder, internalID)
     local id = internalID
     if ReloeReminder and not id then
-        print("No internalID found for Reloe reminder alert. Aborting")
+        NSI:Print("No internalID found for Reloe reminder alert. Aborting", "error")
         return
     elseif not id then
         repeat id = NSI.EncounterAlerts:GenerateAlertID() until not diffTable[id]

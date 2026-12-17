@@ -2,7 +2,8 @@
 --  Frames/Shell.lua - the one window shell every Loot Council window uses
 --
 --  Built on the kit window (title bar, close button, drag, pixel-perfect). Adds:
---    - X and right-click only HIDE: a hidden window keeps its state and the session keeps running
+--    - the X only HIDES (a hidden window keeps its state and the session keeps running); right-click does nothing.
+--      opts.noCloseButton leaves the X off, for windows that only code may close
 --    - drag anywhere, position remembered per window (settings.framePos[name])
 --    - f.dismissed: true after the user hid it, so refreshes do not pop it back up. Code that wants it
 --      open on purpose calls Shell.Reopen(f); code that hides it for its own reasons calls Shell.Hide(f)
@@ -31,6 +32,7 @@ function Shell.Create(opts)
         name = opts.name, width = opts.width, height = opts.height, title = opts.title,
         minWidth = opts.minWidth, minHeight = opts.minHeight,
         strata = opts.strata or "DIALOG", headerHeight = 28, footerHeight = 1, closeOnEscape = false,
+        closeOnRightClick = false, closeButton = not opts.noCloseButton,
         userScale = function() return LC.DB.Settings().scale or 1 end,
     })
     if f.Footer then f.Footer:Hide() end

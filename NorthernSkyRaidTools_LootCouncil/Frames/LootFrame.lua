@@ -155,7 +155,7 @@ local function OpenNote(row, dropID, pending)
     f.edit:SetText(pendingNotes[dropID] or (mine and mine.note) or "")
     f.send = function()
         local text = strtrim(f.edit:GetText() or "")
-        if pending and text == "" then LC.Print(LC.Loc("A note is required for this response.")) return end
+        if pending and text == "" then NSI:Print(LC.Loc("A note is required for this response."), "warn") return end
         f:Hide()
         if pending then
             Send(dropID, pending.id, text)
@@ -163,7 +163,7 @@ local function OpenNote(row, dropID, pending)
             Send(dropID, mine.response, text ~= "" and text or nil)
         else
             pendingNotes[dropID] = text ~= "" and text or nil
-            if text ~= "" then LC.Print(LC.Loc("Note saved. It is sent with the response you pick.")) end
+            if text ~= "" then NSI:Print(LC.Loc("Note saved. It is sent with the response you pick.")) end
             LootFrame.Refresh()
         end
     end

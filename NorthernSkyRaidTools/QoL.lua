@@ -253,7 +253,7 @@ function NSI:HasLustDebuff()
 end
 
 function NSI:VantusRuneCheck()
-    if self:Restricted() then print("Auras are currently secret so this is unvailable.") return end
+    if self:Restricted() then self:Print("Auras are currently secret so this is unavailable.", "warn") return end
     if not UnitInRaid("player") then return end
     local name = C_Spell.GetSpellInfo(1276691).name
     local prefix = name:match("^([^:]+)") -- get localized name of vantus runes
@@ -283,9 +283,9 @@ function NSI:VantusRuneCheck()
     end
     if text ~= "" then
         text = NSI:Loc("Missing Vantus Runes: ")..text
-        print(text)
+        NSI:Print(text)
     else
-        print(NSI:Loc("Everyone has a Vantus Rune!"))
+        NSI:Print(NSI:Loc("Everyone has a Vantus Rune!"))
     end
 end
 

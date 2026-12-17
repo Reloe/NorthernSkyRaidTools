@@ -298,7 +298,7 @@ local function ShowAuraSoundsImportPopup(onImport)
     dialog:Open("", T("Paste an Aura Sounds export string below and click Import."), function(text, d)
         local success, count = NSI:ImportAuraSoundString(text)
         if success then
-            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(T("Imported %d Aura Sound(s)."), count or 0))
+            NSI:Print(string.format(T("Imported %d Aura Sound(s)."), count or 0))
             if onImport then onImport() end
             return true
         end

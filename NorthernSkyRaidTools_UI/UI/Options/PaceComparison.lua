@@ -36,7 +36,7 @@ local function ShowPaceComparisonImportPopup(onImport)
     dialog:Open("", NSI:Loc("Paste a Pace Comparison export below and click Import."), function(text, d)
         local success, bossCount, thresholdCount = NSI:ImportPaceComparisonString(text)
         if success then
-            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Imported %d Pace Comparison boss(es) with %d threshold(s)."), bossCount, thresholdCount))
+            NSI:Print(string.format(NSI:Loc("Imported %d Pace Comparison boss(es) with %d threshold(s)."), bossCount, thresholdCount))
             if onImport then onImport() end
             return true
         end

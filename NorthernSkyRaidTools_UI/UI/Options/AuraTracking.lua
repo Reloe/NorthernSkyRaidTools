@@ -202,7 +202,7 @@ local function ShowAuraTrackingImportPopup(onImport)
     dialog:Open("", NSI:Loc("Paste an Aura Tracking export string below and click Import."), function(text, d)
         local success, imported = NSI:ImportAuraTrackingString(text)
         if success then
-            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Imported %d Aura Tracking display(s)."), imported or 0))
+            NSI:Print(string.format(NSI:Loc("Imported %d Aura Tracking display(s)."), imported or 0))
             if onImport then onImport() end
             return true
         end
@@ -679,7 +679,7 @@ local function BuildAuraTrackingUI(screen)
                 local sec = section
                 copySub[#copySub + 1] = { type = "button", label = NSI:Loc(sec), fnc = function()
                     NSI:CopyAuraTrackingSection(sk, sec)
-                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), name))
+                    NSI:Print(string.format(NSI:Loc("Copied %s settings from '%s'."), NSI:Loc(sec), name))
                 end }
             end
         end
@@ -694,7 +694,7 @@ local function BuildAuraTrackingUI(screen)
                     -- Jump to the pasted-into entry so the result is visible even
                     -- when it wasn't the one already open in the right panel.
                     SelectEntry(sk)
-                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. string.format(NSI:Loc("Pasted %s settings onto '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
+                    NSI:Print(string.format(NSI:Loc("Pasted %s settings onto '%s'."), NSI:Loc(sec), s.Name or NSI:Loc("Unnamed")))
                 end }
             end
         end
@@ -974,7 +974,7 @@ local function BuildAuraTrackingUI(screen)
             v = strtrim(tostring(v or ""))
             if v == "" then v = "UIParent" end
             if not NSI:IsValidAuraTrackingAnchorFrame(v) then
-                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Anchor frame not found."))
+                NSI:Print(NSI:Loc("Anchor frame not found."), "warn")
                 anchorEntry:SetValue(s.CustomAnchorFrame or "UIParent")
                 return
             end
@@ -993,7 +993,7 @@ local function BuildAuraTrackingUI(screen)
         function(widget, value)
             if not selectedKey then return end
             if not NSI:SetAuraTrackingAttachment(selectedKey, value) then
-                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Invalid Aura Tracking attachment."))
+                NSI:Print(NSI:Loc("Invalid Aura Tracking attachment."), "warn")
                 attachEntry:SetValue(NSI:GetAuraTrackingSettings(selectedKey).AttachTo or "")
                 return
             end
@@ -2161,7 +2161,7 @@ local function BuildAuraTrackingUI(screen)
                 v = strtrim(tostring(v or ""))
                 if v == "" then v = "UIParent" end
                 if not NSI:IsValidAuraTrackingAnchorFrame(v) then
-                    print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. NSI:Loc("Anchor frame not found."))
+                    NSI:Print(NSI:Loc("Anchor frame not found."), "warn")
                     RebuildStatsWidgets()   -- put the previous, valid value back
                     return
                 end

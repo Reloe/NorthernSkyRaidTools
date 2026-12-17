@@ -16,7 +16,7 @@ function PE.Open()
         okText = LC.Loc("Edit"), cancelText = LC.Loc("Cancel"),
         onAccept = function(text)
             local itemID = tonumber(text)
-            if not itemID then LC.Print(LC.Loc("That is not an item ID.")) return end
+            if not itemID then NSI:Print(LC.Loc("That is not an item ID."), "warn") return end
             local list = LC.Priority.ListFor(itemID, nil, nil) or {}
             box = box or C.CreateTextBoxDialog("NSLCPriorityList", LC.Loc("Priority list"), { width = 480, height = 320,
                 okText = LC.Loc("Save"), cancelText = LC.Loc("Cancel") })

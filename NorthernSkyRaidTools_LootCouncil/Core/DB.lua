@@ -10,6 +10,7 @@
 --  Lists (any default table with a [1]) merge and strip whole, never per element.
 -- ============================================================
 local ADDON, LC = ...
+local NSI = LC.NSI
 local DB = {}
 LC.DB = DB
 
@@ -35,6 +36,7 @@ DB.defaults = {
             autoPassGuildOnly = true,-- ...but only in groups that are mostly your guild
             autoPassUnusable = true, -- answer Pass for items your class cannot use: armor, weapon type or main stat, class-locked (your own setting)
             showAutoPassed = true,   -- items answered Pass for you (cannot use) stay listed under "Already voted", so you can change them
+            joinNotice = true,       -- chat message when you are in a raid where the leader runs the loot council
             scale = 1,
             lootFramePos = nil,
             timerWarn = { 60, 30, 10 },  -- minutes
@@ -137,7 +139,7 @@ function DB.Init()
     DB.Merge(sv.chars[DB.charKey], { lead = {}, trades = { owed = {} } })
     if repaired > 0 then
         C_Timer.After(5, function()
-            LC.Print(LC.Loc("Some Loot Council settings were invalid and were reset to their defaults."))
+            NSI:Print(LC.Loc("Some Loot Council settings were invalid and were reset to their defaults."), "warn")
         end)
     end
 end

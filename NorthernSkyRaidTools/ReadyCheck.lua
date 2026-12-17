@@ -51,7 +51,7 @@ function NSI:CheckRaidBuff(text)
         end
         local text = self:Loc("MISSING WEEKLY-STACKING DAMAGE/HEALING RAIDBUFF")
         self.CheckRaidBuffText.Text:SetText("|cFFFF0000"..text.."|r")
-        print("|cFF00FFFFNSRT:|r ".."|cFFFF0000"..text.."|r")
+        self:Print(text, "error")
         self.CheckRaidBuffText:SetSize(self.CheckRaidBuffText.Text:GetStringWidth(), self.CheckRaidBuffText.Text:GetStringHeight())
         self.CheckRaidBuffText:Show()
         if self.CheckRaidBuffHideTimer then

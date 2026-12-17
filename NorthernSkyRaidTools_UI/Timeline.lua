@@ -3392,7 +3392,7 @@ function NSI:ShowReminderDialog(window, absoluteTime, block)
         if not editNote then
             local eid = popup._pendingEncID
             if not eid then
-                print(T("|cffff4444NSRT:|r Select a boss first, or open a note from the Edit Note menu."))
+                NSI:Print(T("|cffff4444NSRT:|r Select a boss first, or open a note from the Edit Note menu."), "warn")
                 return
             end
             editNote = NSI:GetOrCreatePersonalBossNote(eid)

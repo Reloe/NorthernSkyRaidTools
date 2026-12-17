@@ -352,7 +352,7 @@ NSI.InitializeAlerts[encID] = function(self)
         customIcon = 6552, id = 0.1, timers = nil, difficulties = {16},
         pinned = true, BlockCopy = true, enabled = true,
         Preview = [[return function(NSI)
-            print(NSI:Loc("|cFF00FFFFNSRT:|r no preview available for this Alert. You can change Interrupt settings in the Interrupt Display menu."))
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT:|r no preview available for this Alert. You can change Interrupt settings in the Interrupt Display menu."))
         end]],
     }
     self:AddEncounterAlert(data)

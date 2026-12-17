@@ -89,6 +89,16 @@ function NSI:Loc(key)
     return DF.Language.GetText("NorthernSkyRaidTools", key, true) or key
 end
 
+-- The one way to print a system message to chat. level: "info" (default, cyan), "warn" (yellow), "error" (red), "debug" (grey, developer output).
+-- The "NSRT:" prefix takes the level's colour. A prefix already on the message (older localised strings carry
+-- one) is stripped so it never shows twice.
+local PRINT_LEVEL_COLORS = { info = "|cFF00FFFF", warn = "|cFFFFFF00", error = "|cFFFF0000", debug = "|cFF9D9D9D" }
+function NSI:Print(msg, level)
+    msg = tostring(msg)
+    msg = msg:gsub("^|c%x%x%x%x%x%x%x%x[Nn][Ss][Rr][Tt][^|]*|r%s*", "")
+    print((PRINT_LEVEL_COLORS[level] or PRINT_LEVEL_COLORS.info) .. "NSRT:|r " .. msg)
+end
+
 function NSI:LoadUI(showOptions, pendingTabName)
     if self.UILoading then
         return false
@@ -124,9 +134,20 @@ function NSI:LoadUI(showOptions, pendingTabName)
     return self.NSUI and self.NSUI.Initialized == true
 end
 
+function NSI:RunWhenUIReady(action)
+    if self:LoadUI() then
+        action()
+    elseif self.NSUI and self.NSUI.Initializing then
+        self.NSUI.PendingActions = self.NSUI.PendingActions or {}
+        table.insert(self.NSUI.PendingActions, action)
+    else
+        self:ShowUIDisabledMessage()
+    end
+end
+
 function NSI:ShowUIDisabledMessage()
     if C_AddOns.GetAddOnEnableState(self.UIAddonName, UnitGUID("player")) ~= 0 then return end
-    print(self:Loc("|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."))
+    self:Print(self:Loc("|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."), "warn")
 end
 
 function NSI:InitLDB()

@@ -26,7 +26,7 @@ local function FormatBreakTime(seconds)
 end
 
 local function PrintBreak(text)
-    print("|cFF00FFFFNSRT|r "..text)
+    NSI:Print(text)
 end
 
 function NSI:PlayBreakSound()
@@ -78,9 +78,9 @@ function NSI:CreateBreakTimerDisplay()
     F.GearButton:SetScript("OnEnter", function() gearTexture:SetVertexColor(0, 0.8, 0.8, 1) end)
     F.GearButton:SetScript("OnLeave", function() gearTexture:SetVertexColor(0.8, 0.8, 0.8, 1) end)
     F.GearButton:SetScript("OnClick", function()
-        if self:LoadUI() then
-            self:ToggleBreakTimerSettingsWindow(F)
-        end
+        self:RunWhenUIReady(function()
+            if F.GearButton:IsVisible() then self:ToggleBreakTimerSettingsWindow(F) end
+        end)
     end)
     F.GearButton:Hide()
     F:SetScript("OnDragStart", function(frame) frame:StartMoving() end)

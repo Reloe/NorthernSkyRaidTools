@@ -25,6 +25,20 @@ function Compat.GetRollOptions(rollID)
     return canNeed and true or false, canGreed and true or false, canTransmog and true or false
 end
 
+-- True when the item on a Blizzard roll is a toy or a mount. Those are never auto-passed. false when it is
+-- not, or when the item cannot be read.
+function Compat.IsRollToyOrMount(rollID)
+    if not GetLootRollItemLink then return false end
+    local ok, link = pcall(GetLootRollItemLink, rollID)
+    if not ok or type(link) ~= "string" or (issecretvalue and issecretvalue(link)) then return false end
+    local ok2, itemID, _, _, _, _, classID, subClassID = pcall(C_Item.GetItemInfoInstant, link)
+    if not ok2 or not itemID then return false end
+    if classID == Enum.ItemClass.Miscellaneous and subClassID == Enum.ItemMiscellaneousSubclass.Mount then return true end
+    if C_ToyBox and C_ToyBox.GetToyInfo and C_ToyBox.GetToyInfo(itemID) then return true end
+    if C_MountJournal and C_MountJournal.GetMountFromItem and C_MountJournal.GetMountFromItem(itemID) then return true end
+    return false
+end
+
 -- Drops of one encounter, normalised to plain tables. Returns nil when the API is absent.
 function Compat.GetDrops(encounterID)
     if not (C_LootHistory and C_LootHistory.GetSortedDropsForEncounter) then return nil end

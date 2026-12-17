@@ -513,10 +513,10 @@ function Session.RequestClose()
     if not Session.IsOpen() then
         -- a finished test session can still be running its fake group: ending it is the same as /ns lc stop
         if FakeRunning() then LC.Sim.StopAny() return end
-        LC.Print(LC.Loc("No session is open."))
+        NSI:Print(LC.Loc("No session is open."), "warn")
         return
     end
-    if not Session.CanClose() then LC.Print(LC.Loc("Only the loot master can end the session.")) return end
+    if not Session.CanClose() then NSI:Print(LC.Loc("Only the loot master can end the session."), "warn") return end
     local C = LC.EnsureKit() and NSI.UI and NSI.UI.Components
     if C and C.CreateDialog and not LC.Preview then
         -- The dialog is cached by name, so its action is set once; the wording is set again on every open.
@@ -538,7 +538,7 @@ local announced, allDoneGuid
 LC.On("NSRT_LC_SESSION_OPENED", function()
     local st = Session.state
     announced, allDoneGuid = st and st.guid or nil, nil
-    LC.Print(LC.Loc("Loot session started."))
+    NSI:Print(LC.Loc("Loot session started."))
 end)
 LC.On("NSRT_LC_SESSION_UPDATED", function()
     local st = Session.state
@@ -548,7 +548,7 @@ LC.On("NSRT_LC_SESSION_UPDATED", function()
         if not st.awards[id] then return end
     end
     allDoneGuid = st.guid
-    LC.Print(LC.Loc("All items awarded."))
+    NSI:Print(LC.Loc("All items awarded."))
     -- The loot master's client ends the session for everyone a moment later (not in the preview, which stays open to play with).
     if LC.Preview or not Session.CanClose() then return end
     local guid = st.guid
@@ -564,7 +564,7 @@ end)
 LC.On("NSRT_LC_SESSION_CLOSED", function()
     if not announced then return end        -- once per session: Clear fires this again after Close
     announced, allDoneGuid = nil, nil
-    LC.Print(LC.Loc("Loot session ended."))
+    NSI:Print(LC.Loc("Loot session ended."))
 end)
 
 LC.On("NSRT_LC_SESSION_OPENED", function() Session.SendSnapshot() end)

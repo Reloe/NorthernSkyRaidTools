@@ -798,7 +798,7 @@ end
 function NSI:DeleteProfile(name, allowdefault)
     if name == "default" and not allowdefault then return end
     if NSRT.Profiles[name] then
-        print("|cFF00FFFFNSRT:|r deleting profile", name)
+        NSI:Print("deleting profile " .. tostring(name))
         NSRT.Profiles[name] = nil
     end
     for k, profileName in pairs(NSRT.ProfileKeys) do

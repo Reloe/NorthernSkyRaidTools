@@ -1,6 +1,7 @@
 -- Smoke harness: loads the whole logic folder against a universal stub of the WoW API and drives the
 -- slash-command paths. It cannot prove the UI looks right, but it catches nil globals and call errors.
 unpack = unpack or table.unpack
+local failures = 0
 local Dummy = {}
 Dummy.__index = function(t, k) return Dummy.obj end
 Dummy.__call = function() return Dummy.obj end
@@ -9,6 +10,9 @@ Dummy.__concat = function(a, b) return "x" end
 Dummy.obj = setmetatable({}, Dummy)
 Dummy.fn = function() return Dummy.obj end
 local D = Dummy.obj
+D.GetWidth = function() return 800 end
+D.GetHeight = function() return 480 end
+D.GetFrameLevel = function() return 1 end
 local function stub(...) return D end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 tinsert, tremove = table.insert, table.remove
@@ -20,6 +24,12 @@ C_Timer = { After = function(_, f) end, NewTimer = function() return { Cancel = 
 GetServerTime = function() return os.time() end
 GetTime = function() return os.clock() end
 UnitName = function() return "Tester" end
+UnitClass = function() return "Mage", "MAGE", 8 end
+GetNumClasses = function() return 13 end
+C_CreatureInfo = { GetClassInfo = function(id)
+    if id == 8 then return { classID = id, classFile = "MAGE", className = "Mage" } end
+end }
+IsMouseButtonDown = function() return false end
 GetNormalizedRealmName = function() return "Realm" end
 GetRealmName = function() return "Realm" end
 UnitGUID = function() return "Player-1-ABCDEF" end
@@ -33,76 +43,141 @@ UnitExists = function() return false end
 UnitIsConnected = function() return true end
 UnitIsInMyGuild = function() return false end
 InCombatLockdown = function() return false end
-geterrorhandler = function() return function(e) print("ERROR HANDLER:", e) end end
+geterrorhandler = function()
+    return function(e)
+        failures = failures + 1
+        print("ERROR HANDLER:", debug.traceback(tostring(e), 2))
+    end
+end
 issecretvalue = function() return false end
 C_ChatInfo = { InChatMessagingLockdown = function() return false end }
-C_Item = { GetItemInfoInstant = function(id) return id, nil, nil, "INVTYPE_TRINKET" end, GetItemNameByID = function() return "Item" end,
-    GetItemInfo = function() return "Item", "|cff0070dd|Hitem:1|h[Item]|h|r" end, GetDetailedItemLevelInfo = function() return 250 end }
+C_Item = {
+    GetItemInfoInstant = function(item)
+        local id = tonumber(item) or tonumber(item:match("item:(%d+)"))
+        if id then return id, "Armor", "Miscellaneous", "INVTYPE_TRINKET", 0, 4, 0 end
+    end,
+    GetItemNameByID = function() return "Item" end,
+    GetItemInfo = function(item)
+        local source = type(item) == "number" and "item:" .. item or item:match("|H(item:[^|]+)|h") or item
+        return "Item", "|cff0070dd|H" .. source .. "|h[Item]|h|r", 3
+    end,
+    GetDetailedItemLevelInfo = function() return 250 end,
+    IsItemDataCachedByID = function() return true end,
+    DoesItemContainSpec = function() return true end,
+}
+C_TooltipInfo = { GetHyperlink = function() return { lines = { { leftText = "Item" } } } end }
 GetInventoryItemLink = function() return nil end
 Enum = { SendAddonMessageResult = { Success = 0 }, CompressionMethod = { Deflate = 1 }, CompressionLevel = { OptimizeForSize = 1 }, Base64Variant = { StandardUrlSafe = 1 } }
+Enum.ItemClass = { Weapon = 2, Armor = 4 }
+Enum.ItemArmorSubclass = { Cosmetic = 5 }
 C_EncodingUtil = { SerializeCBOR = function(t) return t end, CompressString = function(s) return s end, EncodeBase64 = function(s) return s end,
     DecodeBase64 = function(s) return s end, DecompressString = function(s) return s end, DeserializeCBOR = function(s) return s end }
 LibStub = function() return nil end
 
 local loaded = {}
-C_AddOns = { IsAddOnLoaded = function(n) return loaded[n] or false end, LoadAddOn = function(n) loaded[n] = true return true end,
-    GetAddOnEnableState = function() return 2 end, EnableAddOn = stub, DisableAddOn = stub, SaveAddOns = stub }
-local NSI = { Loc = function(_, k) return k end, FireCallback = function() end, LoadKit = function() return true end, SetUIFont = stub,
-    UI = { Components = setmetatable({ STYLE = { Accent = function() return 0, 1, 1, 1 end, text_color = { 1, 1, 1, 1 } } }, { __index = function() return function() return D end end }), Window = D, Style = D, Pixel = D, Tooltip = D },
+local color = { 1, 1, 1, 1 }
+local style = {
+    Accent = function() return unpack(color) end, PaintAccent = function() end,
+    text_color = color, text_muted = color, text_soft = color, text_danger = color, danger = color, warning = color,
+    surface_panel = color, surface_inset = color, row_stripe_dark = color, row_stripe_light = color,
+    hover_color = color, hover_in = 0.1, hover_out = 0.1,
+}
+local NSI = { Loc = function(_, k) return k end, FireCallback = function() end, SetUIFont = stub,
+    LoadKit = function() loaded.NorthernSkyRaidTools_Kit = true return true end,
+    Print = function() end, IsMidnightSeason3 = function() return false end,
+    UI = { Components = setmetatable({ STYLE = style }, { __index = function() return stub end }),
+        Window = D, Style = style, Pixel = D, Tooltip = D },
     Modules = {} }
 _G.NorthernSkyRaidTools = NSI
 NSRT = { Settings = {} }
 NSAPI = nil
-local LC
-local function loadfolder(dir, tocfile, ...)
-    for line in io.lines(dir .. "/" .. tocfile) do
+local function loadfolder(dir)
+    local private = {}
+    for line in io.lines(dir .. "/" .. dir .. ".toc") do
         line = line:gsub("\r", "")
         if line ~= "" and not line:match("^#") then
             local path = dir .. "/" .. line:gsub("\\", "/")
             local fn, err = loadfile(path)
             if not fn then error(err) end
-            local ok, e = xpcall(function() fn("NorthernSkyRaidTools_LootCouncil", LC) end, debug.traceback)
-            if not ok then print("LOAD ERROR in " .. path .. "\n" .. e) end
+            local ok, e = xpcall(fn, debug.traceback, dir, private)
+            if not ok then
+                failures = failures + 1
+                print("LOAD ERROR in " .. path .. "\n" .. tostring(e))
+            end
         end
     end
+    loaded[dir] = true
 end
-LC = {}
-loadfolder("NorthernSkyRaidTools_LootCouncil", "NorthernSkyRaidTools_LootCouncil.toc")
-LC = NSI.LootCouncil
-assert(LC, "LC not published")
+C_AddOns = {
+    IsAddOnLoaded = function(n) return loaded[n] or false end,
+    LoadAddOn = function(n)
+        if not loaded[n] then loadfolder(n) end
+        return true
+    end,
+    GetAddOnEnableState = function() return 2 end, EnableAddOn = stub, DisableAddOn = stub, SaveAddOns = stub,
+}
+loadfolder("NorthernSkyRaidTools_LootCouncil")
+local LC = assert(NSI.LootCouncil, "LC not published")
 
 local function try(name, f)
+    local before = failures
     local ok, e = xpcall(f, debug.traceback)
-    print((ok and "ok    " or "FAIL  ") .. name .. (ok and "" or ("\n" .. e)))
+    if not ok then
+        failures = failures + 1
+        print("FAIL  " .. name .. "\n" .. tostring(e))
+    elseif failures == before then
+        print("ok    " .. name)
+    else
+        print("FAIL  " .. name .. " (see errors above)")
+    end
 end
 try("DB.Init", LC.DB.Init)
 try("State.Start", LC.State.Start)
-LC.UI.Loaded = false
-loaded.NorthernSkyRaidTools_LootCouncil_UI = nil
-C_AddOns.LoadAddOn = function(n)
-    loaded[n] = true
-    if n:find("_UI$") then loadfolder("NorthernSkyRaidTools_LootCouncil_UI", "NorthernSkyRaidTools_LootCouncil_UI.toc") end
-    return true
-end
-try("Sim.Run #1", LC.Sim.Run)
-print("IsOpen after run (setup shows first, so false):", LC.Session.IsOpen(), "queue:", LC.Queue.Count())
+try("Sim.Run #1", function()
+    assert(not LC.UI.Loaded, "council UI loaded before simulation")
+    LC.Sim.Run()
+    assert(LC.UI.Loaded and LC.Sim.loopback, "simulation failed to load")
+    assert(not LC.Session.IsOpen() and LC.Queue.Count() > 0, "expected setup before session")
+end)
 try("Setup open", LC.Frames.SetupFrame.Open)
-try("Loot.StartSession", function() assert(LC.Loot.StartSession(), "start failed") end)
-print("IsOpen after start:", LC.Session.IsOpen(), "queue:", LC.Queue.Count())
+try("Loot.StartSession", function()
+    local queued = LC.Queue.Count()
+    assert(LC.Loot.StartSession(), "start failed")
+    assert(LC.Session.IsOpen() and #LC.Session.state.order == queued and LC.Queue.Count() == 0, "queued drops missing")
+end)
 try("LootFrame.Refresh", LC.Frames.LootFrame.Refresh)
 try("VotingFrame.Open", LC.UI.VotingFrame.Open)
-try("Sim.Run while running", LC.Sim.Run)
-try("Sim.Run #2", LC.Sim.Run)
-try("Sim.Stop", LC.Sim.Stop)
-print("IsOpen after stop:", LC.Session.IsOpen())
-try("Preview.Run", function() LC.Preview_.Run("") end)
-print("EnsureUI/Loaded:", LC.UI.Loaded)
+for attempt = 1, 2 do
+    try("Sim.Run while running #" .. attempt, function()
+        local session = LC.Session.Get()
+        LC.Sim.Run()
+        assert(LC.Session.IsOpen() and LC.Session.Get() == session and LC.Queue.Count() == 0, "test session replaced")
+    end)
+end
+try("Sim.Stop", function()
+    LC.Sim.Stop()
+    assert(not LC.Sim.loopback and not LC.Session.IsOpen() and not LC.Queue.HasOverride(), "test still active")
+end)
+try("Preview.Run", function()
+    LC.Preview_.Run("")
+    assert(LC.UI.Loaded and LC.Preview and LC.Session.IsOpen(), "preview failed to open")
+end)
 for _, sub in ipairs({ "setup", "loot", "trades", "history", "responses", "lead", "council" }) do try("Preview " .. sub, function() LC.Preview_.Run(sub) end) end
-try("Preview stop", function() LC.Preview_.Run("stop") end)
+try("Preview stop", function()
+    LC.Preview_.Run("stop")
+    assert(not LC.Preview and not LC.Session.IsOpen() and not LC.Queue.HasOverride(), "preview still active")
+end)
 try("status", LC.Sim.Status)
 try("Trade.Report", LC.Trade.Report)
 try("stopany idle", LC.Sim.StopAny)
 try("Sim.Run again", LC.Sim.Run)
-try("close (ml)", LC.Session.RequestClose)
+try("close test during setup", function()
+    assert(LC.Sim.loopback and not LC.Session.IsOpen(), "expected setup")
+    LC.Session.RequestClose()
+    assert(not LC.Sim.loopback and not LC.Queue.HasOverride(), "setup still active")
+end)
 try("status after close", LC.Sim.Status)
 try("stopany", LC.Sim.StopAny)
+
+print(string.format("%d smoke failures", failures))
+os.exit(failures == 0 and 0 or 1)

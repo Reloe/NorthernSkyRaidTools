@@ -267,7 +267,7 @@ local function BuildGeneralOptions()
                     local name = self:GetText()
                     if name and name ~= "" then
                         NSI:CreateProfile(name)
-                        print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Created and switched to profile '|cFFFFFFFF%s|r'."), name))
+                        NSI:Print(format(NSI:Loc("Created and switched to profile '|cFFFFFFFF%s|r'."), name))
                     end
                 end,
             },
@@ -285,7 +285,7 @@ local function BuildGeneralOptions()
                         value = name,
                         onclick = function()
                             NSI:LoadProfile(name)
-                            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Loaded profile '|cFFFFFFFF%s|r'."), name))
+                            NSI:Print(format(NSI:Loc("Loaded profile '|cFFFFFFFF%s|r'."), name))
                         end,
                     })
                 end
@@ -307,7 +307,7 @@ local function BuildGeneralOptions()
                             value = name,
                             onclick = function()
                                 NSI:CopyFromProfile(name)
-                                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Copied profile '|cFFFFFFFF%s|r' into '|cFFFFFFFF%s|r'."), name, NSRT.CurrentProfile))
+                                NSI:Print(format(NSI:Loc("Copied profile '|cFFFFFFFF%s|r' into '|cFFFFFFFF%s|r'."), name, NSRT.CurrentProfile))
                             end,
                         })
                     end
@@ -329,7 +329,7 @@ local function BuildGeneralOptions()
                         value = name,
                         onclick = function()
                             NSI:ResetProfile(name)
-                            print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Reset profile '|cFFFFFFFF%s|r'."), name))
+                            NSI:Print(format(NSI:Loc("Reset profile '|cFFFFFFFF%s|r'."), name))
                         end,
                     })
                 end
@@ -351,7 +351,7 @@ local function BuildGeneralOptions()
                             value = name,
                             onclick = function()
                                 NSI:DeleteProfile(name)
-                                print(NSI.UI.Style.AccentCode() .. "NSRT:|r " .. format(NSI:Loc("Deleted profile '|cFFFFFFFF%s|r'."), name))
+                                NSI:Print(format(NSI:Loc("Deleted profile '|cFFFFFFFF%s|r'."), name))
                             end,
                         })
                     end
