@@ -28,8 +28,11 @@ end
 function Shell.Create(opts)
     local Window = NSI.UI and NSI.UI.Window
     if not Window then return nil end
+    -- The kit window swaps the default cyan code for the current accent and follows later changes.
+    local title = opts.title
+    if title and title ~= "" then title = "|cFF00FFFFNorthern Sky|r " .. title end
     local f = Window.Create({
-        name = opts.name, width = opts.width, height = opts.height, title = opts.title,
+        name = opts.name, width = opts.width, height = opts.height, title = title,
         minWidth = opts.minWidth, minHeight = opts.minHeight,
         strata = opts.strata or "DIALOG", headerHeight = 28, footerHeight = 1, closeOnEscape = false,
         closeOnRightClick = false, closeButton = not opts.noCloseButton,

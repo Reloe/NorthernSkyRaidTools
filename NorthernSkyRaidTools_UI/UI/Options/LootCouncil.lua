@@ -191,7 +191,7 @@ local function BuildOptions()
         min = 0, max = 300, step = 5,
     })
     add({
-        type = "textentry", name = "Backup roller (name)", desc = "Rolls for items the raid leader cannot. Character name or nickname. Leave empty for the first assistant. Press Enter to apply.",
+        type = "textentry", name = "Backup roller (name)", desc = "Rolls on items alongside the raid leader, in case the raid leader cannot. Character name or nickname. Leave empty for no backup roller. Press Enter to apply.",
         get = function() local r = Ruleset(); return r and r.backupName or "" end,
         set = function(_, _, value) local r = Ruleset(); if r then r.backupName = value or ""; Changed() end end,
     })

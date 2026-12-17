@@ -2,7 +2,7 @@
 --  Core/Loot.lua - drop detection, rolls, holder tracking (R-1, R-2, CH-3, T-1, D-5)
 --
 --  Collection model (D-5): participants auto-pass the Blizzard rolls; the loot master and the
---  backup roller roll. Items that land on someone else are traded by their holder to the
+--  backup roller (only if one is named in the ruleset) roll. Items that land on someone else are traded by their holder to the
 --  winner. This file calls RollOnLoot; it never clicks or hides Blizzard's roll frames.
 --
 --  Why a backup roller: if the only roller is absent, disconnected or loot-locked and everyone

@@ -18,7 +18,7 @@ local type, tostring, tonumber, pairs, ipairs = type, tostring, tonumber, pairs,
 -- Response ids, reason ids and sharing modes are permanent once released (PRD 5.4 rule 8).
 Ruleset.defaults = {
     announce = true,            -- one raid chat line when the loot council is turned on
-    backupName = "",            -- "" = first assistant. The loot master is always the raid leader.
+    backupName = "",            -- "" = no backup roller. The loot master is always the raid leader.
     council = { assistants = true, minRank = -1, names = {} },   -- the leader is always on the council
     responses = {
         { id = "bis",     text = "BiS",           color = "best" },
@@ -237,18 +237,11 @@ function Ruleset.BackupKey()
     local cur = Ruleset.current
     if not (cur and cur.active) then return nil end
     local name = cur.rs.backupName
-    if name and name ~= "" then
-        for key in pairs(LC.Roster.All()) do
-            if key ~= Ruleset.MLKey() and Ruleset.NameMatches(name, key) then return key end
-        end
+    if not name or name == "" then return nil end
+    for key in pairs(LC.Roster.All()) do
+        if key ~= Ruleset.MLKey() and Ruleset.NameMatches(name, key) then return key end
     end
-    local best, bestIndex
-    for key, m in pairs(LC.Roster.All()) do
-        if m.rank == 1 and key ~= Ruleset.MLKey() and (not bestIndex or m.index < bestIndex) then
-            best, bestIndex = key, m.index
-        end
-    end
-    return best
+    return nil
 end
 
 function Ruleset.IsBackup(key) return key ~= nil and key == Ruleset.BackupKey() end
