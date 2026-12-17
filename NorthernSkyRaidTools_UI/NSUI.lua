@@ -608,7 +608,8 @@ function NSUI:Init()
     C_Timer.After(0, function()
         if not self.Initialized then return end
         NSUI:SetScale(NSRT.NSUI.scale)
-        SelectTab(tabSystem.CurrentName or "General")
+        SelectTab(self.PendingTabName or tabSystem.CurrentName or "General")
+        self.PendingTabName = nil
         self.Initializing = false
         if self.PendingShow then
             self.PendingShow = false
@@ -624,6 +625,11 @@ function NSUI:Init()
         if pendingProfileImport then
             NSI.PendingProfileImport = nil
             self.import_string_popup:ImportProfileFromAPI(pendingProfileImport.string, pendingProfileImport.profileKey)
+        end
+        local actions = self.PendingActions
+        if actions then
+            self.PendingActions = nil
+            for index, action in ipairs(actions) do action() end
         end
     end)
     end)

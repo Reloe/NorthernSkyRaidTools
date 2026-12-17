@@ -591,9 +591,9 @@ function NSI:CreatePaceComparisonFrame()
         gearTexture:SetVertexColor(0.8, 0.8, 0.8, 1)
     end)
     frame.GearButton:SetScript("OnClick", function()
-        if NSI:LoadUI() then
-            NSI:TogglePaceComparisonSettingsWindow(frame)
-        end
+        NSI:RunWhenUIReady(function()
+            if frame.GearButton:IsVisible() then NSI:TogglePaceComparisonSettingsWindow(frame) end
+        end)
     end)
     frame.GearButton:Hide()
     frame:Hide()
