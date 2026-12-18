@@ -1300,7 +1300,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
 
     RefreshDisplay()
 
-    local obj = {frame = container, label = lbl, dropBtn = dropBtn}
+    local obj = {frame = container, label = lbl, dropBtn = dropBtn, valueText = valText}
 
     function obj:Refresh()     RefreshDisplay()              end
     function obj:Close()       Close()                       end

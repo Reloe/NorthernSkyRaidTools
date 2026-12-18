@@ -964,21 +964,23 @@ local function BuildAuraSoundsUI(parent)
     columnHeaders:SetSize(760, 18)
     columnHeaders:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 0, -56)
     local function AddColumnHeader(text, x, width)
-        local header = CreateLabel(columnHeaders, T(text), 10)
+        local header = CreateLabel(columnHeaders, T(text), 12)
         header:SetPoint("LEFT", columnHeaders, "LEFT", x, 0)
         header:SetWidth(width)
+        header:SetWordWrap(false)
         NSI.UI.Style.PaintAccent(header, "SetTextColor", 1)
         return header
     end
-    AddColumnHeader("Spell Name", 28, 175)
-    AddColumnHeader("SpellID", 201, 58)
-    AddColumnHeader("Edit State", 264, 50)
-    AddColumnHeader("UnitID", 321, 60)
-    AddColumnHeader("Event Type", 380, 92)
-    AddColumnHeader("Sound", 470, 130)
-    AddColumnHeader("Throttle", 600, 60)
+    AddColumnHeader("Spell Name", 34, 175)
+    AddColumnHeader("SpellID", 214, 64)
+    AddColumnHeader("Edit State", 283, 62)
+    AddColumnHeader("UnitID", 350, 68)
+    AddColumnHeader("Event Type", 417, 104)
+    AddColumnHeader("Sound", 520, 140)
+    AddColumnHeader("Throttle", 659, 60)
 
-    local ROW_HEIGHT = 20
+    local ROW_HEIGHT = 28
+    local controlHeight = 24
     local auraRows = {}
 
     local scrollbox = NSI.UI.Components.CreateScrollBox(rightPanel, 760, 340)
@@ -995,7 +997,7 @@ local function BuildAuraSoundsUI(parent)
         row:SetBackdrop({ bgFile = [[Interface\Buttons\WHITE8x8]] })   -- colour set per row (striping) on refresh
 
         row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(18, 18)
+        row.icon:SetSize(24, 24)
         row.icon:SetPoint("LEFT", row, "LEFT", 5, 0)
         row.icon:SetTexCoord(0.025, 0.975, 0.025, 0.975)
         row.icon:SetScript("OnEnter", function(self)
@@ -1003,17 +1005,18 @@ local function BuildAuraSoundsUI(parent)
         end)
         row.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-        row.name = CreateLabel(row, "", 11)
+        row.name = CreateLabel(row, "", 14)
         row.name:SetPoint("LEFT", row.icon, "RIGHT", 5, 0)
         row.name:SetWidth(175)
+        row.name:SetWordWrap(false)
 
-        row.spellIDText = CreateLabel(row, "", 11)
-        row.spellIDText:SetPoint("LEFT", row.name, "RIGHT", -2, 0)
-        row.spellIDText:SetWidth(58)
+        row.spellIDText = CreateLabel(row, "", 13)
+        row.spellIDText:SetPoint("LEFT", row.name, "RIGHT", 5, 0)
+        row.spellIDText:SetWidth(64)
 
-        row.defaultText = CreateLabel(row, "", 11)
+        row.defaultText = CreateLabel(row, "", 13)
         row.defaultText:SetPoint("LEFT", row.spellIDText, "RIGHT", 5, 0)
-        row.defaultText:SetWidth(50)
+        row.defaultText:SetWidth(62)
 
         row.unitEntry = NSI.UI.Components.CreateTextEntry(row, nil, function()
             return row.entry and row.entry.unit or "player"
@@ -1028,8 +1031,9 @@ local function BuildAuraSoundsUI(parent)
             local sound = entry.deleted and nil or entry.sound
             NSI:SaveAuraSound(entry.key, entry.spellID, sound, screen.categoryType, screen.categoryKey, entry.unit, entry.eventType, entry.throttleSeconds)
             RefreshAuraScrollbox()
-        end, 60, 20)
+        end, 68, controlHeight)
         row.unitEntry:SetPoint("LEFT", row.defaultText, "RIGHT", 5, 0)
+        NSI:SetUIFont(row.unitEntry.editBox, 13)
 
         row.eventDropdown = NSI.UI.Components.CreateDropdown(row, nil, function()
             local items = BuildAuraSoundEventDropdown()
@@ -1048,8 +1052,9 @@ local function BuildAuraSoundsUI(parent)
             return items
         end, function()
             return GetAuraSoundEventLabel(row.entry and row.entry.eventType)
-        end, 92, 20)
+        end, 104, controlHeight)
         row.eventDropdown:SetPoint("LEFT", row.unitEntry.frame, "RIGHT", -1, 0)
+        NSI:SetUIFont(row.eventDropdown.valueText, 13)
 
         row.soundDropdown = NSI.UI.Components.CreateDropdown(row, nil, function()
             local items = BuildAuraSoundDropdown()
@@ -1067,8 +1072,9 @@ local function BuildAuraSoundsUI(parent)
             return items
         end, function()
             return GetSoundDisplayLabel(row.entry and not row.entry.deleted and row.entry.sound or nil)
-        end, 130, 20, nil, nil, nil, nil, true)
+        end, 140, controlHeight, nil, nil, nil, nil, true)
         row.soundDropdown:SetPoint("LEFT", row.eventDropdown.frame, "RIGHT", -1, 0)
+        NSI:SetUIFont(row.soundDropdown.valueText, 13)
 
         row.throttleEntry = NSI.UI.Components.CreateTextEntry(row, nil, function()
             return row.entry and row.entry.throttleSeconds or 1
@@ -1085,11 +1091,12 @@ local function BuildAuraSoundsUI(parent)
             local sound = entry.deleted and nil or entry.sound
             NSI:SaveAuraSound(entry.key, entry.spellID, sound, screen.categoryType, screen.categoryKey, entry.unit, entry.eventType, throttleSeconds)
             RefreshAuraScrollbox()
-        end, 60, 20)
+        end, 60, controlHeight)
         row.throttleEntry:SetPoint("LEFT", row.soundDropdown.frame, "RIGHT", -1, 0)
+        NSI:SetUIFont(row.throttleEntry.editBox, 13)
 
         row.deleteButton = CreateFrame("Button", nil, row)
-        row.deleteButton:SetSize(16, 16)
+        row.deleteButton:SetSize(20, 20)
         row.deleteButton:SetPoint("RIGHT", row, "RIGHT", -6, 0)
         row.deleteButton:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
         row.deleteButton:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\trash-2.png]])
@@ -1107,7 +1114,7 @@ local function BuildAuraSoundsUI(parent)
         row.deleteButton:SetScript("OnLeave", NSI.UI.Tooltip.Hide)
 
         row.resetButton = CreateFrame("Button", nil, row)
-        row.resetButton:SetSize(16, 16)
+        row.resetButton:SetSize(20, 20)
         row.resetButton:SetPoint("RIGHT", row.deleteButton, "LEFT", -8, 0)
         row.resetButton:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\rotate-ccw.png]])
         row.resetButton:SetHighlightTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\rotate-ccw.png]])

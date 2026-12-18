@@ -303,7 +303,7 @@ local function BuildOptions()
             local s = Settings()
             if s then s.scale = value; local lc = LC(); if lc then lc.Fire("NSRT_LC_SCALE_CHANGED", value) end end
         end,
-        min = 0.6, max = 1.6, step = 0.05,
+        min = 0.6, max = 2, step = 0.05,
     })
     return O
 end

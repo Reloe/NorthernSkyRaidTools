@@ -181,7 +181,7 @@ function Window.Create(opts)
                 config.scale = value
                 self:SetScale(value)
             end,
-            SCALE_W, 22, 0.6, 1.6, 0.05, name .. "ScaleSlider", nil, false, nil, nil, 44)
+            SCALE_W, 22, 0.6, 2, 0.05, name .. "ScaleSlider", nil, false, nil, nil, 44)
         slider:SetLocaleKey("Scale")
         slider.frame:SetPoint("LEFT", titleBar, "LEFT", 8, 0)
         self.ScaleControl = slider
