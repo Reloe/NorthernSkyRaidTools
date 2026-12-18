@@ -7,26 +7,94 @@
 --    - an item with a stated difficulty never matches a bag item of another difficulty;
 --    - a failed placement leaves the queue entry in place and says so;
 --    - the 4-hour window is read from the bag tooltip, expired items are flagged, not offered.
+--  The queue is saved per character (char.trades), so it survives /reload. Entries the player removed are
+--  remembered in `dismissed`, so the award they came from does not put them back.
 -- ============================================================
 local ADDON, LC = ...
 local NSI = LC.NSI
 local Trade = {}
 LC.Trade = Trade
 
-Trade.queue = {}       -- { key, itemID, difficulty, player, dropID, state = "waiting"|"placed"|"done"|"failed" }
+Trade.queue = {}       -- { key, itemID, difficulty, player, winner, dropID, added, state = "waiting"|"placed"|"done"|"failed" }
+Trade.dismissed = {}   -- [dropID] = winner: removed by hand, do not queue again for that winner
+Trade.expected = {}    -- [dropID] = award the loot master is waiting to be handed (looters do not trade direct)
+Trade.TTL = 4 * 3600   -- saved entries older than this can no longer be traded
+local stash            -- the saved tables while a test or the preview uses throw-away ones
 local open = false
 local partner
 
 local function Items() return LC.Items end
 
 -- item: the dropped item's item string (carries the bonus IDs) when known; used to pick the right bag copy.
-function Trade.Add(itemID, difficulty, player, dropID, item)
-    Trade.queue[#Trade.queue + 1] = { itemID = itemID, difficulty = difficulty, player = player,
-        key = Items().TradeKey(itemID, difficulty), dropID = dropID, item = item, state = "waiting" }
+-- winner: who the item was awarded to, when `player` is only the one to hand it to (the loot master).
+function Trade.Add(itemID, difficulty, player, dropID, item, winner)
+    Trade.queue[#Trade.queue + 1] = { itemID = itemID, difficulty = difficulty, player = player, winner = winner or player,
+        key = Items().TradeKey(itemID, difficulty), dropID = dropID, item = item, state = "waiting", added = GetServerTime() }
     LC.Fire("NSRT_LC_TRADES_CHANGED")
 end
 
-function Trade.Clear() wipe(Trade.queue); LC.Fire("NSRT_LC_TRADES_CHANGED") end
+local function Dismiss(q)
+    if q.dropID then Trade.dismissed[q.dropID] = q.winner or q.player end
+end
+
+function Trade.Clear()
+    for _, q in ipairs(Trade.queue) do Dismiss(q) end
+    wipe(Trade.queue)
+    wipe(Trade.expected)
+    LC.Fire("NSRT_LC_TRADES_CHANGED")
+end
+
+function Trade.Remove(entry)
+    for i, q in ipairs(Trade.queue) do
+        if q == entry then
+            Dismiss(q)
+            table.remove(Trade.queue, i)
+            LC.Fire("NSRT_LC_TRADES_CHANGED")
+            return true
+        end
+    end
+    return false
+end
+
+-- Point the queue at the saved tables (login, /reload, module switched back on).
+function Trade.Load()
+    local store = LC.DB.Char().trades
+    store.queue = type(store.queue) == "table" and store.queue or {}
+    store.dismissed = type(store.dismissed) == "table" and store.dismissed or {}
+    store.expected = type(store.expected) == "table" and store.expected or {}
+    local now = GetServerTime()
+    for i = #store.queue, 1, -1 do
+        local q = store.queue[i]
+        if now - (q.added or 0) > Trade.TTL then
+            if q.dropID then store.dismissed[q.dropID] = q.winner or q.player end
+            table.remove(store.queue, i)
+        elseif q.state == "placed" then
+            q.state, q.slot, q.from = "waiting", nil, nil
+        end
+    end
+    -- Drop ids carry the kill time: forget the ones far too old to matter.
+    for _, map in ipairs({ store.dismissed, store.expected }) do
+        for id in pairs(map) do
+            local p = Items().ParseDropID(id)
+            if p and now - p.killTime > 86400 then map[id] = nil end
+        end
+    end
+    stash = nil
+    Trade.queue, Trade.dismissed, Trade.expected = store.queue, store.dismissed, store.expected
+    LC.Fire("NSRT_LC_TRADES_CHANGED")
+end
+
+-- A test or the preview must never touch the saved queue.
+function Trade.SetOverride(on)
+    if on and not stash then
+        stash = { Trade.queue, Trade.dismissed, Trade.expected }
+        Trade.queue, Trade.dismissed, Trade.expected = {}, {}, {}
+    elseif not on and stash then
+        Trade.queue, Trade.dismissed, Trade.expected = stash[1], stash[2], stash[3]
+        stash = nil
+    end
+    LC.Fire("NSRT_LC_TRADES_CHANGED")
+end
 
 -- Import a trade string. Returns number added, errors.
 function Trade.Import(text)
@@ -36,7 +104,16 @@ function Trade.Import(text)
     return #entries, errors
 end
 
--- Awards I hold the item for become queue entries automatically.
+-- Open the Trades window because something new has to be traded.
+local function PopUp()
+    LC.Restrict.RunOrDefer("lc.trades", function()
+        if LC.dead or LC.Preview or (LC.Sim and LC.Sim.loopback) then return end
+        if LC.EnsureUI() and LC.UI.TradesFrame then LC.UI.TradesFrame.Open() end
+    end)
+end
+
+-- Awards I hold the item for become queue entries automatically. They are traded to the winner, or, when the
+-- ruleset says looters do not trade direct, to the loot master, who then trades them on.
 function Trade.Refresh()
     local state = LC.Session.state
     if not state then return end
@@ -44,6 +121,12 @@ function Trade.Refresh()
     -- Queue entries of this session follow their award: a reassignment redirects the trade to the new winner; an
     -- undo, or an award to me, removes it. Entries already in the trade window or done are left alone.
     local changed = false
+    local rs = LC.Ruleset.Get()
+    local ml = state.ml
+    local viaML = rs ~= nil and rs.directTrade == false and ml ~= nil and ml ~= me
+    for id in pairs(Trade.dismissed) do
+        if state.drops[id] and not state.awards[id] then Trade.dismissed[id] = nil end     -- undone: a new award counts
+    end
     for i = #Trade.queue, 1, -1 do
         local q = Trade.queue[i]
         if q.dropID and state.drops[q.dropID] and q.state ~= "done" and q.state ~= "placed" then
@@ -51,21 +134,44 @@ function Trade.Refresh()
             if not a or a.winner == me or (d.moved and d.holder ~= me) then
                 table.remove(Trade.queue, i)
                 changed = true
-            elseif a.winner ~= q.player then
-                q.player, q.state = a.winner, "waiting"
-                changed = true
+            elseif rs then
+                local target = viaML and ml or a.winner
+                if target ~= q.player then q.player, q.state, changed = target, "waiting", true end
+                q.winner = a.winner
             end
         end
     end
     if changed then LC.Fire("NSRT_LC_TRADES_CHANGED") end
-    local have = {}
+    if not rs then return end       -- who to trade to is the ruleset's call: wait until it has arrived
+    -- Loot master, looters not trading direct: remember what is still to be handed to me. The next session
+    -- replaces this one, and the item must still be recognised when it arrives.
+    if rs.directTrade == false and ml == me then
+        for id, d in pairs(state.drops) do
+            local a = state.awards[id]
+            if a and not a.delivered and d.holder and d.holder ~= me and a.winner ~= d.holder then
+                Trade.expected[id] = { id = id, itemID = d.itemID, difficulty = d.difficulty, item = d.item,
+                    holder = d.holder, winner = a.winner }
+            else
+                Trade.expected[id] = nil
+            end
+        end
+    end
+    local have, added = {}, false
     for _, q in ipairs(Trade.queue) do if q.dropID then have[q.dropID] = true end end
     for id, a in pairs(state.awards) do
         local d = state.drops[id]
-        if d and d.holder == me and not have[id] and not a.delivered and a.winner ~= me then
-            Trade.Add(d.itemID, d.difficulty, a.winner, id, d.item)
+        if d and d.holder == me and not have[id] and not a.delivered and a.winner ~= me and Trade.dismissed[id] ~= a.winner then
+            local target = viaML and ml or a.winner
+            Trade.Add(d.itemID, d.difficulty, target, id, d.item, a.winner)
+            if ml ~= me then
+                NSI:Print(string.format(LC.Loc("%s was awarded to %s. Trade it to %s."), LC.Awards.ItemText(id),
+                    LC.Roster.ShortName(a.winner), LC.Roster.ShortName(target)))
+            end
+            added = true
         end
     end
+    -- A looter is asked straight away. The loot master has the council window while the session runs.
+    if added and (ml ~= me or state.closed) then PopUp() end
 end
 
 -- ---- opening a trade from the Trades window ---------------------------------------------------------
@@ -198,7 +304,7 @@ end
 -- ---- items traded to the loot master ----------------------------------------------------------------
 -- The best entry of `list` that an item received from `from` can be: same item and difficulty, not already mine and
 -- not already delivered. Prefers the copy `from` is known to hold, then one that still has to go to someone else.
-local function BestIncoming(list, awards, link, from, me, skip)
+local function BestIncoming(list, awards, link, from, me, skip, fromOnly)
     local want = Items().Decode(link)
     if not want then return nil end
     local diff = Items().ContextToDifficulty[want.context]
@@ -206,6 +312,7 @@ local function BestIncoming(list, awards, link, from, me, skip)
     for _, d in ipairs(list) do
         local a = awards and awards[d.id]
         if not skip[d.id] and d.itemID == want.itemID and d.holder ~= me and not (a and a.delivered)
+            and (not fromOnly or d.holder == from)
             and (not diff or not d.difficulty or d.difficulty == diff) then
             local score = Items().BonusScore(link, d.item)
                 + (d.holder == from and 10 or 0) + ((not a or a.winner ~= from) and 5 or 0)
@@ -226,10 +333,21 @@ function Trade.Receive(links, from)
         for _, id in ipairs(state.order) do drops[#drops + 1] = state.drops[id] end
     end
     local queued = LC.Ruleset.IAmML() and LC.Queue.Items() or {}
+    local expected = {}
+    for id, e in pairs(Trade.expected) do
+        if not (state and state.drops[id]) then expected[#expected + 1] = e end     -- from a session that has been replaced
+    end
     local skip, queueChanged = {}, false
     for _, link in ipairs(links) do
-        local d = BestIncoming(drops, state and state.awards, link, from, me, skip)
-        if d then
+        local d = BestIncoming(drops, state and state.awards, link, from, me, skip, true)
+        local old = not d and BestIncoming(expected, nil, link, from, me, skip, true)
+        if not (d or old) then d = BestIncoming(drops, state and state.awards, link, from, me, skip) end
+        if old then
+            skip[old.id] = true
+            Trade.expected[old.id] = nil
+            Trade.Add(old.itemID, old.difficulty, old.winner, old.id, old.item, old.winner)
+            d = old
+        elseif d then
             skip[d.id] = true
             LC.Session.Emit({ t = "holder", id = d.id, holder = me, from = from, moved = true,
                 expires = d.expires or ((d.kill or 0) + 4 * 3600) })
@@ -247,6 +365,9 @@ function Trade.Receive(links, from)
         end
     end
     if queueChanged then LC.Fire("NSRT_LC_QUEUE_CHANGED") end
+    for _, q in ipairs(Trade.queue) do
+        if q.state == "waiting" and state and state.closed then PopUp() break end
+    end
 end
 
 -- An awarded drop was delivered: record who received it, who traded it, when and the exact item that left,
@@ -254,9 +375,17 @@ end
 function Trade.Complete(dropID, to, link)
     local state = LC.Session.state
     local a = state and state.awards[dropID]
-    if not a then return false end
     local dec = link and Items().Decode(link)
     local tr = { to = to, by = LC.Roster.MyKey(), at = GetServerTime(), item = dec and dec.itemString or nil }
+    if not a then
+        -- An award from an earlier session: only its history entry is left to update.
+        local e = LC.History.Get(dropID)
+        if e then
+            e.trade, e.upd = tr, tr.at
+            LC.Fire("NSRT_LC_HISTORY_CHANGED")
+        end
+        return false
+    end
     LC.Session.RecordTrade(state, dropID, tr)
     LC.Comms.Send("TRADE_DONE", { id = dropID, to = to, at = tr.at, item = tr.item }, "RAID")
     LC.History.Record()
@@ -343,7 +472,8 @@ local function OnTradeClosed()
                     -- A queue entry made by hand (import) has no drop: find the awarded drop it delivered, so the
                     -- history records the trade too.
                     if not q.dropID and sent and LC.Session.state then q.dropID = Trade.MatchDrop(sent, q.player) end
-                    if q.dropID and LC.Session.state then
+                    -- Handing it to the loot master to pass on is not the delivery.
+                    if q.dropID and LC.Session.state and (q.winner or q.player) == q.player then
                         Trade.Complete(q.dropID, q.player, sent)
                     end
                 end
@@ -425,7 +555,8 @@ end
 
 function Trade.Shutdown()
     LC.Events.ClearGroup("trade")
-    wipe(Trade.queue)
+    stash = nil
+    Trade.queue, Trade.dismissed, Trade.expected = {}, {}, {}      -- the saved copies stay on disk
     open, partner, bothAccepted = false, nil, false
     wipe(offered); wipe(incoming); wipe(bagsBefore)
 end

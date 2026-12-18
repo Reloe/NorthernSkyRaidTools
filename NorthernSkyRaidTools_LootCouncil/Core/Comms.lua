@@ -36,10 +36,11 @@ local ALLOWED = {
     RESPONSE     = function() return true end,
     BONUS        = function() return true end,           -- one bonus roll result from its owner; checked in BonusRoll.Receive
     SNAPSHOT     = function() return true end,           -- own gear at session open; checked in Session.AddSnapshot
-    VOTE         = function(s) return LC.Ruleset.IsCouncil(s) end,
+    VOTE         = function(s) return LC.Ruleset.CanVote(s) end,
     AWARD        = function(s) return LC.Ruleset.IsML(s) end,
     AWARD_UNDO   = function(s) return LC.Ruleset.IsML(s) end,
     AWARD_EDIT   = function(s) return LC.Ruleset.IsML(s) end,
+    REDO         = function(s) return LC.Ruleset.IsML(s) end,
     HOLDER       = function() return true end,           -- the holder reports their own; checked in Loot
     TRADE_DONE   = function() return true end,
     SYNC_REQ     = function() return true end,
@@ -52,7 +53,7 @@ local ALLOWED = {
 }
 
 local LOG_TYPE = { open = "SESSION_OPEN", holder = "HOLDER", award = "AWARD", undo = "AWARD_UNDO",
-    edit = "AWARD_EDIT", authority = "AUTH_CLAIM", close = "SESSION_CLOSE" }
+    edit = "AWARD_EDIT", redo = "REDO", authority = "AUTH_CLAIM", close = "SESSION_CLOSE" }
 local LOG_FROM_TYPE = {}
 for k, v in pairs(LOG_TYPE) do LOG_FROM_TYPE[v] = k end
 

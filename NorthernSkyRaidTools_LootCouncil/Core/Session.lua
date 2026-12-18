@@ -3,7 +3,7 @@
 --
 --  The session is a log (PRD 5.4 rule 2). Two kinds of events:
 --    ordered log events, numbered by the loot master (rev 1, 2, 3...):
---        open, holder, award, undo, edit, authority, close
+--        open, holder, award, undo, redo, edit, authority, close
 --    free events, last-write-wins per key with a sender sequence:
 --        response (per drop and candidate), vote (per drop and voter)
 --  Responses and votes are not sequenced by the ML: they would be 100+ messages through
@@ -105,6 +105,26 @@ function Session.Apply(state, ev)
             state.awards[ev.id] = nil
             state.drops[ev.id].state = "open"
         end
+    elseif t == "redo" then
+        -- Start the item over: no award, no responses, no votes, and a fresh response timer. The round number
+        -- marks answers given before the redo, so a late or resynced one cannot come back.
+        local d = state.drops[ev.id]
+        if d then
+            local a = state.awards[ev.id]
+            if a then
+                Audit(state, ev.id, "undo", ev, a.winner, nil)
+                state.awards[ev.id] = nil
+            end
+            d.state, d.allPassed = "open", nil
+            state.rounds, state.reopened = state.rounds or {}, state.reopened or {}
+            local round = (state.rounds[ev.id] or 0) + 1
+            state.rounds[ev.id], state.reopened[ev.id] = round, tonumber(ev.time) or 0
+            for _, map in ipairs({ state.responses[ev.id] or {}, state.votes[ev.id] or {} }) do
+                for key, rec in pairs(map) do
+                    if (rec.round or 0) < round then map[key] = nil end
+                end
+            end
+        end
     elseif t == "edit" then
         local a = state.awards[ev.id]
         if a then
@@ -131,6 +151,7 @@ end
 -- Free events: last-write-wins by sender sequence. Returns true when the state changed.
 function Session.ApplyFree(state, ev)
     if type(ev) ~= "table" or not ev.id or not state.drops[ev.id] then return false end
+    if ev.t ~= "snapshot" and (tonumber(ev.round) or 0) < Session.Round(state, ev.id) then return false end   -- from before a redo
     if ev.t == "response" then
         if type(ev.from) ~= "string" then return false end
         local map = state.responses[ev.id]
@@ -138,7 +159,7 @@ function Session.ApplyFree(state, ev)
         local cur = map[ev.from]
         if cur and (cur.seq or 0) >= (ev.seq or 0) then return false end
         map[ev.from] = { response = ev.response, note = ev.note, gear = ev.gear, tier = ev.tier, tg = ev.tg, spec = ev.spec, auto = ev.auto,
-            sim = ev.sim, simAge = ev.simAge, ilvl = ev.ilvl, seq = ev.seq or 0, onBehalf = ev.onBehalf }
+            sim = ev.sim, simAge = ev.simAge, ilvl = ev.ilvl, seq = ev.seq or 0, onBehalf = ev.onBehalf, round = tonumber(ev.round) }
         return true
     elseif ev.t == "snapshot" then
         if type(ev.from) ~= "string" then return false end
@@ -155,7 +176,14 @@ function Session.ApplyFree(state, ev)
         if not map then map = {}; state.votes[ev.id] = map end
         local cur = map[ev.voter]
         if cur and (cur.seq or 0) >= (ev.seq or 0) then return false end
-        map[ev.voter] = { c = ev.candidate, seq = ev.seq or 0, reason = ev.reason }
+        local list                                          -- several votes by one voter (ruleset multiVote)
+        if type(ev.candidates) == "table" then
+            list = {}
+            for i = 1, math.min(#ev.candidates, 40) do
+                if type(ev.candidates[i]) == "string" then list[#list + 1] = ev.candidates[i] end
+            end
+        end
+        map[ev.voter] = { c = ev.candidate, list = list, seq = ev.seq or 0, reason = ev.reason, round = tonumber(ev.round) }
         return true
     end
     return false
@@ -180,18 +208,37 @@ function Session.EventsSince(log, rev)
     return out
 end
 
--- Seconds left to respond (pure): the session's open time plus the ruleset timeout.
--- nil when there is no countdown: no open session, or a timeout of 0 (unlimited).
-function Session.TimeLeft(state, timeout, now)
+-- How many times a drop has been redone.
+function Session.Round(state, id)
+    return state.rounds and state.rounds[id] or 0
+end
+
+-- Seconds left to respond (pure): the session's open time (or the drop's last redo) plus the ruleset timeout.
+-- Without a drop id, the latest deadline of the session. nil when there is no countdown: no open session,
+-- or a timeout of 0 (unlimited).
+function Session.TimeLeft(state, timeout, now, id)
     if not state or not state.openTime or state.openTime == 0 or timeout == 0 then return nil end
-    return state.openTime + (timeout or 60) - now
+    local start, reopened = state.openTime, state.reopened
+    if id then
+        start = reopened and reopened[id] or start
+    else
+        for _, at in pairs(reopened or {}) do if at > start then start = at end end
+    end
+    return start + (timeout or 60) - now
+end
+
+-- Did this vote record include the candidate? A record holds one pick (c) or several (list).
+function Session.VotedFor(v, candidate)
+    if not v.list then return v.c == candidate end
+    for _, c in ipairs(v.list) do if c == candidate then return true end end
+    return false
 end
 
 -- Vote count for a candidate on a drop.
 function Session.VoteCount(state, id, candidate)
     local n = 0
     for _, v in pairs(state.votes[id] or {}) do
-        if v.c == candidate then n = n + 1 end
+        if Session.VotedFor(v, candidate) then n = n + 1 end
     end
     return n
 end
@@ -249,6 +296,7 @@ function Session.Emit(ev)
         if not Session.Apply(st, ev) then return false end
         Session.log[#Session.log + 1] = ev
         FireUpdated({ ev.id })
+        if ev.t == "redo" then LC.Fire("NSRT_LC_ITEM_REDONE", ev.id) end
         if ev.t == "close" then LC.Fire("NSRT_LC_SESSION_CLOSED") end
         return true
     end
@@ -269,6 +317,7 @@ function Session.Emit(ev)
     Session.log[#Session.log + 1] = ev
     LC.Comms.SendLogEvent(ev)
     if ev.t == "open" then LC.Fire("NSRT_LC_SESSION_OPENED") else FireUpdated({ ev.id }) end
+    if ev.t == "redo" then LC.Fire("NSRT_LC_ITEM_REDONE", ev.id) end
     if ev.t == "close" then LC.Fire("NSRT_LC_SESSION_CLOSED") end
     return true
 end
@@ -292,6 +341,7 @@ function Session.ReceiveLog(ev, sender)
         if reason ~= "dup" then
             Session.log[#Session.log + 1] = ev
             if ev.t == "open" then LC.Fire("NSRT_LC_SESSION_OPENED") else FireUpdated({ ev.id }) end
+            if ev.t == "redo" then LC.Fire("NSRT_LC_ITEM_REDONE", ev.id) end
             if ev.t == "close" then LC.Fire("NSRT_LC_SESSION_CLOSED") end
         end
     elseif reason == "gap" then
@@ -315,7 +365,7 @@ function Session.ReceiveSyncRequest(msg, sender)
     local events = Session.EventsSince(Session.log, tonumber(msg.r) or 0)
     LC.Comms.Send("SYNC", { g = state.guid, ev = events }, "RAID", sender)
     -- candidate detail, open drops first, only to council clients
-    if LC.Ruleset.IsCouncil(sender) then
+    if LC.Ruleset.CanSee(sender) then
         for _, id in ipairs(state.order) do
             local detail = { id = id, r = state.responses[id], s = state.snapshots and state.snapshots[id], v = state.votes[id] }
             if detail.r or detail.s or detail.v then
@@ -336,14 +386,15 @@ function Session.ReceiveDetail(msg, sender)
     local d = msg.d
     for from, r in pairs(d.r or {}) do
         Session.ApplyFree(state, { t = "response", id = d.id, from = from, response = r.response, note = r.note,
-            gear = r.gear, tier = r.tier, tg = r.tg, spec = r.spec, auto = r.auto, sim = r.sim, simAge = r.simAge, ilvl = r.ilvl, seq = r.seq })
+            gear = r.gear, tier = r.tier, tg = r.tg, spec = r.spec, auto = r.auto, sim = r.sim, simAge = r.simAge, ilvl = r.ilvl, seq = r.seq,
+            onBehalf = r.onBehalf, round = r.round })
     end
     for from, r in pairs(d.s or {}) do
         Session.ApplyFree(state, { t = "snapshot", id = d.id, from = from, gear = r.gear, tier = r.tier, tg = r.tg,
             spec = r.spec, sim = r.sim, simAge = r.simAge, seq = r.seq })
     end
     for voter, v in pairs(d.v or {}) do
-        Session.ApplyFree(state, { t = "vote", id = d.id, voter = voter, candidate = v.c, seq = v.seq, reason = v.reason })
+        Session.ApplyFree(state, { t = "vote", id = d.id, voter = voter, candidate = v.c, candidates = v.list, seq = v.seq, reason = v.reason, round = v.round })
     end
     FireUpdated({ d.id })
 end
@@ -355,6 +406,32 @@ function Session.AddResponse(ev, sender)
     ev.t = "response"
     if sender ~= ev.from and not LC.Ruleset.IsCouncil(sender) then return end   -- only council may answer for others
     if Session.ApplyFree(state, ev) then FireUpdated({ ev.id }) end
+end
+
+-- The council corrects somebody's answer. Everything else they sent (note, gear, sim) is kept.
+function Session.ChangeResponse(dropID, key, responseID)
+    local state = Session.state
+    if not (state and not state.closed and state.drops[dropID] and LC.Ruleset.IAmCouncil()) then return false end
+    local cur = state.responses[dropID] and state.responses[dropID][key]
+    local snap = state.snapshots and state.snapshots[dropID] and state.snapshots[dropID][key]
+    local src = cur or snap or {}
+    local me = LC.Roster.MyKey()
+    local ev = { id = dropID, from = key, response = responseID, note = cur and cur.note or nil, gear = src.gear, tier = src.tier,
+        tg = src.tg, spec = src.spec, sim = src.sim, simAge = src.simAge, ilvl = cur and cur.ilvl or nil, onBehalf = me,
+        round = Session.Round(state, dropID),
+        seq = math.max(Session.NextSeq(), (cur and cur.seq or 0) + 1) }
+    LC.Comms.Send("RESPONSE", ev, "RAID")
+    Session.AddResponse(ev, me)
+    return true
+end
+
+-- Loot master: start an item over and ask everyone to respond again. Not once it has been traded away.
+function Session.Redo(dropID)
+    local state = Session.state
+    if not (Session.IsOpen() and state.drops[dropID] and LC.Ruleset.IAmML()) then return false end
+    local a = state.awards[dropID]
+    if a and a.delivered then return false, "This item has already been traded." end
+    return Session.Emit({ t = "redo", id = dropID, by = LC.Roster.MyKey() })
 end
 
 -- A participant's snapshot of every drop in the session: { g = guid, from, spec, tier, tg, seq, items = { [dropID] = { gear, sim, simAge } } }.
@@ -412,7 +489,9 @@ end
 function Session.AddVote(ev, sender)
     local state = Session.state
     if not state or state.closed then return end
-    if not LC.Ruleset.IsCouncil(sender) or sender ~= ev.voter then return end
+    if not LC.Ruleset.CanVote(sender) or sender ~= ev.voter then return end
+    local rs = LC.Ruleset.Get()
+    if not rs.multiVote then ev.candidates = nil end
     ev.t = "vote"
     if Session.ApplyFree(state, ev) then FireUpdated({ ev.id }) end
 end

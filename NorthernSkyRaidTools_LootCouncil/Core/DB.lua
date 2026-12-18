@@ -15,7 +15,7 @@ local DB = {}
 LC.DB = DB
 
 local SV_NAME = "NSRTLootCouncilDB"
-local SCHEMA = 1
+local SCHEMA = 2
 
 local pairs, next, type, CopyTableLocal = pairs, next, type, nil
 
@@ -43,7 +43,6 @@ DB.defaults = {
         },
         classes = {},                -- ["Name-Realm"] = class file, remembered so names keep their class colour
         characters = {},             -- ["Alt-Realm"] = { main = "Main-Realm", role = "bank"|"de" }
-        priority = {},               -- [itemID] = { { scope = {difficulty, runType}, list = {...} } }
         sims = {},
         kills = {},
         history = {},                -- [seasonKey] = { entry, ... }
@@ -108,7 +107,13 @@ end
 
 -- One function per schema step, run once, before anything reads the data.
 DB.migrations = {
-    -- [2] = function(sv) ... end,
+    -- "Who sees votes and awards" became two settings; only "open" let everyone see the window.
+    [2] = function(sv)
+        local rs = sv.global and sv.global.ruleset
+        if type(rs) ~= "table" then return end
+        if rs.sharing == "open" then rs.viewWindow = "all" end
+        rs.sharing = nil
+    end,
 }
 
 function DB.Migrate(sv)
@@ -136,7 +141,7 @@ function DB.Init()
     local repaired = DB.Merge(sv.global, DB.defaults.global)
     DB.charKey = DB.CharKey()
     if type(sv.chars[DB.charKey]) ~= "table" then sv.chars[DB.charKey] = {} end
-    DB.Merge(sv.chars[DB.charKey], { lead = {}, trades = { owed = {} } })
+    DB.Merge(sv.chars[DB.charKey], { lead = {}, trades = { queue = {}, dismissed = {} } })
     if repaired > 0 then
         C_Timer.After(5, function()
             NSI:Print(LC.Loc("Some Loot Council settings were invalid and were reset to their defaults."), "warn")

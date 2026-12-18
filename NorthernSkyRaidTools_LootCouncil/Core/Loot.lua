@@ -54,22 +54,40 @@ local function IAmLeaderOrML(me)
     return UnitIsGroupLeader and UnitIsGroupLeader("player") and true or false
 end
 
+-- The highest roll on offer: Need, then Transmog, then Greed. No roll option known (or none offered):
+-- leave Blizzard's roll frame alone rather than passing.
+local function RollHighest(rollID)
+    local canNeed, canGreed, canTransmog = LC.Compat.GetRollOptions(rollID)
+    local rollType = (canNeed and ROLL_NEED) or (canTransmog and ROLL_TRANSMOG) or (canGreed and ROLL_GREED) or nil
+    if rollType then
+        rolled[rollID] = rollType
+        pcall(RollOnLoot, rollID, rollType)
+    end
+end
+
+local function InLootMasterGuild()
+    local ml = LC.Ruleset.MLKey()
+    local unit = ml and LC.Roster.Unit(ml)
+    if not unit then return false end
+    local ok, mine = pcall(UnitIsInMyGuild, unit)
+    return ok and mine and true or false
+end
+
 local function OnRoll(event, rollID)
     if not LC.Ruleset.IsActive() then return end
     local me = LC.Roster.MyKey()
     if IAmLeaderOrML(me) or LC.Ruleset.IsBackup(me) then
-        local canNeed, canGreed, canTransmog = LC.Compat.GetRollOptions(rollID)
-        -- The highest roll on offer: Need, then Transmog, then Greed.
-        local rollType = (canNeed and ROLL_NEED) or (canTransmog and ROLL_TRANSMOG) or (canGreed and ROLL_GREED) or nil
-        -- No roll option known (or none offered): leave Blizzard's roll frame alone rather than passing.
-        if rollType then
-            rolled[rollID] = rollType
-            pcall(RollOnLoot, rollID, rollType)
-        end
+        RollHighest(rollID)
         return
     end
     -- Toys and mounts keep Blizzard's roll for everyone, whatever the auto-pass setting says.
     if LC.Compat.IsRollToyOrMount(rollID) then return end
+    -- Buyer mode: the loot master's guild rolls like the loot master does; everyone else passes as usual.
+    local rs = LC.Ruleset.Get()
+    if rs and rs.buyerMode and InLootMasterGuild() then
+        RollHighest(rollID)
+        return
+    end
     local safe, reason = Loot.SafeToPass()
     if safe then
         pcall(RollOnLoot, rollID, 0)

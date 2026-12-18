@@ -81,6 +81,7 @@ local style = {
     text_color = color, text_muted = color, text_soft = color, text_danger = color, danger = color, warning = color,
     surface_panel = color, surface_inset = color, row_stripe_dark = color, row_stripe_light = color,
     hover_color = color, hover_in = 0.1, hover_out = 0.1,
+    TierColor = function(token) return type(token) == "table" and token or color end,
 }
 local NSI = { Loc = function(_, k) return k end, FireCallback = function() end, SetUIFont = stub,
     LoadKit = function() loaded.NorthernSkyRaidTools_Kit = true return true end,
@@ -178,6 +179,17 @@ try("close test during setup", function()
 end)
 try("status after close", LC.Sim.Status)
 try("stopany", LC.Sim.StopAny)
+try("response colour and editor", function() LC.UI.ResponseEditor.Open() end)
+try("trades window", function() LC.UI.TradesFrame.Open() end)
+try("history window", function() LC.UI.HistoryFrame.Open() end)
+try("redo an item", function()
+    LC.Preview_.Run("council")
+    local id = LC.Session.state.order[1]
+    assert(LC.Session.Redo(id), "redo refused")
+    assert(LC.Session.Round(LC.Session.state, id) == 1 and next(LC.Session.state.votes[id] or {}) == nil, "not reset")
+    LC.UI.VotingFrame.Refresh(); LC.Frames.LootFrame.Refresh()
+end)
+try("pause and resume", function() LC.Shutdown(); LC.Restart() end)
 
 print(string.format("%d smoke failures", failures))
 os.exit(failures == 0 and 0 or 1)

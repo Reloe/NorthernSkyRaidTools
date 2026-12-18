@@ -1,6 +1,7 @@
 -- ============================================================
 --  UI/TradesFrame.lua - items you hold that still have to be traded (T-1, T-6)
---  Rows come from LC.Trade.queue. Import accepts a bird-compatible trade string.
+--  Rows come from LC.Trade.queue. Right click a row to remove it. Import accepts a bird-compatible trade
+--  string. The window closes by itself once the last entry is gone.
 -- ============================================================
 local NSI = _G.NorthernSkyRaidTools
 local LC = NSI.LootCouncil
@@ -9,6 +10,7 @@ local C = NSI.UI.Components
 local TF = {}
 LC.UI.TradesFrame = TF
 local frame, tbl, importBox
+local hadRows = false        -- close only when the list empties, not when it is opened empty
 local W, H, ACT_H = 520, 340, 44
 
 local STATE_TEXT = { waiting = "Waiting", placed = "In trade", done = "Done", failed = "Not found" }
@@ -40,6 +42,14 @@ function TF.Refresh()
         if q.state ~= "done" then rows[#rows + 1] = { q = q, itemID = q.itemID, diff = q.difficulty } end
     end
     tbl:SetData(rows)
+    if #rows == 0 and hadRows then LC.Frames.Shell.Hide(frame) end
+    hadRows = #rows > 0
+end
+
+local function RowMenu(row)
+    local q = row and row.q
+    if not q then return end
+    C.ShowContextMenu({ { type = "button", label = LC.Loc("Remove"), fnc = function() LC.Trade.Remove(q) end } })
 end
 
 -- Click anywhere on a row: try to open the trade. Combat or range blocks it with a chat line saying why.
@@ -126,7 +136,7 @@ function TF.Build()
                   b:Hide()
               end
           end },
-    }, { emptyText = LC.Loc("Nothing to trade."), selectable = true, onClick = TryTrade })
+    }, { emptyText = LC.Loc("Nothing to trade."), selectable = true, onClick = TryTrade, onContext = RowMenu })
     tbl.frame:SetPoint("TOPLEFT", card.content, "TOPLEFT", 0, 0)
     tbl:SetSize(W - 16 - card.pad * 2, H + frame.contentTop - 6 - (ACT_H + 16) - card.inset - card.pad)
 
@@ -170,6 +180,7 @@ LC.On("NSRT_LC_TRADES_CHANGED", function() TF.Refresh() end)
 function TF.Open()
     TF.Build()
     KeepFresh()
+    hadRows = false
     LC.Frames.Shell.Reopen(frame)
     TF.Refresh()
 end

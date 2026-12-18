@@ -20,7 +20,6 @@ Core\Restrict.lua
 Core\Roster.lua
 Core\Items.lua
 Core\Strings.lua
-Core\Priority.lua
 Data\Season.lua
 Core\Ruleset.lua
 Core\Comms.lua

@@ -5,9 +5,9 @@
 --  it, and the in-game participation switch. Two separate things:
 --    * Loaded: decided only by the AddOns menu. A module that is unticked there is never
 --      loaded, so it costs no memory and no CPU. The addon never changes that setting itself.
---    * Active: a quick session-only pause (NSI.Modules:SetActive) used by the options tab and
---      /ns lc on|off. A paused module stays loaded but inert. It is not saved, so it is
---      active again on every login (and reload) when the addon is loaded.
+--    * Active: a quick pause (NSI.Modules:SetActive) used by the options tab and /ns lc on|off.
+--      A paused module stays loaded but inert. The pause is saved per character, so it survives
+--      /reload, and is cleared again on the next login.
 --  Also owns: NSI:LoadKit() (the shared UI kit folder) and the /ns lc loot command.
 -- ============================================================
 local _, NSI = ...
@@ -19,7 +19,8 @@ local Modules = NSI.Modules
 local KIT = "NorthernSkyRaidTools_Kit"
 
 local registry = {
-    LootCouncil = { addon = "NorthernSkyRaidTools_LootCouncil", label = "Loot Council" },
+    LootCouncil = { addon = "NorthernSkyRaidTools_LootCouncil", label = "Loot Council",
+        ui = "NorthernSkyRaidTools_LootCouncil_UI" },
 }
 
 local function Guid() return UnitGUID("player") end
@@ -50,6 +51,10 @@ function Modules:EnableAndReload(key)
     local m = registry[key]
     if not m then return end
     C_AddOns.EnableAddOn(m.addon, Guid())
+    if m.ui then
+        C_AddOns.EnableAddOn(m.ui, Guid())
+        C_AddOns.EnableAddOn(KIT, Guid())               -- the windows cannot load without the shared kit
+    end
     ReloadUI()
 end
 
@@ -70,14 +75,29 @@ function Modules:SetActive(key, on)
         return false
     end
     local mod = NSI[key]
+    local char = mod and mod.DB and mod.DB.sv and mod.DB.Char()
+    if char then char.paused = (not on) or nil end
     if on then
         if mod and mod.Restart then mod.Restart() end
         NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is on."))
     else
         if mod and mod.Shutdown then mod.Shutdown() end
-        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused: you will not take part until you turn it back on (it turns itself on at every login)."))
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused: you will not take part until you turn it back on (it turns itself on at your next login)."))
     end
     return true
+end
+
+-- A login turns the switch back on; a /reload keeps it as it was.
+function Modules:OnEnteringWorld(isInitialLogin, isReloadingUI)
+    local mod = self:IsLoaded("LootCouncil") and NSI.LootCouncil
+    local char = mod and mod.DB and mod.DB.sv and mod.DB.Char()
+    if not char then return end
+    if isInitialLogin and not isReloadingUI then
+        char.paused = nil
+        if mod.dead then mod.Restart() end
+    elseif char.paused and not mod.dead then
+        mod.Shutdown()
+    end
 end
 
 -- Shared UI kit, loaded on demand by anything that builds a frame.
@@ -91,7 +111,13 @@ end
 -- Load enabled modules once the character is in the world.
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
-f:SetScript("OnEvent", function(self)
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:SetScript("OnEvent", function(self, event, ...)
+    if event == "PLAYER_ENTERING_WORLD" then
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")     -- only the first one tells login from reload
+        Modules:OnEnteringWorld(...)
+        return
+    end
     self:UnregisterEvent("PLAYER_LOGIN")
     for key in pairs(registry) do
         if Modules:IsEnabled(key) then Modules:Load(key) end
@@ -107,7 +133,10 @@ function Modules:HandleLootCommand(arg)
         NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is turned off. Enable the addon in the game's AddOns list, then /reload."), "warn")
         return
     end
-    if not self:Load("LootCouncil") then return end
+    if not self:Load("LootCouncil") then
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council could not be loaded. Check that the addon is enabled, then /reload."), "warn")
+        return
+    end
     local LC = NSI.LootCouncil
     if LC.dead then
         NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Loot Council is paused. Turn it on with |cFF00FFFF/ns lc on|r or the switch in the Loot Council options."), "warn")
@@ -124,7 +153,11 @@ function Modules:HandleLootCommand(arg)
     elseif arg == "start" then
         if LC.EnsureKit() then LC.Frames.SetupFrame.Open() end
     elseif arg == "roll" then
-        if LC.EnsureKit() then LC.Frames.LootFrame.Reopen() end
+        if not LC.Session.IsOpen() then
+            NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r No session is open."), "warn")
+        elseif LC.EnsureKit() then
+            LC.Frames.LootFrame.Reopen()
+        end
     elseif arg == "history" then
         if LC.EnsureUI() then LC.UI.HistoryFrame.Open() end
     elseif arg == "trade" then

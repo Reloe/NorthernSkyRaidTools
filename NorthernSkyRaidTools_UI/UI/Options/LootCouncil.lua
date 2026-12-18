@@ -3,7 +3,7 @@
 --
 --  Owns: the tab's option tables. The first control is a quick on/off for taking part (it pauses
 --  the loaded module; the addon itself is enabled only in the AddOns list, and the switch turns
---  itself back on at every login). Every other control reads and writes
+--  itself back on at the next login). Every other control reads and writes
 --  the module's own saved data and does nothing visible while the module is off, so the tab
 --  can be built once and works as soon as the switch is turned on.
 -- ============================================================
@@ -81,15 +81,18 @@ local function CouncilStatusText()
 end
 
 -- The tab is built once, so keep the status line current while the tab is open. The page is only refreshed
--- when the line changes, so typing in a text box is not overwritten.
+-- when the line changes, so typing in a text box is not overwritten. shownStatus is what is on screen: it is
+-- recorded whenever the line is drawn, including by the refresh that a tab switch does.
 local shownStatus
+local function StatusLabel()
+    shownStatus = CouncilStatusText()
+    return shownStatus
+end
 local function RefreshStatus()
     local menu = NSI.UI and NSI.UI.Core and NSI.UI.Core.NSUI and NSI.UI.Core.NSUI.MenuFrame
     local frame = menu and menu.CurrentName == "LootCouncil" and menu.AllFramesByName.LootCouncil
     if not (frame and frame.RefreshOptions and frame:IsVisible()) then return end
-    local status = CouncilStatusText()
-    if status == shownStatus then return end
-    shownStatus = status
+    if CouncilStatusText() == shownStatus then return end
     frame.RefreshOptions()
 end
 
@@ -112,13 +115,13 @@ local function BuildOptions()
     local O = {}
     local function add(t) O[#O + 1] = t end
 
-    add({ type = "label", get = CouncilStatusText })
+    add({ type = "label", get = StatusLabel })
     KeepStatusFresh()
 
     add({ type = "label", get = function() return "Loot Council" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
         type = "toggle", boxfirst = true, name = "Enable Loot Council",
-        desc = "Quickly stops or resumes your part in the loot council: while it is off you take no part (no windows, no messages). It does not change the addon's checkbox in the game's AddOns list, which is the only way to load or unload the module, and it switches itself back on at every login.",
+        desc = "Quickly stops or resumes your part in the loot council: while it is off you take no part (no windows, no messages). It does not change the addon's checkbox in the game's AddOns list, which is the only way to load or unload the module, and it switches itself back on at your next login (a /reload keeps your choice).",
         get = function() return NSI.Modules:IsActive("LootCouncil") end,
         set = function(_, _, value) NSI.Modules:SetActive("LootCouncil", value) end,
     })
@@ -135,11 +138,7 @@ local function BuildOptions()
         func = function() local lc = Live(); if not lc then NeedModule() elseif lc.EnsureUI() then lc.UI.HistoryFrame.Open() end end,
     })
     add({
-        type = "button", name = "Priorities", desc = "Edit item priority lists.",
-        func = function() local lc = Live(); if not lc then NeedModule() elseif lc.EnsureUI() then lc.UI.PriorityEditor.Open() end end,
-    })
-    add({
-        type = "button", name = "Response Buttons", desc = "Choose the response buttons raiders see and which ones need a note.",
+        type = "button", name = "Response Buttons", desc = "Choose the response buttons raiders see, their colours, and which ones need a note.",
         func = function() local lc = Live(); if not lc then NeedModule() elseif lc.EnsureUI() then lc.UI.ResponseEditor.Open() end end,
     })
     add({
@@ -207,18 +206,25 @@ local function BuildOptions()
     add({ type = "breakline" })     -- right column: what the raid leader sets for everyone
 
     add({ type = "label", get = function() return "Ruleset (sent to the raid when you lead)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
-    add({
-        type = "select", name = "Who sees votes and awards",
-        desc = "Awards: everyone sees awards. Open: everyone sees candidates and awards. Council: only the council sees anything.",
-        get = function() local r = Ruleset(); return r and r.sharing or "awards" end,
-        set = function() end,
-        values = function()
-            return List({ { label = "Awards only", value = "awards" }, { label = "Open", value = "open" }, { label = "Council only", value = "council" } },
-                nil, function(v) local r = Ruleset(); if r then r.sharing = v; Changed() end end)
-        end,
-    })
+    local function Audience(key, name, desc)
+        return {
+            type = "select", name = name, desc = desc,
+            get = function() local r = Ruleset(); return r and r[key] or "council" end,
+            set = function() end,
+            values = function()
+                return List({ { label = "Everyone", value = "all" }, { label = "Loot Council", value = "council" } },
+                    nil, function(v) local r = Ruleset(); if r then r[key] = v; Changed() end end)
+            end,
+        }
+    end
+    add(Audience("viewWindow", "Who can see the voting window?", "Loot Council: raiders only get their response window and chat messages."))
+    add(Audience("voters", "Who can vote?", "Everyone: any raider who can see the voting window may vote."))
+    add(RulesetToggle("multiVote", "Allow voting for several people", "Each voter may vote for more than one candidate on the same item."))
     add(RulesetToggle("anonymous", "Anonymous voting", "Hide who each council member voted for."))
-    add(RulesetToggle("chatAnnounce", "Announce in raid chat", "A raid chat line when the council is turned on, for every award (item, winner and reason), and when an award is changed to another player."))
+    add(RulesetToggle("chatAnnounce", "Announce in raid chat", "A raid chat line when the council is turned on."))
+    add(RulesetToggle("announceAwards", "Print awarded items in chat", "A raid chat line for every award (item, winner and reason), and when an award is changed to another player."))
+    add(RulesetToggle("directTrade", "Looters trade straight to the winner", "On: whoever looted an awarded item is asked to trade it to the winner. Off: they are asked to trade it to the loot master, who then trades it to the winner."))
+    add(RulesetToggle("buyerMode", "Buyer mode", "Members of the loot master's guild all roll the highest option on loot. Everyone else keeps auto-passing as usual."))
     add({
         type = "range", name = "Response time (seconds)", desc = "How long raiders have to answer. 0 means unlimited (no timer).",
         get = function() local r = Ruleset(); return r and r.timeout or 60 end,

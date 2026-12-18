@@ -23,6 +23,7 @@ function Sim.Run()
     LC.Ruleset.current = { rs = LC.Ruleset.Build(), hash = "", leader = LC.Roster.MyKey(), active = true }
     LC.Ruleset.current.hash = LC.Ruleset.Hash(LC.Ruleset.current.rs)
     local me = LC.Roster.MyKey()
+    LC.Trade.SetOverride(true)
     LC.Queue.SetOverride(LC.Preview_.FakeQueue(me))
     NSI:Print(LC.Loc("Test started: the Session Setup window shows first. /ns lc stop ends the test, /ns lc status shows what is running."))
     LC.Fire("NSRT_LC_SETUP")
@@ -35,6 +36,7 @@ function Sim.Stop()
     if LC.Frames.SetupFrame then LC.Frames.SetupFrame.Close() end
     LC.Session.Clear()
     LC.Ruleset.Clear()
+    LC.Trade.SetOverride(false)
     if wasRunning then NSI:Print(LC.Loc("Test session stopped.")) end
 end
 
@@ -67,4 +69,5 @@ function Sim.Status()
         NSI:Print(LC.Loc("No session."))
     end
 end
-LC.RegisterShutdown("Sim", Sim.Stop)
+-- Only a running test is stopped on shutdown: Stop() also clears the saved session.
+LC.RegisterShutdown("Sim", function() if Sim.loopback then Sim.Stop() end end)

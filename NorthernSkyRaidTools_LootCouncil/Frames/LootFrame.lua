@@ -8,7 +8,8 @@
 --  A progress bar across the top counts down the response time (ruleset timeout from when the
 --  session opened). When it runs out, items you did not answer count as "No response" and the
 --  buttons lock. The note icon on every row opens a small flyout to type a note; a response that
---  is marked "needs note" opens the same flyout and is sent with the note. The X only hides the
+--  is marked "needs note" opens the same flyout and is sent with the note. Enter, Escape, the icon
+--  again or a click anywhere else closes the flyout and keeps what was typed. The X only hides the
 --  window (a small "Loot: N waiting" chip brings it back). Drag it anywhere; the position is saved.
 --  Hidden on ENCOUNTER_START; nothing is lost, state lives in the session.
 -- ============================================================
@@ -21,7 +22,8 @@ local frame, chip, chipFrame, bar, flyout
 local rows = {}
 local pendingNotes = {}        -- [dropID] = note typed before a response was chosen
 local autoPassed = {}          -- [dropID] = true: answered Pass for me because I cannot use it (no row shown)
-local expired = false
+local expired = false          -- the last deadline of the session has passed
+local lastExpired = 0          -- how many items were out of time at the last tick
 local votedOpen = false       -- the "Already voted" section is collapsed until opened
 local votedCard
 local ROW_H, BTN_W, BTN_GAP, MAX_BTN = 78, 76, 4, 7
@@ -47,6 +49,22 @@ local function TimeLeft()
     return LC.Session.TimeLeft(state, rs.timeout, GetServerTime()), rs.timeout
 end
 
+-- Is this item's response time up? A redone item has its own, later deadline.
+local function Expired(id)
+    local rs, state = LC.Ruleset.Get(), LC.Session.state
+    if not (rs and state) then return false end
+    local left = LC.Session.TimeLeft(state, rs.timeout, GetServerTime(), id)
+    return left ~= nil and left <= 0
+end
+
+local function ExpiredCount()
+    local n = 0
+    for _, id in ipairs(LC.Session.state and LC.Session.state.order or {}) do
+        if Expired(id) then n = n + 1 end
+    end
+    return n
+end
+
 local function UpdateBar()
     local left, total = TimeLeft()
     if not left then
@@ -66,16 +84,20 @@ local function UpdateBar()
     expired = left <= 0
     if expired then bar:SetFraction(0) else bar:SetTimer(left, total) end
     bar:SetText(expired and LC.Loc("Time is up") or string.format(LC.Loc("Time Left: %s"), NSI.UI.Components.FormatDuration(math.ceil(left))))
-    if expired ~= was then LootFrame.Refresh() end
+    local count = ExpiredCount()                       -- one item can run out while a redone one still counts down
+    local changed = count ~= lastExpired
+    lastExpired = count
+    if expired ~= was or changed then LootFrame.Refresh() end
 end
 
 -- ---- sending -----------------------------------------------------------
 local function Send(dropID, responseID, note, auto)
     local state = LC.Session.state
-    if not state or expired then return end
+    if not state or Expired(dropID) then return end
     local me = LC.Roster.MyKey()
     local drop = state.drops[dropID]
-    local ev = { id = dropID, from = me, response = responseID, note = note, auto = auto and true or nil, seq = LC.Session.NextSeq() }
+    local ev = { id = dropID, from = me, response = responseID, note = note, auto = auto and true or nil, seq = LC.Session.NextSeq(),
+        round = LC.Session.Round(state, dropID) }
     if drop then
         local equipLoc = select(4, C_Item.GetItemInfoInstant(drop.itemID))
         local link = LC.Items.ToLink(drop.item)
@@ -121,10 +143,25 @@ function LootFrame.AutoPass()
 end
 
 -- ---- note flyout -------------------------------------------------------
+local NOTE_W, NOTE_MAX = 320, 400
+
+local function NoteText()
+    return (strtrim((flyout.edit:GetText() or ""):gsub("[\r\n]+", " ")))
+end
+
+-- The box grows downwards as the note wraps.
+local function FitNote()
+    flyout.measure:SetText(flyout.edit:GetText() or "")
+    local h = math.max(24, math.ceil(tonumber(flyout.measure:GetStringHeight()) or 0) + 12)
+    flyout.entry.frame:SetHeight(h)
+    flyout.edit:GetParent():SetHeight(h)
+    flyout:SetHeight(30 + h + 8)
+end
+
 local function BuildFlyout()
     if flyout then return flyout end
     local C = NSI.UI.Components
-    flyout = C.CreateFrame(UIParent, 300, 92)
+    flyout = C.CreateFrame(UIParent, NOTE_W, 62)
     flyout:Hide()
     flyout.title = flyout:CreateFontString(nil, "OVERLAY")
     NSI:SetUIFont(flyout.title, 12)
@@ -132,36 +169,76 @@ local function BuildFlyout()
     flyout.title:SetPoint("RIGHT", flyout, "RIGHT", -28, 0)
     flyout.title:SetJustifyH("LEFT")
     flyout.title:SetWordWrap(false)
-    flyout.entry = C.CreateTextEntry(flyout, nil, nil, nil, 284, 24)
+    flyout.entry = C.CreateTextEntry(flyout, nil, nil, nil, NOTE_W - 16, 24)
     flyout.entry:SetPoint("TOPLEFT", 8, -30)
     flyout.edit = flyout.entry.editBox
-    flyout.edit:SetMaxLetters(120)
-    flyout.edit:HookScript("OnEscapePressed", function() flyout:Hide() end)
-    flyout.edit:HookScript("OnEnterPressed", function() flyout.send() end)
-    flyout.sendBtn = C.CreateButton(flyout, LC.Loc("Send"), function() flyout.send() end, 90, 24)
-    flyout.sendBtn:SetPoint("BOTTOMRIGHT", flyout, "BOTTOMRIGHT", -8, 8)
-    flyout.cancelBtn = C.CreateButton(flyout, LC.Loc("Cancel"), function() flyout:Hide() end, 90, 24)
-    flyout.cancelBtn:SetPoint("RIGHT", flyout.sendBtn.frame, "LEFT", -6, 0)
+    flyout.edit:SetMultiLine(true)
+    flyout.edit:SetMaxLetters(NOTE_MAX)
+    flyout.measure = flyout:CreateFontString(nil, "BACKGROUND")
+    NSI:SetUIFont(flyout.measure, "small")
+    flyout.measure:SetWidth(NOTE_W - 24)                       -- the edit box's text width
+    flyout.measure:SetPoint("TOPLEFT", flyout, "TOPLEFT", 0, 0)
+    flyout.measure:SetWordWrap(true)
+    flyout.measure:SetNonSpaceWrap(true)
+    flyout.measure:SetAlpha(0)
+    flyout.edit:HookScript("OnTextChanged", FitNote)
+    -- SetScript, not a hook: the kit's Escape empties the box first, which would save an empty note.
+    flyout.edit:SetScript("OnEscapePressed", function() flyout:Hide() end)
+    flyout.edit:HookScript("OnEnterPressed", function()
+        if flyout.required and NoteText() == "" then
+            NSI:Print(LC.Loc("A note is required for this response."), "warn")
+            flyout.edit:SetFocus()
+            return
+        end
+        flyout:Hide()
+    end)
+    -- A click anywhere else closes it. The click itself still reaches whatever was clicked.
+    flyout:SetScript("OnEvent", function(self, event)
+        if event == "GLOBAL_MOUSE_DOWN" then
+            self.outside = not (self:IsMouseOver() or (self.anchor and self.anchor:IsMouseOver()))
+            self.downSerial = self.serial
+        elseif self.outside then
+            self.outside = false
+            local serial = self.downSerial
+            C_Timer.After(0, function() if self.serial == serial then self:Hide() end end)
+        end
+    end)
+    flyout:HookScript("OnShow", function(self)
+        self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        self:RegisterEvent("GLOBAL_MOUSE_UP")
+    end)
+    -- Every way of closing ends here, and saves.
+    flyout:HookScript("OnHide", function(self)
+        self:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+        self:UnregisterEvent("GLOBAL_MOUSE_UP")
+        local commit = self.commit
+        self.commit, self.dropID, self.required = nil, nil, nil
+        if commit then commit() end
+    end)
+    flyout.serial = 0
     return flyout
 end
 
 -- dropID: the row; pending: a response (ruleset entry) waiting for its required note, or nil.
 local function OpenNote(row, dropID, pending)
     local f = BuildFlyout()
+    f:Hide()                                       -- saves a note still open on another item
     local mine = MyResponse(dropID)
     f:ClearAllPoints()
     f:SetPoint("TOPRIGHT", row.note, "BOTTOMRIGHT", 0, -4)
     f.title:SetText(pending and string.format(LC.Loc("\"%s\" needs a note:"), LC.Loc(pending.text)) or LC.Loc("Note for the council:"))
     f.edit:SetText(pendingNotes[dropID] or (mine and mine.note) or "")
-    f.send = function()
-        local text = strtrim(f.edit:GetText() or "")
-        if pending and text == "" then NSI:Print(LC.Loc("A note is required for this response."), "warn") return end
-        f:Hide()
+    f.dropID, f.anchor, f.required, f.outside = dropID, row.note, pending ~= nil, false
+    f.serial = f.serial + 1
+    f.commit = function()
+        local text = NoteText()
+        local now = MyResponse(dropID)
         if pending then
+            if text == "" then NSI:Print(LC.Loc("A note is required for this response."), "warn") return end
             Send(dropID, pending.id, text)
-        elseif mine and mine.response then
-            Send(dropID, mine.response, text ~= "" and text or nil)
-        else
+        elseif now and now.response then
+            if text ~= (now.note or "") then Send(dropID, now.response, text ~= "" and text or nil) end
+        elseif text ~= (pendingNotes[dropID] or "") then
             pendingNotes[dropID] = text ~= "" and text or nil
             if text ~= "" then NSI:Print(LC.Loc("Note saved. It is sent with the response you pick.")) end
             LootFrame.Refresh()
@@ -169,11 +246,19 @@ local function OpenNote(row, dropID, pending)
     end
     f:Show()
     Shell().RaisePopup(f)
+    FitNote()
     f.edit:SetFocus()
 end
 
 local function Respond(row, dropID, r)
-    if expired then return end
+    if Expired(dropID) then return end
+    -- A note still being typed for this item goes with the button that was clicked.
+    if flyout and flyout:IsShown() and flyout.dropID == dropID then
+        local text = NoteText()
+        pendingNotes[dropID] = text ~= "" and text or nil
+        flyout.commit = nil
+        flyout:Hide()
+    end
     if r.needsNote and not pendingNotes[dropID] then OpenNote(row, dropID, r) return end
     Send(dropID, r.id, pendingNotes[dropID])
 end
@@ -254,8 +339,11 @@ local function BuildRow(i)
         btn.frame:Hide()
         row.buttons[b] = btn
     end
-    row.noteBtn = C.CreateButton(row, "", function() if row.dropID then OpenNote(row, row.dropID, nil) end end,
-        30, 24, nil, NOTE_ICON)
+    row.noteBtn = C.CreateButton(row, "", function()
+        if not row.dropID then return end
+        if flyout and flyout:IsShown() and flyout.dropID == row.dropID then flyout:Hide()
+        else OpenNote(row, row.dropID, nil) end
+    end, 30, 24, nil, NOTE_ICON)
     row.note = row.noteBtn.frame
     row.note:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 4)
     -- A bare icon like the header buttons of the main window: no box, accent colour on hover.
@@ -302,6 +390,7 @@ function LootFrame.Refresh()
         return
     end
     local me = LC.Roster.MyKey()
+    if not LC.Preview then local left = TimeLeft(); expired = left ~= nil and left <= 0 end
     -- Items still needing an answer come first; answered ones go into the collapsible section below.
     -- An item answered Pass for you automatically (you cannot use it) is listed under "Already voted" so you can still
     -- change the answer, unless the setting is off.
@@ -317,7 +406,8 @@ function LootFrame.Refresh()
             else pending[#pending + 1] = id end
         end
     end
-    local unanswered = #pending
+    local unanswered = 0
+    for _, id in ipairs(pending) do if not Expired(id) then unanswered = unanswered + 1 end end
     local total = #pending + #voted
     if total == 0 then Shell().Hide(frame); chipFrame:Hide() return end
     if expired then
@@ -369,7 +459,7 @@ function LootFrame.Refresh()
             if r then
                 btn:SetText(LC.Loc(r.text) .. (r.needsNote and "*" or ""))
                 btn.action = function() Respond(row, id, r) end
-                local locked = expired and not mine
+                local locked = Expired(id) and not mine
                 btn.frame:SetAlpha(locked and 0.3 or ((mine and mine.response ~= r.id) and 0.5 or 1))
                 btn.frame:Show()
             else
@@ -379,7 +469,7 @@ function LootFrame.Refresh()
         local hasNote = pendingNotes[id] or (mine and mine.note and mine.note ~= "")
         row.hasNote = hasNote and true or false
         row.PaintNote(row.note:IsMouseOver())
-        row.late:SetShown(expired and not mine)
+        row.late:SetShown(Expired(id) and not mine)
         row.card:Show()
     end
 
@@ -448,6 +538,7 @@ function LootFrame.Reopen()
 end
 
 LC.On("NSRT_LC_SESSION_OPENED", function()
+    if flyout then flyout.commit = nil; flyout:Hide() end      -- a note for the previous session is dropped
     expired, pendingNotes, autoPassed, votedOpen = false, {}, {}, false
     LC.BuildFrames()                               -- not built yet when the kit was not loaded at login
     autoClosed, reopened = false, false
@@ -458,6 +549,21 @@ end)
 for _, ev in ipairs({ "NSRT_LC_SESSION_UPDATED", "NSRT_LC_SESSION_CLOSED", "NSRT_LC_RULESET_CHANGED", "NSRT_LC_ITEM_READY" }) do
     LC.On(ev, function() LootFrame.AutoPass(); LootFrame.Refresh() end)
 end
+-- The loot master started an item over: ask for it again, even if I had answered or closed the window.
+LC.On("NSRT_LC_ITEM_REDONE", function(id)
+    local state = LC.Session.state
+    local drop = state and state.drops[id]
+    if not drop then return end
+    pendingNotes[id], autoPassed[id] = nil, nil
+    if flyout and flyout.dropID == id then flyout.commit = nil; flyout:Hide() end
+    local link = LC.Items.ToLink(drop.item) or C_Item.GetItemNameByID(drop.itemID) or tostring(drop.itemID)
+    NSI:Print(string.format(LC.Loc("%s is being redone. Please respond again."), link))
+    LC.BuildFrames()
+    autoClosed, reopened = false, false
+    if frame then frame.dismissed = false end
+    LootFrame.AutoPass()
+    LootFrame.Refresh()
+end)
 LC.On("NSRT_LC_ENCOUNTER", function(starting)
     if starting then
         if frame then Shell().Hide(frame) end
@@ -471,6 +577,6 @@ end)
 function LootFrame.Shutdown()
     if frame then Shell().Hide(frame) end
     if chipFrame then chipFrame:Hide() end
-    if flyout then flyout:Hide() end
+    if flyout then flyout.commit = nil; flyout:Hide() end
 end
 LC.RegisterShutdown("LootFrame", LootFrame.Shutdown)

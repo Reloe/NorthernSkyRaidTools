@@ -221,6 +221,7 @@ end
 function State.Start()
     LC.Comms.Wire()
     LC.Events.SetGroup("base", BASE_EVENTS)
+    LC.Trade.Load()
     LC.Session.Restore()
     State.Schedule(0)
 end

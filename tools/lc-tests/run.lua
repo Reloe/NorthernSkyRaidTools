@@ -14,7 +14,7 @@ local ROOT = "NorthernSkyRaidTools_LootCouncil/"
 local function load(path) local f = assert(loadfile(ROOT .. path)); f("NSLC", LC) end
 LC.Roster = { Key = function(n) return (n:find("-", 1, true)) and n or (n .. "-R") end, IsAssistant = function(k) return k == "Asst-R" end,
     GuildRank = function(k) return ({ ["Officer-R"] = 1, ["Raider-R"] = 4 })[k] end, MyKey = function() return "Lead-R" end }
-for _, p in ipairs({ "Core/DB.lua", "Data/Season.lua", "Core/Items.lua", "Core/Strings.lua", "Core/Session.lua", "Core/Queue.lua", "Core/Ruleset.lua", "Core/History.lua", "Core/BonusRoll.lua" }) do load(p) end
+for _, p in ipairs({ "Core/DB.lua", "Data/Season.lua", "Core/Items.lua", "Core/Strings.lua", "Core/Session.lua", "Core/Queue.lua", "Core/Ruleset.lua", "Core/History.lua", "Core/BonusRoll.lua", "Core/Trade.lua" }) do load(p) end
 
 local pass, fail = 0, 0
 local function eq(a, b, name)
@@ -430,6 +430,111 @@ do
     eq(st.drops.a.holder, "Lead-R", "traded in: master holds it"); eq(st.drops.a.moved, true, "traded in: marked")
     eq(st.awards.a.holder, "Raider-R", "traded in after the award: looter kept")
     eq(st.awards.b.holder, "Raider-R", "traded in before the award: looter kept")
+end
+
+-- Votes: one pick, or several (multiVote)
+do
+    local S = LC.Session
+    local s = S.NewState(); s.drops.d = { id = "d" }
+    S.ApplyFree(s, { t = "vote", id = "d", voter = "V", candidate = "A", candidates = { "A", "B" }, seq = 1 })
+    S.ApplyFree(s, { t = "vote", id = "d", voter = "W", candidate = "B", seq = 1 })
+    eq(S.VoteCount(s, "d", "A"), 1, "multi vote A"); eq(S.VoteCount(s, "d", "B"), 2, "multi vote B")
+    S.ApplyFree(s, { t = "vote", id = "d", voter = "V", candidates = {}, seq = 2 })
+    eq(S.VoteCount(s, "d", "A"), 0, "multi vote taken back"); eq(S.VoteCount(s, "d", "B"), 1, "other voter kept")
+end
+
+-- Redo: clears answers, votes and the award; old answers stay out; own timer
+do
+    local S = LC.Session
+    local s = S.NewState()
+    S.Apply(s, { t = "open", rev = 1, guid = "g", ml = "M", time = 100, drops = { { id = "d" }, { id = "e" } } })
+    S.ApplyFree(s, { t = "response", id = "d", from = "A", response = "bis", seq = 1 })
+    S.ApplyFree(s, { t = "vote", id = "d", voter = "V", candidate = "A", seq = 1 })
+    S.Apply(s, { t = "award", id = "d", rev = 2, winner = "A" })
+    eq(S.Apply(s, { t = "redo", id = "d", rev = 3, time = 500, by = "M" }), true, "redo applies")
+    eq(s.awards.d, nil, "award cleared"); eq(s.drops.d.state, "open", "open again")
+    eq(next(s.responses.d), nil, "responses cleared"); eq(next(s.votes.d), nil, "votes cleared")
+    eq(S.ApplyFree(s, { t = "response", id = "d", from = "A", response = "bis", seq = 9 }), false, "old round rejected")
+    eq(S.ApplyFree(s, { t = "response", id = "d", from = "A", response = "major", seq = 10, round = 1 }), true, "new answer kept")
+    eq(S.ApplyFree(s, { t = "response", id = "e", from = "A", response = "bis", seq = 1 }), true, "other item untouched")
+    eq(S.TimeLeft(s, 60, 510, "d"), 50, "redone item has its own timer")
+    eq(S.TimeLeft(s, 60, 510, "e"), -350, "other item stays expired"); eq(S.TimeLeft(s, 60, 510), 50, "session bar shows the latest")
+end
+
+-- Who may see and vote
+do
+    local R = LC.Ruleset
+    R.current = { rs = R.Sanitize({}), leader = "Lead-R", active = true }
+    eq(R.CanSee("Lead-R"), true, "leader sees"); eq(R.CanSee("Raider-R"), false, "council only by default")
+    R.current.rs = R.Sanitize({ viewWindow = "all" })
+    eq(R.CanSee("Raider-R"), true, "everyone sees"); eq(R.CanVote("Raider-R"), false, "but does not vote")
+    eq(R.Sanitize({ buyerMode = true }).buyerMode, true, "buyer mode kept")
+    eq(R.Sanitize({}).announceAwards, true, "awards printed by default"); eq(R.Sanitize({}).directTrade, false, "via the loot master by default")
+end
+
+-- Trade queue: saved, removals stick, hand-off through the loot master
+do
+    local T = LC.Trade
+    local char = { trades = {} }
+    local me, rs = "Looter-R", { directTrade = true }
+    local saved = { Char = LC.DB.Char, Get = LC.Ruleset.Get, MyKey = LC.Roster.MyKey, state = LC.Session.state }
+    LC.DB.Char = function() return char end
+    LC.Ruleset.Get = function() return rs end
+    LC.Roster.MyKey = function() return me end
+    LC.Roster.ShortName = function(k) return k end
+    LC.Awards = { ItemText = function() return "item" end }
+    LC.Restrict = { RunOrDefer = function() end }
+    LC.NSI.Print = function() end
+    local id = "9:1000:5:1"
+    local function session()
+        local s = LC.Session.NewState()
+        s.guid, s.ml = "g", "Lead-R"
+        s.drops[id] = { id = id, itemID = 5, difficulty = 15, holder = "Looter-R" }
+        s.order = { id }
+        s.awards[id] = { winner = "Bob-R" }
+        LC.Session.state = s
+        return s
+    end
+
+    LC.Events = { ClearGroup = function() end }
+    T.Load()
+    local s = session()
+    T.Refresh()
+    eq(#T.queue, 1, "award queued"); eq(T.queue[1].player, "Bob-R", "direct to the winner")
+    eq(char.trades.queue[1], T.queue[1], "queue is the saved table")
+    T.Clear(); T.Refresh()
+    eq(#T.queue, 0, "cleared stays cleared")
+    T.Shutdown(); T.Load(); T.Refresh()
+    eq(#T.queue, 0, "cleared survives a reload")
+    s.awards[id].winner = "Cy-R"; T.Refresh()
+    eq(#T.queue, 1, "reassigned award queues again")
+    T.Shutdown(); eq(#char.trades.queue, 1, "shutdown keeps the saved queue"); T.Load()
+    eq(#T.queue, 1, "queue survives a reload")
+    T.SetOverride(true); eq(#T.queue, 0, "test starts empty"); T.Add(1, 15, "Fake-R"); T.Clear(); T.SetOverride(false)
+    eq(#T.queue, 1, "a test leaves the real queue alone")
+    T.Remove(T.queue[1]); T.Refresh()
+    eq(#T.queue, 0, "removed entry stays removed")
+
+    rs.directTrade = false
+    char.trades = {}; T.Load(); s = session(); T.Refresh()
+    eq(T.queue[1].player, "Lead-R", "via the loot master"); eq(T.queue[1].winner, "Bob-R", "winner remembered")
+    rs.directTrade = true; T.Refresh()
+    eq(T.queue[1].player, "Bob-R", "setting change redirects")
+
+    -- loot master: the item arrives after the next session replaced the one that awarded it
+    rs.directTrade = false
+    me = "Lead-R"
+    char.trades = {}; T.Load(); session(); T.Refresh()
+    eq(#T.queue, 0, "nothing to trade before the item arrives")
+    eq(T.expected[id].winner, "Bob-R", "expected from the looter")
+    LC.Session.state = LC.Session.NewState(); LC.Session.state.guid, LC.Session.state.ml = "h", "Lead-R"
+    local decode, key = LC.Items.Decode, LC.Items.TradeKey
+    LC.Items.Decode = function() return { itemID = 5, context = 0, bonusIDs = {} } end
+    T.Receive({ "item:5" }, "Looter-R")
+    LC.Items.Decode = decode
+    eq(#T.queue, 1, "queued on arrival"); eq(T.queue[1].player, "Bob-R", "for the winner"); eq(T.expected[id], nil, "no longer expected")
+
+    LC.DB.Char, LC.Ruleset.Get, LC.Roster.MyKey, LC.Session.state = saved.Char, saved.Get, saved.MyKey, saved.state
 end
 
 print(string.format("%d passed, %d failed", pass, fail))

@@ -2,7 +2,7 @@
 --  UI/ResponseEditor.lua - edit the response buttons raiders see (V-4)
 --  The raid leader decides the labels, the order, and which buttons need a note. Edits are saved to the
 --  ruleset and re-sent to the raid when you lead. At most 7 buttons. These buttons are also the reasons
---  offered when awarding.
+--  offered when awarding. Each button has a colour, used for the response in the council window.
 -- ============================================================
 local NSI = _G.NorthernSkyRaidTools
 local LC = NSI.LootCouncil
@@ -18,6 +18,26 @@ local ICONS = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\]]
 local function List()
     local rs = LC.DB.G().ruleset
     return rs.responses
+end
+
+-- A button's colour is a tier name (the defaults) or "#rrggbb" once the leader picked one.
+function LC.UI.ResponseColor(r)
+    local hex = r.color and r.color:match("^#(%x%x%x%x%x%x)$")
+    if hex then
+        return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, 1 }
+    end
+    return C.STYLE.TierColor(r.color)
+end
+
+-- The colour picker reports every drag step: send the ruleset once it has stopped.
+local applyTimer
+local function ApplyColorSoon()
+    if applyTimer then applyTimer:Cancel() end
+    applyTimer = C_Timer.NewTimer(0.5, function()
+        applyTimer = nil
+        LC.Ruleset.Reapply()
+        LC.Fire("NSRT_LC_RULESET_CHANGED", LC.Ruleset.IsActive())
+    end)
 end
 
 local function Changed()
@@ -42,6 +62,7 @@ function RE.Refresh()
         local pb, r = preview[i], l[i]
         if r then
             pb:SetText(LC.Loc(r.text) .. (r.needsNote and "*" or ""))
+            if pb.label then pb.label:SetTextColor(unpack(LC.UI.ResponseColor(r))) end
             pb.frame:Show()
         else
             pb.frame:Hide()
@@ -52,6 +73,7 @@ function RE.Refresh()
         if r then
             row.entry:SetValue(r.text or "")
             row.note:SetValue(r.needsNote == true)
+            row.color:Refresh()
             row.frame:Show()
         else
             row.frame:Hide()
@@ -94,7 +116,7 @@ function RE.Build()
 
     for i = 1, MAX do
         local f = CreateFrame("Frame", nil, card.content)
-        f:SetSize(464, 26)
+        f:SetSize(520, 26)
         f:SetPoint("TOPLEFT", card.content, "TOPLEFT", 0, -22 - (i - 1) * 30)
         local entry = C.CreateTextEntry(f, nil, function() local r = List()[i]; return r and r.text or "" end,
             function(_, value)
@@ -118,7 +140,20 @@ function RE.Build()
             Changed()
         end, 100, 22, nil, ICONS .. "trash-2.png")
         del:SetPoint("LEFT", f, "LEFT", 354, 0)
-        rows[i] = { frame = f, entry = entry, note = note }
+        local color = C.CreateColorPicker(f, "", function()
+            local r = List()[i]
+            if not r then return 1, 1, 1, 1 end
+            local c = LC.UI.ResponseColor(r)
+            return c[1], c[2], c[3], 1
+        end, function(_, cr, cg, cb)
+            local r = List()[i]
+            if not r then return end
+            r.color = string.format("#%02x%02x%02x", math.floor(cr * 255 + 0.5), math.floor(cg * 255 + 0.5), math.floor(cb * 255 + 0.5))
+            if preview[i].label then preview[i].label:SetTextColor(cr, cg, cb, 1) end
+            ApplyColorSoon()
+        end, 48, 22, nil, LC.Loc("Colour of this response in the council window."))
+        color:SetPoint("LEFT", f, "LEFT", 464, 0)
+        rows[i] = { frame = f, entry = entry, note = note, color = color }
     end
 
     frame.add = C.CreateButton(card.content, LC.Loc("Add button"), function()

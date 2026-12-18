@@ -18,6 +18,7 @@ local type, tostring, tonumber, pairs, ipairs = type, tostring, tonumber, pairs,
 -- Response ids, reason ids and sharing modes are permanent once released (PRD 5.4 rule 8).
 Ruleset.defaults = {
     announce = true,            -- one raid chat line when the loot council is turned on
+    announceAwards = true,      -- a raid chat line for every awarded (or re-awarded) item
     backupName = "",            -- "" = no backup roller. The loot master is always the raid leader.
     council = { assistants = true, minRank = -1, names = {} },   -- the leader is always on the council
     responses = {
@@ -29,7 +30,11 @@ Ruleset.defaults = {
         { id = "pass",    text = "Pass",          color = "pass" },
     },
     bySlot = {},                -- [equipLoc] = list like responses (V-4)
-    sharing = "awards",         -- "awards" | "open" | "council"
+    viewWindow = "council",     -- who can open the council window: "all" | "council"
+    voters = "council",         -- who can vote: "all" | "council"
+    multiVote = false,          -- may one voter vote for several candidates on the same item
+    directTrade = false,        -- looters trade straight to the winner; false = to the loot master first
+    buyerMode = false,          -- guild members of the loot master all roll on loot instead of passing
     anonymous = false,
     chatAnnounce = true,
     timeout = 60,
@@ -38,7 +43,7 @@ Ruleset.defaults = {
 }
 LC.DB.RegisterDefaults("ruleset", Ruleset.defaults)
 
-local SHARING = { awards = true, open = true, council = true }
+local AUDIENCE = { all = true, council = true }
 
 local function Str(v, max, default)
     if type(v) ~= "string" then return default end
@@ -70,7 +75,12 @@ function Ruleset.Sanitize(rs)
     if type(rs) ~= "table" then rs = {} end
     out.announce = Bool(rs.announce, d.announce)
     out.backupName = Str(rs.backupName, 64, "")
-    out.sharing = SHARING[rs.sharing] and rs.sharing or d.sharing
+    out.viewWindow = AUDIENCE[rs.viewWindow] and rs.viewWindow or d.viewWindow
+    out.voters = AUDIENCE[rs.voters] and rs.voters or d.voters
+    out.multiVote = Bool(rs.multiVote, d.multiVote)
+    out.directTrade = Bool(rs.directTrade, d.directTrade)
+    out.buyerMode = Bool(rs.buyerMode, d.buyerMode)
+    out.announceAwards = Bool(rs.announceAwards, d.announceAwards)
     out.anonymous = Bool(rs.anonymous, d.anonymous)
     out.chatAnnounce = Bool(rs.chatAnnounce, d.chatAnnounce)
     local t = tonumber(rs.timeout) or d.timeout
@@ -276,6 +286,15 @@ function Ruleset.IsCouncil(key)
     end
     return false
 end
+
+-- May `key` open the council window / vote? The council (and so the loot master) always can.
+local function InAudience(setting, key)
+    local cur = Ruleset.current
+    if not (cur and cur.active and key) then return false end
+    return cur.rs[setting] == "all" or Ruleset.IsCouncil(key)
+end
+function Ruleset.CanSee(key) return InAudience("viewWindow", key) end
+function Ruleset.CanVote(key) return InAudience("voters", key) end
 
 function Ruleset.IAmCouncil() return Ruleset.IsCouncil(LC.Roster.MyKey()) end
 function Ruleset.IAmML() return Ruleset.IsML(LC.Roster.MyKey()) end

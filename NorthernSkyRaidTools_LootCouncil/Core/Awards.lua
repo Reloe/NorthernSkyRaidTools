@@ -23,7 +23,7 @@ function Awards.Award(dropID, winner, reason, opts)
     local ok = LC.Session.Emit({
         t = "award", id = dropID, winner = winner, reason = reason, by = LC.Roster.MyKey(),
         response = resp and resp.response, source = opts.source or "council", upgrade = opts.upgrade,
-        council = LC.Awards.CouncilSnapshot(dropID),
+        council = LC.Awards.CouncilSnapshot(dropID, winner),
     })
     if ok then Awards.AnnounceAward(dropID) end
     return ok
@@ -44,7 +44,7 @@ function Awards.Reassign(dropID, winner, reason, why, opts)
     local ok = LC.Session.Emit({
         t = "edit", id = dropID, winner = winner, reason = reason, by = LC.Roster.MyKey(), why = why,
         response = resp and resp.response, source = opts.source or "council", upgrade = opts.upgrade,
-        council = LC.Awards.CouncilSnapshot(dropID),
+        council = LC.Awards.CouncilSnapshot(dropID, winner),
     })
     if ok and old ~= winner then
         Awards.AnnounceChange(dropID, old)
@@ -73,25 +73,27 @@ function Awards.Line(dropID)
     return string.format("%s -> %s (%s)", Awards.ItemText(dropID), LC.Roster.ShortName(a.winner), r and LC.Loc(r.text) or a.reason or "?")
 end
 
--- Tell the raid who got the item: "Loot Council: <item> -> Player (Reason)". Raid chat follows the ruleset's chat
--- announce setting; a test or the preview prints to your own chat instead of the group's.
+-- Tell the raid who got the item: "Loot Council: <item> -> Player (Reason)", unless the ruleset's "print awarded
+-- items" setting is off. A test or the preview prints to your own chat instead of the group's.
 function Awards.AnnounceAward(dropID)
     local line = Awards.Line(dropID)
     if not line then return end
+    local rs = LC.Ruleset.Get()
+    if rs and rs.announceAwards == false then return end
     local text = string.format(LC.Loc("Loot Council: %s"), line)
     if LC.Preview or (LC.Sim and LC.Sim.loopback) then NSI:Print(text) return end
-    local rs = LC.Ruleset.Get()
-    if rs and rs.chatAnnounce == false then return end
     LC.Comms.Chat(text)
 end
 
--- Tell the raid an award changed, then the new award line. Raid chat follows the ruleset's chat announce setting;
--- a test or the preview prints to your own chat instead of the group's.
+-- Tell the raid an award changed, then the new award line. Same setting as the award line; a test or the preview
+-- prints to your own chat instead of the group's.
 function Awards.AnnounceChange(dropID, oldWinner)
     local state = LC.Session.state
     local a = state and state.awards[dropID]
     local line = Awards.Line(dropID)
     if not (a and line) then return end
+    local rs = LC.Ruleset.Get()
+    if rs and rs.announceAwards == false then return end
     local head = string.format(LC.Loc("Loot Council: award changed. %s was awarded to %s, now going to %s."),
         Awards.ItemText(dropID), LC.Roster.ShortName(oldWinner), LC.Roster.ShortName(a.winner))
     if LC.Preview or (LC.Sim and LC.Sim.loopback) then
@@ -99,8 +101,6 @@ function Awards.AnnounceChange(dropID, oldWinner)
         NSI:Print(line)
         return
     end
-    local rs = LC.Ruleset.Get()
-    if rs and rs.chatAnnounce == false then return end
     LC.Comms.Chat(head)
     LC.Comms.Chat(line)
 end
@@ -112,10 +112,13 @@ function Awards.Reasons()
 end
 
 -- Votes at the moment of the award, kept in the record (H-1).
-function Awards.CouncilSnapshot(dropID)
+-- One candidate per voter: the winner when the voter picked them among several.
+function Awards.CouncilSnapshot(dropID, winner)
     local state = LC.Session.state
     local out = {}
-    for voter, v in pairs(state and state.votes[dropID] or {}) do out[voter] = v.c end
+    for voter, v in pairs(state and state.votes[dropID] or {}) do
+        out[voter] = (winner and LC.Session.VotedFor(v, winner)) and winner or v.c
+    end
     return out
 end
 

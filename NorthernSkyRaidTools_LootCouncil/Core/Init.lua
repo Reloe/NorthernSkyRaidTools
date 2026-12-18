@@ -14,7 +14,7 @@ local NSI = _G.NorthernSkyRaidTools
 
 LC.NSI = NSI
 LC.name = ADDON
-LC.PROTOCOL = 1            -- bump on a breaking comm change; additive changes stay within a major version
+LC.PROTOCOL = 2            -- bump on a breaking comm change; additive changes stay within a major version
 LC.Frames = LC.Frames or {}
 LC.UI = LC.UI or {}
 LC.dead = false            -- true after Shutdown(): code is loaded but inert

@@ -711,10 +711,10 @@ function HF.Build()
     button("Expand all", 96, function() SetAllOpen(true) end)
     button("Collapse all", 96, function() SetAllOpen(false) end)
     local c1 = C.CreateCheckButton(actions.content, LC.Loc("Show undone"), function() return showUndone end,
-        function(v) showUndone = v and true or false; HF.Refresh() end, 118, 22)
+        function(_, v) showUndone = v and true or false; HF.Refresh() end, 118, 22)
     c1:SetPoint("LEFT", actions.content, "LEFT", left + 8, 0)
     local c2 = C.CreateCheckButton(actions.content, LC.Loc("Unresolved only"), function() return unresolvedOnly end,
-        function(v) unresolvedOnly = v and true or false; HF.Refresh() end, 140, 22)
+        function(_, v) unresolvedOnly = v and true or false; HF.Refresh() end, 140, 22)
     c2:SetPoint("LEFT", actions.content, "LEFT", left + 8 + 126, 0)
     -- the destructive one sits alone at the far right, in the danger colour
     local clear = C.CreateButton(actions.content, LC.Loc("Clear history"), ClearHistory, 120, 24)

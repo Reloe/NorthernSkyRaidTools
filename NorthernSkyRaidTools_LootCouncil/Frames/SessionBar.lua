@@ -177,9 +177,10 @@ function Bar.Refresh()
         SetMode(council)                              -- the countdown bar is for the council only
         UpdateBar()
         if loot.RefreshCondition then loot:RefreshCondition() end
-        open.frame:SetShown(council); setup.frame:Hide(); loot.frame:Show()
+        local canOpen = council or LC.Ruleset.CanSee(LC.Roster.MyKey())
+        open.frame:SetShown(canOpen); setup.frame:Hide(); loot.frame:Show()
         local row = {}
-        if council then row[#row + 1] = open end
+        if canOpen then row[#row + 1] = open end
         row[#row + 1] = loot
         if takeover.frame:IsShown() then row[#row + 1] = takeover end
         Layout(row)

@@ -120,7 +120,7 @@ function Preview.Stop()
     if not LC.Preview then return end
     LC.Preview = false
     Hide()
-    LC.Trade.Clear()
+    LC.Trade.SetOverride(false)
     LC.Queue.ClearOverride()
     LC.History.previewList = nil
     LC.Session.state, LC.Session.log = nil, nil
@@ -135,6 +135,7 @@ end
 local function Start()
     if LC.Preview then return end
     LC.Preview = true
+    LC.Trade.SetOverride(true)
     local me = LC.Roster.MyKey()
     local rs = LC.Ruleset.Build()
     rs.timeout = 120                              -- the preview loops its response timer

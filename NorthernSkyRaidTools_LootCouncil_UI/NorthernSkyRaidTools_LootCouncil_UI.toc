@@ -15,7 +15,6 @@ UI\PlayerHistory.lua
 UI\VotingFrame.lua
 UI\TradesFrame.lua
 UI\HistoryFrame.lua
-UI\PriorityEditor.lua
 UI\ResponseEditor.lua
 UI\EditModeElements.lua
 UI\Ready.lua

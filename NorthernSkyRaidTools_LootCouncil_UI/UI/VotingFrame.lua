@@ -1,9 +1,10 @@
 -- ============================================================
 --  UI/VotingFrame.lua - council window: drops on the left, candidates on the right (V-1..V-5, A-1)
 --  Built on first Open(). Candidate rows come from the session state; the table is virtualised.
---  Hover a candidate to see what they have equipped in that slot. Award uses the response the player
---  submitted as the reason; right click offers "Award for..." with every response button as the reason.
---  Council only; non-council clients never load this folder.
+--  Hover a candidate to see what they have equipped in that slot. Right click a player to award: Award uses the response they
+--  submitted as the reason, "Award for..." offers every response button as the reason,
+--  and "Change response" to correct what a player answered.
+--  Who may open it and who may vote are the ruleset's viewWindow and voters settings.
 -- ============================================================
 local ADDON, _ = ...
 local NSI = _G.NorthernSkyRaidTools
@@ -12,7 +13,7 @@ local C = NSI.UI.Components
 
 local VF = {}
 LC.UI.VotingFrame = VF
-local frame, candTable, selectedDrop, awardBtn, idle
+local frame, candTable, selectedDrop, redoTarget, idle
 local HEADER_H = 22          -- the DataTable header row (its default headerHeight)
 local strip, stripBox = {}, nil
 local info = {}
@@ -21,8 +22,6 @@ local STRIP_W = STRIP_BTN + 20          -- item button + native scrollbar
 local stripCard, mainCard, actionCard
 local ACT_H, WIN_W, WIN_H = 44, 1200, 560   -- action card height; window size
 local ICONS = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\]]
-local TIER_OF = { bis = "best", major = "major", minor = "minor", offspec = "offspec", xmog = "xmog", pass = "pass" }
-
 local TIER_BTN = 26
 local TIER_ICONS_W = 12 + 5 * (TIER_BTN + 3)
 local TIER_W = TIER_ICONS_W + 40                   -- icons, then the tier count
@@ -50,8 +49,7 @@ end
 local function ResponseText(id)
     local r = id and LC.Ruleset.ResponseById(id)
     local text = r and LC.Loc(r.text) or (id and tostring(id) or "-")
-    local tier = id and TIER_OF[id]
-    if tier then text = C.ColorText(text, tier) end
+    if r then text = C.ColorText(text, LC.UI.ResponseColor(r)) end
     return text
 end
 
@@ -63,16 +61,16 @@ local function Candidates(dropID)
     local out = {}
     if not state then return out end
     local rs = LC.Ruleset.Get()
-    local left = rs and LC.Session.TimeLeft(state, rs.timeout, GetServerTime())
+    local left = rs and LC.Session.TimeLeft(state, rs.timeout, GetServerTime(), dropID)
     local over = left ~= nil and left <= 0
     local me = LC.Roster.MyKey()
     local drop = state.drops[dropID]
     local tierSlot = drop and LC.Items.TierSlotOfDrop(dropID, drop.item, drop.itemID)
     local voters = {}                     -- candidate -> { voter keys }
     for voter, v in pairs(state.votes[dropID] or {}) do
-        if v.c then
-            voters[v.c] = voters[v.c] or {}
-            table.insert(voters[v.c], voter)
+        for _, candidate in ipairs(v.list or { v.c }) do
+            voters[candidate] = voters[candidate] or {}
+            table.insert(voters[candidate], voter)
         end
     end
     local dropLink = drop and LC.Items.ToLink(drop.item)
@@ -121,6 +119,7 @@ local function Candidates(dropID)
         end
         if r then
             row.responseID, row.response = r.response, r.auto and C.ColorText(LC.Loc("Auto pass"), "pass") or ResponseText(r.response)
+            if r.onBehalf then row.changedBy = r.onBehalf; row.response = row.response .. " |cff999999*|r" end
         else
             row.response = over and C.ColorText(LC.Loc("No response"), "alert") or C.ColorText(LC.Loc("Waiting"), "text_muted")
             row.none = true
@@ -131,6 +130,8 @@ local function Candidates(dropID)
     for key in pairs(state.killRoster or {}) do
         if not (state.responses[dropID] and state.responses[dropID][key]) then out[#out + 1] = Row(key, nil) end
     end
+    -- the table keeps this order between equal rows, so they do not jump around on every refresh
+    table.sort(out, function(a, b) return a.key < b.key end)
     return out
 end
 
@@ -172,13 +173,56 @@ local function ReasonItems(row)
     return items
 end
 
+local function Redo()
+    local ok, why = LC.Session.Redo(redoTarget)
+    if not ok and why then NSI:Print(LC.Loc(why), "warn") end
+end
+
+-- Asks first: the votes and responses cannot be brought back.
+local function ConfirmRedo()
+    if not (selectedDrop and LC.Session.IsOpen()) then return end
+    redoTarget = selectedDrop
+    local dlg = C.CreateDialog("NSLCRedoItem", LC.Loc("Redo this item"),
+        LC.Loc("Clear the votes, responses and any award for this item and ask everyone to respond again?"),
+        LC.Loc("Confirm"), Redo, LC.Loc("Cancel"), nil)
+    LC.Frames.Shell.RaisePopup(dlg)
+end
+
 -- Vote for a candidate; voting for the same one again takes the vote back.
 local function Vote(row)
-    if not (row and selectedDrop) then return end
+    local state = LC.Session.state
+    if not (row and selectedDrop and state) then return end
     local me = LC.Roster.MyKey()
-    local ev = { id = selectedDrop, voter = me, candidate = (not row.myVote) and row.key or nil, seq = LC.Session.NextSeq() }
-    LC.Comms.Send("VOTE", ev, "RAID", nil, nil, { a = "c" })
+    if not LC.Ruleset.CanVote(me) then NSI:Print(LC.Loc("Only the loot council can vote."), "warn") return end
+    local rs = LC.Ruleset.Get()
+    local ev = { id = selectedDrop, voter = me, seq = LC.Session.NextSeq(), round = LC.Session.Round(state, selectedDrop) }
+    if rs.multiVote then
+        local mine = state.votes[selectedDrop] and state.votes[selectedDrop][me]
+        local list, had = {}, false
+        for _, c in ipairs(mine and (mine.list or { mine.c }) or {}) do
+            if c == row.key then had = true else list[#list + 1] = c end
+        end
+        if not had then list[#list + 1] = row.key end
+        ev.candidates, ev.candidate = list, list[1]
+    else
+        ev.candidate = (not row.myVote) and row.key or nil
+    end
+    -- votes go to the council only, unless everyone may look at the window
+    LC.Comms.Send("VOTE", ev, "RAID", nil, nil, rs.viewWindow ~= "all" and { a = "c" } or nil)
     LC.Session.AddVote(ev, me)
+end
+
+-- "Change response": the council corrects what a player answered.
+local function ResponseItems(row)
+    local dropID = selectedDrop
+    local drop = LC.Session.state.drops[dropID]
+    local equipLoc = select(4, C_Item.GetItemInfoInstant(drop.itemID))
+    local items = {}
+    for _, r in ipairs(LC.Ruleset.ResponsesFor(equipLoc ~= "" and equipLoc or nil)) do
+        items[#items + 1] = { type = "button", label = C.ColorText(LC.Loc(r.text), LC.UI.ResponseColor(r)),
+            fnc = function() LC.Session.ChangeResponse(dropID, row.key, r.id) end }
+    end
+    return items
 end
 
 local function Menu(row)
@@ -190,8 +234,13 @@ local function Menu(row)
         items[#items + 1] = { type = "submenu", label = LC.Loc("Award for..."), items = ReasonItems(row) }
         items[#items + 1] = { type = "separator" }
     end
-    items[#items + 1] = { type = "button", label = LC.Loc("Vote"), fnc = function() Vote(row) end }
-    C.ShowContextMenu(items)
+    if LC.Ruleset.IAmCouncil() and LC.Session.IsOpen() and selectedDrop then
+        items[#items + 1] = { type = "submenu", label = LC.Loc("Change response"), items = ResponseItems(row) }
+    end
+    if LC.Ruleset.CanVote(LC.Roster.MyKey()) then
+        items[#items + 1] = { type = "button", label = LC.Loc("Vote"), fnc = function() Vote(row) end }
+    end
+    if #items > 0 then C.ShowContextMenu(items) end
 end
 
 -- ---- item strip (left) ---------------------------------------------------
@@ -288,7 +337,6 @@ function VF.Refresh()
     stripBox.scrollChild:SetHeight(math.max(1, #order * (STRIP_BTN + 4)))
     stripBox:UpdateScrollBar()
     RefreshHeader(state)
-    if awardBtn then awardBtn:SetText(LC.Loc(state and selectedDrop and state.awards[selectedDrop] and "Reassign" or "Award")) end
     -- New row tables every refresh: keep the same player selected.
     local prev = candTable:GetSelected()
     local rows = selectedDrop and Candidates(selectedDrop) or {}
@@ -389,7 +437,21 @@ function VF.Build()
         { key = "name", title = "Name", flex = 1, sortValue = function(r) return (r.key or ""):lower() end },
         { key = "rank", title = "Rank", width = 100, sortValue = function(r) return r.rankIndex or 99 end,
           text = function(r) return r.rank or "-" end },
-        { key = "response", title = "Response", width = 130, sortValue = function(r) return (r.responseRank or 0) * 1000 + (r.votes or 0) end },
+        { key = "response", title = "Response", width = 130, -- response, then item level diff (biggest upgrade first, unknown last); equal rows stay alphabetical (the
+          -- order Candidates returns). Never by votes: rows must not move when someone votes.
+          sortValue = function(r) return (r.responseRank or 0) * 100000 + (r.delta or -9999) end,
+          init = function(cell)
+              cell:EnableMouse(true)
+              Propagate(cell)
+              cell:SetScript("OnEnter", function(self)
+                  local d = self:GetParent().data
+                  if not (d and d.changedBy) then return end
+                  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                  GameTooltip:AddLine(string.format(LC.Loc("Changed by %s"), LC.Roster.Display(d.changedBy) or d.changedBy))
+                  GameTooltip:Show()
+              end)
+              cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+          end },
         { key = "gearicons", title = "Equipped", width = GEAR_W, sortable = false,
           init = function(cell)
               cell.gear = {}
@@ -481,6 +543,7 @@ function VF.Build()
         { key = "sim", title = "Sim %", width = 64, align = "RIGHT", text = function(r) return r.sim and string.format("%.1f", r.sim) or "-" end,
           sortValue = function(r) return r.sim or -1 end },
         { key = "votes", title = "Votes", width = 64, align = "CENTER",
+          sortable = false,
           init = function(cell)
               cell.fs = cell:CreateFontString(nil, "OVERLAY")
               NSI:SetUIFont(cell.fs, "small")
@@ -500,7 +563,7 @@ function VF.Build()
           end,
           render = function(cell, d)
               cell.rowData = d
-              cell.btn.frame:SetShown(true)           -- council members can vote before a player has responded
+              cell.btn.frame:SetShown(LC.Ruleset.CanVote(LC.Roster.MyKey()))   -- also before a player has responded
               cell.btn:SetText(LC.Loc(d.myVote and "Voted" or "Vote"))
           end },
     }, { onContext = Menu, rowHeight = 34,
@@ -527,16 +590,12 @@ function VF.Build()
     C.STYLE.PaintAccent(listBorder, "SetBackdropBorderColor", 1)
     listBorder:EnableMouse(false)
 
-    local award = C.CreateButton(actions, LC.Loc("Award"), function()
-        local row = candTable:GetSelected()
-        if not row then return end
-        if row.responseID then Award(row, nil) else C.ShowContextMenu(ReasonItems(row)) end
-    end, 90, 24, nil, nil, nil, nil, nil, function() return LC.Ruleset.IAmML() end)
-    award:SetPoint("LEFT", actions, "LEFT", 0, 0)
-    awardBtn = award
+    local redo = C.CreateButton(actions, LC.Loc("Redo this item"), ConfirmRedo, 130, 24,
+        nil, nil, nil, nil, nil, function() return LC.Ruleset.IAmML() end)
+    redo:SetPoint("LEFT", actions, "LEFT", 0, 0)
 
     local hist = C.CreateButton(actions, LC.Loc("History"), function() LC.UI.HistoryFrame.Open() end, 80, 24)
-    hist:SetPoint("LEFT", award.frame, "RIGHT", 8, 0)
+    hist:SetPoint("LEFT", redo.frame, "RIGHT", 8, 0)
 
     local close = C.CreateButton(actions, LC.Loc("End session"), function() LC.Session.RequestClose() end, 110, 24,
         nil, nil, nil, nil, nil, function() return LC.Session.CanClose() end)
@@ -549,7 +608,7 @@ function VF.Build()
         if acc < 1 then return end
         acc = 0
         local rs, state = LC.Ruleset.Get(), LC.Session.state
-        local left = rs and state and LC.Session.TimeLeft(state, rs.timeout, GetServerTime())
+        local left = rs and state and LC.Session.TimeLeft(state, rs.timeout, GetServerTime(), selectedDrop)
         local over = left ~= nil and left <= 0
         if over ~= wasOver then wasOver = over; VF.Refresh() end
     end)
@@ -582,6 +641,10 @@ end
 
 -- Open on purpose (the Council button, /ns lc loot).
 function VF.Open()
+    if LC.Ruleset.IsActive() and not LC.Ruleset.CanSee(LC.Roster.MyKey()) then
+        NSI:Print(LC.Loc("Only the loot council can open the voting window."), "warn")
+        return
+    end
     VF.Build()
     if not frame then return end
     LC.Frames.Shell.Reopen(frame)
@@ -593,4 +656,8 @@ function VF.Close()
     if frame then LC.Frames.Shell.Hide(frame) end
 end
 
-LC.On("NSRT_LC_SESSION_CLOSED", function() VF.Refresh() end)
+LC.On("NSRT_LC_SESSION_CLOSED", function() VF.Close() end)
+-- The leader can change who may look, how voting works or the button colours mid-session.
+LC.On("NSRT_LC_RULESET_CHANGED", function()
+    if LC.Ruleset.IsActive() and not LC.Ruleset.CanSee(LC.Roster.MyKey()) then VF.Close() else VF.Refresh() end
+end)
