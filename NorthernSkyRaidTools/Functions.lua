@@ -746,6 +746,10 @@ function NSI:LogTimeline(e, ...)
         self.CurrentEncounterData = {
             Name = encName,
             encID = encID,
+            interface = select(4, GetBuildInfo()),
+            difficultyID = difficultyID,
+            groupSize = groupSize,
+            recordsAlerts = not IsForever,
             difficulty = IsForever and (GetDifficultyInfo(difficultyID) or tostring(difficultyID)) or TimelineDifficultyNames[difficultyID],
             pullTime = now,
             startTime = string.format("%02d:%02d", date.hour, date.minute),
@@ -760,6 +764,7 @@ function NSI:LogTimeline(e, ...)
             self.CurrentEncounterData.success = success == 1
             local elapsed = now - self.CurrentEncounterData.pullTime
             if elapsed >= 30 then
+                self.CurrentEncounterData.seconds = elapsed
                 self.CurrentEncounterData.pullTime = nil
                 self.CurrentEncounterData.length = string.format("%02d:%02d", math.floor(elapsed / 60), math.floor(elapsed % 60))
                 table.insert(NSRTTimelineData, self.CurrentEncounterData)

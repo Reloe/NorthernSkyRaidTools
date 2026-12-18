@@ -32,12 +32,28 @@ function NSI:UpdateDebugLogEvents()
         debugLogFrame:RegisterEvent("UNIT_TARGETABLE_CHANGED")
         debugLogFrame:RegisterUnitEvent("UNIT_FACTION", "boss1", "boss2", "boss3", "boss4")
         debugLogFrame:RegisterUnitEvent("UNIT_FLAGS", "boss1", "boss2", "boss3", "boss4")
+        if not IsForever then
+            self.RegisterCallback("NSRT_DebugAlerts", "NSRT_REMINDER_SHOW", function(event, info)
+                if self.CurrentEncounterData and info.ReloeReminder and info.encID == self.CurrentEncounterData.encID then
+                    self:LogTimeline(event, info.internalID)
+                end
+            end)
+            debugLogFrame:RegisterUnitEvent("UNIT_SPELLCAST_START", "boss1", "boss2", "boss3", "boss4")
+            debugLogFrame:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "boss1", "boss2", "boss3", "boss4")
+            debugLogFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "boss1", "boss2", "boss3", "boss4")
+        end
     else
         debugLogFrame:UnregisterEvent("ENCOUNTER_WARNING")
         debugLogFrame:UnregisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
         debugLogFrame:UnregisterEvent("UNIT_TARGETABLE_CHANGED")
         debugLogFrame:UnregisterEvent("UNIT_FACTION")
         debugLogFrame:UnregisterEvent("UNIT_FLAGS")
+        if not IsForever then
+            self.UnregisterCallback("NSRT_DebugAlerts", "NSRT_REMINDER_SHOW")
+            debugLogFrame:UnregisterEvent("UNIT_SPELLCAST_START")
+            debugLogFrame:UnregisterEvent("UNIT_SPELLCAST_CHANNEL_START")
+            debugLogFrame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+        end
     end
 end
 
@@ -45,8 +61,8 @@ f:SetScript("OnEvent", function(self, e, ...)
     NSI:EventHandler(e, true, false, ...)
 end)
 
-debugLogFrame:SetScript("OnEvent", function(self, e, ...)
-    NSI:LogTimeline(e, ...)
+debugLogFrame:SetScript("OnEvent", function(self, e, info)
+    NSI:LogTimeline(e, info)
 end)
 
 function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether the event comes from addon comms. We don't want to allow blizzard events to be fired manually
