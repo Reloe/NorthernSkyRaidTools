@@ -64,11 +64,22 @@ NSI:RegisterBuiltinAuraTracking("ArchaedasStellarMight", {
     },
 })
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {
+            phases = {[2] = 241.45},
+            alerts = {},
+        }
+    elseif difficultyID == 16 then
+        return {
+            phases = {[2] = 293.09},
+            alerts = {CorruptedCustodian = {228.32, 236.32}},
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
-    for difficultyID = 15, 16 do
-        self:RemoveEncounterAlert(encID, difficultyID, "Taunt")
-    end
 
     local tankConditions = self:DefaultLoadConditions()
     tankConditions.Roles.TANK = true
@@ -128,6 +139,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     self:AddEncounterAlert({group = phaseOneGroup, internalID = "ForgingStrike", name = "Forging Strike", text = "Hit+Knock", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317329,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -146,12 +158,7 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
-    local whirlwindStarts = {[1] = {49.1, 96.2, 143.4, 190.6}}
-    self:AddEncounterAlert({group = phaseOneGroup, internalID = "DirectiveWhirlwindStart", name = "Directive: Whirlwind (Start)", text = "Bait", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Bait"), dur = 6, spellID = 1322317,
-        phaseTimers = {[15] = whirlwindStarts, [16] = whirlwindStarts},
-    })
-
-    self:AddEncounterAlert({group = phaseOneGroup, internalID = "DirectiveWhirlwindEnd", name = "Directive: Whirlwind (End)", text = "Bait End", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Move"), TTSTimer = 0, dur = 2.6, spellID = 1322317,
+    self:AddEncounterAlert({group = phaseOneGroup, internalID = "DirectiveWhirlwindStart", name = "Directive: Whirlwind", text = "Bait", DisplayType = "Text", encID = encID, TTS = self:EncounterAlertLoc("Bait"), dur = 6, spellID = 1322317,
         phaseTimers = {
             [15] = {[1] = {49.3, 97.6, 144.8, 193.2}},
             [16] = {[1] = {49.3, 97.3, 144.8, 192.8}},
@@ -176,6 +183,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     self:AddEncounterAlert({group = phaseTwoGroup, internalID = "EclipsedVerdict", name = "Eclipsed Verdict", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1318047,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",

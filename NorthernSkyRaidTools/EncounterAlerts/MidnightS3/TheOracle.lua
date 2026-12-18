@@ -94,6 +94,17 @@ NSI:RegisterBuiltinAuraTracking("TheOracleUmbralCollapse", {
     },
 })
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {phases = {[1.5] = 125.99, [1.6] = 179.06, [2] = 240.65}, alerts = {}}
+    elseif difficultyID == 16 then
+        return {
+            phases = {[1.5] = 126, [1.6] = 190, [2] = 254},
+            alerts = {UmbralCollapseTargeted = {27.26, 77.28}},
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 
@@ -124,6 +135,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "DarkDischarge", name = "Dark Discharge", text = "Tank-Debuff", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1322173,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -223,6 +235,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "MindCrush", name = "Mind Crush", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326343,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",

@@ -116,44 +116,44 @@ local function ShouldApplyVersionUpdate(existing, alertDef)
     return not oldVersion or newVersion > oldVersion
 end
 
-local function ApplyVersionFields(target, updates, copyTables)
+local function ApplyVersionFields(target, updates)
     if type(updates) ~= "table" then return end
     for key, value in pairs(updates) do
-        target[key] = copyTables and type(value) == "table" and CopyTable(value) or value
+        target[key] = type(value) == "table" and CopyTable(value) or value
     end
 end
 
-local function ApplyLegacyVersionFields(target, version, copyTables)
+local function ApplyLegacyVersionFields(target, version)
     if type(version) ~= "table" then return end
 
     for key, value in pairs(version) do
         if key ~= "versionNumber" and type(key) ~= "number" then
-            target[key] = copyTables and type(value) == "table" and CopyTable(value) or value
+            target[key] = type(value) == "table" and CopyTable(value) or value
         end
     end
 end
 
-local function ApplyVersionFieldUpdates(existing, version, copyTables)
+local function ApplyVersionFieldUpdates(existing, version)
     local steps = GetVersionUpdateSteps(version)
     if steps then
         local oldVersion = GetSettingsVersionNumber(existing and existing.Version) or 0
         local newVersion = GetSettingsVersionNumber(version)
         for _, versionNumber in ipairs(steps) do
             if versionNumber > oldVersion and (not newVersion or versionNumber <= newVersion) then
-                ApplyVersionFields(existing, version[versionNumber], copyTables)
+                ApplyVersionFields(existing, version[versionNumber])
             end
         end
         return
     end
 
-    ApplyLegacyVersionFields(existing, version, copyTables)
+    ApplyLegacyVersionFields(existing, version)
 end
 
 function NSI:ApplyBuiltinAuraSettingsVersion(settings, version, isNew)
     local newVersion = GetSettingsVersionNumber(version)
     if not newVersion or (GetSettingsVersionNumber(settings.Version) or 0) >= newVersion then return end
 
-    if not isNew then ApplyVersionFieldUpdates(settings, version, true) end
+    if not isNew then ApplyVersionFieldUpdates(settings, version) end
     settings.Version = newVersion
 end
 

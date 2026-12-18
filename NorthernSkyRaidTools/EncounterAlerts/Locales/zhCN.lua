@@ -91,7 +91,6 @@ L[3544] = {
 }
 L[3546] = {
     ["DirectiveWhirlwindStart"] = {group = "阿扎达斯的回响 P1", name = "指令：旋风斩（引诱）", text = "引旋风斩"},
-    ["DirectiveWhirlwindEnd"]   = {group = "阿扎达斯的回响 P1", name = "指令：旋风斩（结束）", text = "引旋风斩 结束"},
     ["Lockdown"]                = {group = "阿扎达斯的回响 P1", name = "封锁", text = "解谜"},
     ["TransitionPuzzle"]        = {group = "阿扎达斯的回响 P1", name = "转阶段解谜", text = "转阶段解谜"},
     ["ForgingStrike"]           = {group = "阿扎达斯的回响 P1", name = "锻造打击（坦克）", text = "坦克击退"},

@@ -70,8 +70,6 @@ function NSI:CreateReminder(info)
     info = CopyReminderInfo(info)
     info.time = info.time or info.dur or 60
     info.encID = info.encID or 0
-    self.ProcessedReminder = self.ProcessedReminder or {}
-    self.ProcessedReminder[info.encID] = self.ProcessedReminder[info.encID] or {}
     if info.isTaunt then
         local class = select(3, UnitClass("player"))
         info.spellID = ClassToTauntID[class] or info.spellID
@@ -164,13 +162,16 @@ function NSI:CreateReminder(info)
         info.sound = NSRT.ReminderSettings.DefaultSound
     end
 
-    self.ProcessedReminder[info.encID][info.phase] = self.ProcessedReminder[info.encID][info.phase] or {}
+    if not info.previewSpeed then
+        self.ProcessedReminder = self.ProcessedReminder or {}
+        self.ProcessedReminder[info.encID] = self.ProcessedReminder[info.encID] or {}
+        self.ProcessedReminder[info.encID][info.phase] = self.ProcessedReminder[info.encID][info.phase] or {}
+        info.id = #self.ProcessedReminder[info.encID][info.phase]+1
+    end
     info.name = info.name or info.internalID
-    info.id = #self.ProcessedReminder[info.encID][info.phase]+1
     info.countdown = info.countdown and tonumber(info.countdown)
     info.dur = info.dur or 8
     if info.DisplayType == "Icon" and info.HideTimer == nil then info.HideTimer = NSRT.ReminderSettings.IconSettings.HideTimerText end
-    info.id = #self.ProcessedReminder[info.encID][info.phase]+1
     info.sticky = info.sticky or NSRT.ReminderSettings[settingsRef[info.DisplayType]].Sticky
     info.glowColors = info.glowunit and (info.glowColors or NSRT.ReminderSettings.GlowSettings.colors)
     if info.Decimals == nil then info.Decimals = NSRT.ReminderSettings[settingsRef[info.DisplayType]].Decimals end
@@ -753,7 +754,9 @@ function NSI:ArrangeStates(DisplayType)
 end
 
 local function GetReminderRemaining(info, now)
-    return (info.totalDuration or info.dur) - (now - info.startTime)
+    local remaining = (info.totalDuration or info.dur) - (now - info.startTime)
+    if info.previewSpeed then return remaining * info.previewSpeed end
+    return remaining
 end
 
 function NSI:SetProperties(F, info, s)
@@ -856,6 +859,7 @@ function NSI:SetProperties(F, info, s)
             F.TimerText:SetShown(timerFormat ~= "")
         end
     end
+    if info.previewSpeed then return end
     if info.isTaunt then
         F:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
         F:SetScript("OnEvent", function(self, e, ...)
@@ -1325,7 +1329,7 @@ function NSI:ScheduleReminderSoundTimers(info)
     local remainingDuration = GetReminderRemaining(info, now)
     if (info.sound or info.TTS) and not info.SoundPlayed then
         local soundTimer = info.TTSTimer or (info.spellID and NSRT.ReminderSettings.SpellTTSTimer or NSRT.ReminderSettings.TextTTSTimer)
-        timers.sound = C_Timer.NewTimer(math.max(remainingDuration - soundTimer - 0.25, 0), function()
+        timers.sound = C_Timer.NewTimer(math.max(remainingDuration - soundTimer - 0.25, 0) / (info.previewSpeed or 1), function()
             info.SoundPlayed = true
             self:PlayReminderSound(info)
             timers.sound = nil
@@ -1418,6 +1422,7 @@ function NSI:DisplayReminder(info, bypass, reschedule)
         end
     end
     if info.Ticks then
+        if info.previewSpeed then totalDuration = totalDuration * info.previewSpeed end
         for _, tick in ipairs(info.Ticks) do
             local perc = tick / totalDuration
             self:AddTickToBar(F, perc, totalDuration-tick)
@@ -2055,6 +2060,7 @@ function NSI:StopAllPreviews()
 end
 
 function NSI:HideAllReminders(FullReset)
+    if self.EncounterPreview then self:StopEncounterPreview() end
     ClearBossCastAlertEvents(self)
     self.GlowStarted = {}
     if self.ReminderSoundTimers then

@@ -25,6 +25,8 @@ NSI:RegisterBuiltinAuraGlow("LostExplorersBlinkNovaGlow", {
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
+    local tankConditions = self:DefaultLoadConditions()
+    tankConditions.Roles.TANK = true
     local TraderConditional = {
         text = "This Alert only shows if Trader Gebbo was empowered",
         func = [[return function() return NSAPI and NSAPI.ActiveBoss and NSAPI.ActiveBoss == "boss1" end]]
@@ -59,6 +61,7 @@ NSI.InitializeAlerts[encID] = function(self)
     rangedConditions.Roles.RANGED = true
 
     local data = {group = "Scrollsage Abilities", internalID = "ShreddingShards", name = "Tank-Hit", text = "Tank-Hit", DisplayType = "Text", encID = encID, phase = 1, TTS = false, dur = 6,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         spellID = 1295854,
         textColors = {1, 0, 0, 1},
         isConditional = {

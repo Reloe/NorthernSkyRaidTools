@@ -159,15 +159,24 @@ for index, cannon in ipairs(cannons) do
     })
 end
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {phases = {}, alerts = {}}
+    elseif difficultyID == 16 then
+        return {
+            phases = {},
+            alerts = {OracleSpawnRight = {23.01, 360.51}, OracleSpawnLeft = {191.63}},
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
-
-    for difficultyID = 15, 16 do
-        self:RemoveEncounterAlert(encID, difficultyID, "Taunt")
-        self:RemoveEncounterAlert(encID, difficultyID, "Soak")
-    end
+    local tankConditions = self:DefaultLoadConditions()
+    tankConditions.Roles.TANK = true
 
     self:AddEncounterAlert({group = "Vixilath", internalID = "TankHit", name = "Voidclaw Slam", text = "Tank-Hit", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1307463,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",

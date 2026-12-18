@@ -2,6 +2,9 @@ local _, NSI = ...
 
 -- Encounter metadata used by runtime reminder and alert import logic.
 
+-- Preview providers return phase starts and alert expirations in seconds from pull.
+NSI.EncounterPreviewTimings = {}
+
 NSI.EncounterIDsBySeason = {
     [1] = {
         3176, -- Imperator Averzian

@@ -20,6 +20,7 @@ UI\Reminders.lua
 UI\EncounterAlerts\Helpers.lua
 UI\EncounterAlerts\Popups.lua
 UI\EncounterAlerts\CodeEditors.lua
+UI\EncounterAlerts\Preview.lua
 UI\EncounterAlerts.lua
 UI\Cooldowns.lua
 UI\AuraSounds.lua

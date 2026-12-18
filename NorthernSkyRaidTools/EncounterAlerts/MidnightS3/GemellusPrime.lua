@@ -108,11 +108,40 @@ NSI:RegisterBuiltinAuraTracking("GemellusHunger", {
     },
 })
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {
+            phases = {[2] = 118.29, [3] = 224.49, [4] = 326.72},
+            alerts = {
+                Proliferate = {99.04, 201.26, 303.49},
+                GravityPulseTransition = {210.95, 313.95},
+                GravityPulseChannelTransition = {212.95, 315.95},
+                CosmicRipTransition = {218.07, 321.04},
+            },
+        }
+    elseif difficultyID == 16 then
+        return {
+            phases = {[2] = 116.24, [3] = 218.49, [4] = 323.74},
+            alerts = {
+                Proliferate = {98.02, 199.27, 300.52},
+                GravityPulse = {24.22, 70.47, 139.83, 186.07, 242.44, 288.72, 347.5, 393.67, 440.26},
+                GravityPulseChannel = {26.22, 72.47, 141.83, 188.07, 244.44, 290.72, 349.5, 395.67, 442.26},
+                GravityPulseTransition = {209.59, 310.62},
+                GravityPulseChannelTransition = {211.59, 312.62},
+                CosmicRipTransition = {216.69, 317.68},
+                GalacticBlast = {
+                    18.02, 36.58, 53.62, 70.62, 134.24, 153.39, 178.92, 236.49, 256.04,
+                    273.05, 290.12, 341.74, 367.16, 385.38, 403.63, 420.64, 438.05,
+                },
+            },
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
-    for difficultyID = 15, 16 do
-        self:RemoveEncounterAlert(encID, difficultyID, "Taunt")
-    end
+    local tankConditions = self:DefaultLoadConditions()
+    tankConditions.Roles.TANK = true
 
     local healerConditions = self:DefaultLoadConditions()
     healerConditions.Roles.HEALER = true
@@ -191,6 +220,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     local data = {group = "Gemellus Prime", internalID = "GalacticBlast", name = "Galactic Blast", text = "Hit+Knock", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1315808,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",

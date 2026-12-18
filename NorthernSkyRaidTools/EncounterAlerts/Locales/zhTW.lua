@@ -89,8 +89,7 @@ L[3544] = {
     -- ["MindshatterAssault"] = {text = "Soak", name = "Mindshatter Assault", group = "The Oracle"},
 }
 L[3546] = {
-    -- ["DirectiveWhirlwindStart"] = {text = "Bait", name = "Directive: Whirlwind (Start)", group = "Echo of Archaedas (P1)"},
-    -- ["DirectiveWhirlwindEnd"] = {text = "Bait End", name = "Directive: Whirlwind (End)", group = "Echo of Archaedas (P1)"},
+    -- ["DirectiveWhirlwindStart"] = {text = "Bait", name = "Directive: Whirlwind", group = "Echo of Archaedas (P1)"},
     -- ["Lockdown"] = {text = "Puzzle", name = "Lockdown", group = "Echo of Archaedas (P1)"},
     -- ["TransitionPuzzle"] = {text = "Transition Puzzle", name = "Transition Puzzle", group = "Echo of Archaedas (P1)"},
     -- ["ForgingStrike"] = {text = "Hit+Knock", name = "Forging Strike", group = "Echo of Archaedas (P1)"},

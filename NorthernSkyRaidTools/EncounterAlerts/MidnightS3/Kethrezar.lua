@@ -27,6 +27,37 @@ local P2SlamDuration = 6
 local FirstAssaultImpact = 14.5
 local AssaultInterval = 7
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {
+            phases = {[2] = 160.96},
+            alerts = {
+                LinesTargeted = {LineTimes[15][1][1]},
+                SlamDirection = {
+                    21.5, 26.2, 31, 35.7, 61.5, 66.2, 71, 75.7, 121.5, 126.2, 131, 135.7,
+                    175.46, 189.56, 196.46, 210.66, 217.46, 231.66, 238.46, 252.66, 259.46, 273.66, 280.46,
+                },
+            },
+        }
+    elseif difficultyID == 16 then
+        local phaseTwo = 182.26
+        local targeted = {LineTimes[16][1][1]}
+        for index, time in ipairs(LineTimes[16][2]) do targeted[#targeted+1] = phaseTwo + time end
+        return {
+            phases = {[2] = phaseTwo},
+            alerts = {
+                LinesTargeted = targeted,
+                SlamDirection = {
+                    21.5, 24.5, 29.2, 32.2, 37, 40, 61.9, 64.9, 69.6, 72.6, 77.4, 80.4,
+                    121.8, 124.8, 129.5, 132.5, 137.3, 140.3, 162.1, 165.1, 169.9, 172.9, 177.6, 180.7,
+                    196.76, 203.76, 210.76, 217.76, 224.76, 231.76, 238.76, 245.76, 252.76, 259.76,
+                    266.76, 273.76, 280.76,
+                },
+            },
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 
@@ -294,11 +325,32 @@ NSI.EncounterAlertStart[encID] = function(self)
                 local alert = alerts and alerts.LinesTargeted
                 if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
-                lastImpact = impact
                 local info = self:CreateReminder(alert)
                 info.phase = self.Phase
                 info.dur = math.min(info.dur, remaining)
-                self:DisplayReminder(info)
+                if not self:DisplayReminder(info) and not self:IsUsingTLAlerts() then return end
+                lastImpact = impact
+
+                -- The warning can arrive on either side of the generic reminder's start.
+                local reminders = self.ProcessedReminder[encID]
+                for reminderIndex, reminder in ipairs(reminders and reminders[self.Phase] or {}) do
+                    if reminder.ReloeReminder and reminder.internalID == "Lines" and reminder.time == times[index] then
+                        local timer = self.ReminderTimer[reminderIndex]
+                        if timer then
+                            timer:Cancel()
+                            self.ReminderTimer[reminderIndex] = nil
+                        end
+                        local activeFrame
+                        for frameIndex, display in ipairs(self["Reminder" .. reminder.DisplayType] or {}) do
+                            if display.info == reminder and display:IsShown() then
+                                activeFrame = display
+                                break
+                            end
+                        end
+                        self:HideReminder(reminder, activeFrame)
+                        break
+                    end
+                end
                 return
             end
         end

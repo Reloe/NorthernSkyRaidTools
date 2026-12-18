@@ -45,6 +45,28 @@ NSI:RegisterBuiltinAuraTracking("ForgewatcherDispel", {
     },
 })
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {
+            phases = {[1.5] = 112.81, [2] = 147.83, [2.5] = 260.34, [3] = 295.35, [3.5] = 408},
+            alerts = {
+                MatrixTargeted = {17.8, 165.63, 313.15},
+                ArrowsTargeted = {177.83, 207.83, 235.83},
+                StaffTargeted = {327.15, 357.15, 385.15},
+            },
+        }
+    elseif difficultyID == 16 then
+        return {
+            phases = {[1.5] = 122.76, [2] = 157.78, [2.5] = 280.54, [3] = 315.56, [3.5] = 438.22},
+            alerts = {
+                MatrixTargeted = {17.8, 147.56, 175.58, 305.34, 333.36, 463.02},
+                ArrowsTargeted = {187.78, 217.78, 245.78},
+                StaffTargeted = {347.36, 377.36, 405.36},
+            },
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 

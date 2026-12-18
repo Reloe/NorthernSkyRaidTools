@@ -151,6 +151,22 @@ local function ScheduleAzhemothCrystalTimers(self, difficultyID)
     SetAzhemothCrystalsActive(self, crystalsActive)
 end
 
+NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    if difficultyID == 15 then
+        return {
+            phases = {[2] = 135.08, [3] = 310.27},
+            getSafeStarts = {131.82, 295.76},
+            alerts = {GetSafe = {139.68, 314.87}},
+        }
+    elseif difficultyID == 16 then
+        return {
+            phases = {[2] = 180.4, [3] = 379},
+            getSafeStarts = {164.56, 363},
+            alerts = {GetSafe = {185, 383.6}},
+        }
+    end
+end
+
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 

@@ -66,7 +66,8 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
 
-    local data = {Version = {versionNumber = 1, [1] = {name = "Iceblade Flurry"}}, group = "Nymrissa", internalID = "WaterFlurry", name = "Iceblade Flurry", text = "Tank-Hit", DisplayType = "Text", encID = encID, phase = 1, TTS = false, dur = 5, spellID = 1282937,
+    local data = {Version = {versionNumber = 2, [1] = {name = "Iceblade Flurry"}, [2] = {loadConditions = tankConditions}}, group = "Nymrissa", internalID = "WaterFlurry", name = "Iceblade Flurry", text = "Tank-Hit", DisplayType = "Text", encID = encID, phase = 1, TTS = false, dur = 5, spellID = 1282937,
+        loadConditions = tankConditions,
         textColors = {1, 0, 0, 1},
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",

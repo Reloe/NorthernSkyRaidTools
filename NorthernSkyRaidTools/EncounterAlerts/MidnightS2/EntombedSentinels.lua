@@ -25,12 +25,15 @@ NSI:RegisterBuiltinAuraGlow("SentinelsProtovenomGlow", {
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
+    local tankConditions = self:DefaultLoadConditions()
+    tankConditions.Roles.TANK = true
     local healerConditions = self:DefaultLoadConditions()
     healerConditions.Roles.HEALER = true
     local rangedConditions = self:DefaultLoadConditions()
     rangedConditions.Roles.RANGED = true
 
     local data = {group = "Sentinels", internalID = "PoisonHits", name = "Poison Tank-Hit", text = "Tank-Hit", DisplayType = "Text", encID = encID, phase = 1, TTS = false, dur = 5,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1}, spellID = 1284458, castDuration = 1.5,
         isConditional = {
             text = "This Alert only shows if you have threat on boss1.",
@@ -55,6 +58,7 @@ NSI.InitializeAlerts[encID] = function(self)
     }
     self:AddEncounterAlert(data)
     local data = {group = "Sentinels", internalID = "BloodHits", name = "Blood Tank-Hit", text = "Tank-Hit", DisplayType = "Text", encID = encID, phase = 1, TTS = false, dur = 6,
+        loadConditions = tankConditions, Version = {versionNumber = 1, [1] = {loadConditions = tankConditions}},
         textColors = {1, 0, 0, 1}, spellID = 1284487, bossID = "boss2", castDuration = 1.5,
         isConditional = {
             text = "This Alert only shows if you have threat on boss2.",
