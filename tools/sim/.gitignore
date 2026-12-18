@@ -1,0 +1,6 @@
+*.baseline
+*.txt
+NorthernSkyRaidTools.lua
+local/
+preview.html
+preview.html.tmp

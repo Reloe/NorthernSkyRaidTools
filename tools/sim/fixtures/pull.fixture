@@ -1,0 +1,39 @@
+NSRT = {
+["ReminderSettings"] = {
+["TextSettings"] = {
+["FontSize"] = 40,
+["CenterAligned"] = true,
+["yOffset"] = 26,
+["Spacing"] = 1,
+},
+},
+["Profiles"] = {
+["Another"] = {
+["ReminderSettings"] = {
+["TextSettings"] = {
+["FontSize"] = 99,
+},
+},
+},
+},
+}
+NSRTTimelineData = {
+{
+["encID"] = 3540,
+["difficulty"] = "Mythic",
+["success"] = false,
+["length"] = "01:00",
+["events"] = {
+"[  0.00]  Phase Detected: 1",
+"[ 10.00]  INSTANCE_ENCOUNTER_ENGAGE_UNIT  id: boss1:r2:attack, boss2:r2:attack",
+"[ 11.00]  ENCOUNTER_TIMELINE_EVENT_ADDED  id: 2  dur: 15.0000  queue: 6.0000",
+"[ 21.00]  ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED  id: 2  state: Canceled",
+"[ 21.00]  ENCOUNTER_TIMELINE_EVENT_REMOVED  id: 2",
+"[ 23.00]  ENCOUNTER_TIMELINE_EVENT_REMOVED  id: 2",
+"[ 30.00]  INSTANCE_ENCOUNTER_ENGAGE_UNIT  id: boss1:r2:attack",
+"[ 34.00]  ENCOUNTER_WARNING  id: nil  dur: 3.5000  severity: 1",
+"[ 35.00]  Phase Detected: 2",
+},
+},
+}
+error("SavedVariables must never execute")

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src data:; base-uri 'none'; form-action 'none'">
+<title>NSRT · Encounter replay</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0b0f15;--card:#111720;--edge:#28313e;--muted:#a0aec0;--a:#56e2cc;--b:#e5b370;--text:#e9eff7}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,.row,.tools,.top,.transport,.tabs,.track{display:flex;align-items:center;gap:12px}
+header{height:60px;border-bottom:1px solid var(--edge);padding:0 3vw;background:#10151d}
+.logo{font-size:17px;font-weight:800;letter-spacing:1.5px}
+.muted,small{color:var(--muted)}
+.spacer{flex:1}
+main{width:min(94vw,1660px);margin:auto}
+.top{margin:20px 0 16px}
+h1{font-size:clamp(21px,2.1vw,30px);margin:0;letter-spacing:-.7px;line-height:1.25}
+#meta{color:var(--muted);margin-top:5px}
+button,input,select{font:inherit;background:#18202c;color:inherit;border:1px solid #303d4d;border-radius:6px;padding:7px 11px;min-height:34px}
+button,select{cursor:pointer}
+button:hover,select:hover{background:#263548}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}
+#pull{width:min(42vw,420px)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,27vw,414px);gap:16px}
+.panel,aside{background:var(--card);border:1px solid var(--edge);border-radius:11px;overflow:hidden}
+.panel{display:flex;flex-direction:column}
+.scene{position:relative;overflow:hidden;background:#070c12;display:grid;place-items:center;aspect-ratio:16/9}
+.scene:fullscreen,.scene.expanded{width:100vw;height:100vh;background:black}
+.scene.expanded{position:fixed;inset:0;z-index:10}
+.scene:fullscreen>:not(#game),.scene.expanded>:not(#game){display:none}
+.scene .row{position:absolute;inset:0 0 auto;padding:16px 18px;font-size:12px;font-weight:600;letter-spacing:.4px}
+#phase{padding:4px 10px;color:var(--a);border-radius:5px;background:#133435}
+#time{font-size:18px;font-family:Consolas,monospace}
+#game{position:absolute;background:radial-gradient(ellipse at center,#29454e,#162733 47%,#080d13);background-size:cover;background-position:center;overflow:hidden;pointer-events:none}
+#live{position:absolute;inset:0;line-height:1;font-synthesis:none;font-kerning:normal}
+.alert{position:absolute;white-space:pre;display:flex;align-items:center}
+.inlineIcon,.texture{display:inline-block;overflow:hidden;vertical-align:middle;line-height:0}
+.inlineIcon{width:1em;height:1em;vertical-align:-.15em}
+.inlineIcon img,.texture img{width:100%;height:100%}
+.inlineIcon img{transform:scale(1.14285714)}
+.texture,.caption,.timer,.fill{position:absolute}
+.texture{inset:0}
+.caption,.timer{white-space:pre;z-index:1}
+.fill{inset:0;background-size:100% 100%}
+.outline{-webkit-text-stroke:2px #000;paint-order:stroke fill}
+.thick{-webkit-text-stroke:4px #000;paint-order:stroke fill}
+#background{display:none}
+#backdrop{cursor:pointer;color:var(--a);font-size:13px}
+#expand{padding:5px 10px;min-height:28px}
+#incoming{position:absolute;bottom:15px;left:18px;max-width:67%;color:#c6d5e0;font-size:13px}
+#incoming span{color:var(--a);margin-right:10px}
+.lab{font-size:10px;letter-spacing:1.4px;font-weight:700;color:var(--muted);text-transform:uppercase}
+#status{border:1px solid currentColor;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600;letter-spacing:.7px;color:var(--a)}
+#status.warn{color:var(--b)}
+.controls{padding:14px 18px 17px;border-top:1px solid var(--edge)}
+#play{background:var(--a);border-color:transparent;color:#052a29;font-weight:700;min-width:88px}
+.transport{gap:7px;flex-wrap:wrap}
+.transport button{padding:6px 10px}
+#scrub{padding:0;height:18px;min-height:18px;width:100%;margin:7px 0 0;accent-color:var(--a);cursor:pointer}
+.track{font-size:11px;color:var(--muted);position:relative;padding-left:52px;margin:6px 0;line-height:1}
+.track>span{position:absolute;left:0}
+.lane{position:relative;flex:1;background:#1e2835;height:10px;border-radius:3px;cursor:pointer}
+.lane i{position:absolute;min-width:2px;height:100%;border-radius:2px;background:var(--a);opacity:.69}
+#ruler{position:relative;margin-left:52px}
+#cursor{position:absolute;top:-3px;left:0;height:16px;z-index:1;width:1px;background:white;pointer-events:none;box-shadow:0 0 3px #000}
+aside{display:flex;flex-direction:column;min-height:0;position:relative}
+aside>div{position:absolute;inset:0;display:flex;flex-direction:column}
+aside .row{padding:14px 15px 10px}
+.tabs{gap:0;border-bottom:1px solid var(--edge);padding:0 6px}
+.tabs button{flex:1;padding:9px 5px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-size:12px;font-weight:600;border-radius:0}
+.tabs button.active{border-color:var(--a);color:var(--a)}
+#filter{margin:12px;font-size:13px;min-width:0}
+#feed{overflow:auto;scrollbar-width:thin;flex:1}
+.entry{display:grid;grid-template-columns:52px 1fr auto;width:100%;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid #1e2732;padding:10px 12px;border-radius:0;gap:8px}
+.entry time{color:var(--muted);font:13px Consolas,monospace}
+.entry b{font-size:13px;display:block;font-weight:600;overflow-wrap:anywhere}
+.entry small{display:block;font-size:11px;overflow-wrap:anywhere}
+.entry .len{color:var(--muted);font-size:12px}
+.entry.current{box-shadow:inset 3px 0 var(--a);background:#173333}
+.entry.current time,.entry.current b{color:var(--a)}
+#empty{padding:20px;color:var(--muted)}
+footer{color:var(--muted);font-size:12px;margin:12px 0 24px}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--b)}
+@media(max-width:890px){.workspace{grid-template-columns:1fr}aside{height:390px}.top{flex-wrap:wrap}#pull{width:100%}header{padding:0 14px}.scene{height:clamp(290px,55vw,480px)}.scene .row{padding:10px 8px;gap:6px}#expand{font-size:11px}footer .row{flex-wrap:wrap}.transport{font-size:12px}.controls{padding:10px}.tools{flex-wrap:wrap}header .lab{display:none}}
+</style>
+</head>
+<body>
+<header>
+<svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path fill="#56e2cc" d="M13 0 16 11 26 15 16 18 13 30 10 18 0 15 10 11Z"/><circle cx="13" cy="15" r="3" fill="#10151d"/></svg>
+<span class="logo">NSRT</span><span class="muted">/</span> Encounter replay <span class="spacer"></span><span class="lab">Offline preview</span>
+</header>
+<main>
+<div class="top"><div><h1 id="boss"></h1><div id="meta"></div></div><span class="spacer"></span><span id="status"></span><select id="pull" aria-label="Select pull"></select></div>
+<div class="workspace">
+<div class="panel">
+<section class="scene" aria-label="Simulated encounter displays">
+<div id="game"><div id="live"></div></div>
+<div class="row"><span id="phase"></span><span class="spacer"></span><span id="time"></span><span id="end" class="muted"></span><button id="expand" title="Game view · F to toggle, Space to play">Full screen</button></div>
+<div id="incoming"></div>
+</section>
+<div class="controls">
+<div class="transport">
+<button id="play" title="Space">▶ Play</button><button id="back" title="Back five seconds (Left)">−5s</button><button id="forward" title="Forward five seconds (Right)">+5s</button>
+<select aria-label="Playback speed" id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+<button id="audio" aria-pressed="true" title="Toggle replay audio (M)">Audio on</button>
+<span class="spacer"></span><button id="prev">‹ Prev</button><button id="next">Next alert ›</button>
+</div>
+<div id="ruler"><input id="scrub" type="range" min="0" step=".001" value="0" aria-label="Seek encounter"></div>
+<div class="track"><span>NSRT</span><div class="lane" id="nsLane"></div></div>
+</div></div>
+<aside><div>
+<div class="row"><strong>Event inspector</strong><span class="spacer"></span><small id="count"></small></div>
+<div class="tabs"><button class="active" data-tab="alerts">NSRT</button><button data-tab="events">Timeline</button><button data-tab="sounds">Audio</button><button data-tab="recorded">Recorded</button></div>
+<input id="filter" type="search" placeholder="Find an alert, spell or ID" aria-label="Filter events">
+<div id="feed"></div>
+</div></aside>
+</div>
+<footer><div class="row"><span id="layout"></span><span class="spacer"></span><label id="backdrop">Use game screenshot<input id="background" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
+<div id="note"></div><details id="details"><summary id="summary"></summary><div id="issues"></div></details></footer>
+</main>
+<script type="application/json" id="phrases"><!--PHRASES--></script>
+<script type="application/json" id="voices">[]</script>
+<script type="application/json" id="data"><!--PULLS--></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {pulls,media}=JSON.parse($("data").textContent);
+const layout=media.layout;
+const pad=n=>String(n).padStart(2,"0");
+const stamp=n=>pad(Math.floor(n/60))+":"+pad(Math.floor(n)%60);
+const diff=n=>({14:"Normal",15:"Heroic",16:"Mythic"}[n]||"Difficulty "+n);
+const role={DAMAGER:"Damage",TANK:"Tank",HEALER:"Healer"};
+const label=a=>String(a.text||a.name||a.id||"Alert").replace(/\|c[0-9A-Fa-f]{8}|\|r/g,"").replace(/\|T.*?\|t/g,"◆");
+const node=(tag,cls="",text="")=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el};
+/*RENDER*/
+let p,t=0,last,playing=false,tab="alerts",rows=[],frame,activeRows=[];
+function end(a){return Math.min(a.hide??p.seconds,p.seconds)}
+function describe(a){
+    if(tab==="events"){
+        let name=a.name.replace("ENCOUNTER_TIMELINE_EVENT_","").replace("ENCOUNTER_","").replaceAll("_"," ").toLowerCase();
+        if(a.state!=null)name=["Active","Paused","Finished","Canceled"][a.state];
+        const ref=a.severity!=null?["Low","Medium","High"][a.severity]+" severity":(typeof a.id==="number"?"Timeline #":"")+a.id;
+        return [name[0].toUpperCase()+name.slice(1),ref];
+    }
+    if(tab==="sounds")return [a.text||a.file,a.file?"Sound file":"Text to speech"];
+    if(tab==="recorded")return a.phase!=null?["Phase "+a.phase,"Logged phase"]:[a.id,"Logged display"];
+    return [label(a),[a.id,a.spell?"Spell "+a.spell:"",a.kind,a.tts?"TTS":""].filter(Boolean).join(" · ")];
+}
+function feed(){
+    const list=p[tab]||[],q=$("filter").value.trim().toLowerCase();
+    const box=$("feed");box.replaceChildren();rows=[];activeRows=[];
+    for(const a of list){
+        const [title,sub]=describe(a);
+        if(![title,sub,a.name,a.spell,a.id].join(" ").toLowerCase().includes(q))continue;
+        const el=node("button","entry "+tab);
+        const info=node("div");info.append(node("b","",title),node("small","",sub));
+        el.append(node("time","",stamp(a.time)),info,node("span","len",a.duration?Number(a.duration.toFixed(2))+"s":""));
+        el.title=a.time.toFixed(3)+" s · "+sub;
+        el.onclick=()=>{
+            pause();seek(a.time);
+            if(tab==="sounds"&&audible){
+                playCue(a);
+                nextCue=p.sounds.indexOf(a)+1;
+            }
+        };
+        box.append(el);rows.push({a,el});
+    }
+    $("count").textContent=rows.length+" / "+list.length;
+    if(!rows.length){
+        const empty=node("div","",list.length?"No matching events.":"No events in this track.");
+        empty.id="empty";
+        box.append(empty);
+    }
+    paint();
+}
+function drawTimeline(){
+    const el=$("nsLane");
+    el.replaceChildren();
+    for(const e of p.alerts){
+        const bar=node("i");
+        bar.style.left=(100*e.time/p.seconds)+"%";
+        bar.style.width=Math.max(0,100*(end(e)-e.time)/p.seconds)+"%";
+        bar.title=stamp(e.time)+" · "+label(e);
+        el.append(bar);
+    }
+    const cursor=node("i");
+    cursor.id="cursor";
+    el.append(cursor);
+    el.onclick=ev=>{pause();seek((ev.clientX-el.getBoundingClientRect().left)/el.clientWidth*p.seconds)};
+}
+const voices=JSON.parse($("voices").textContent),activeAudio=new Set();
+let audible=true,nextCue=0,speaking=false;
+function silence(speechOnly=false){
+    for(const clip of activeAudio){
+        if(speechOnly&&!clip.spoken)continue;
+        clip.pause();
+        activeAudio.delete(clip);
+    }
+    if(speaking)window.speechSynthesis.cancel();
+    speaking=false;
+}
+function playCue(cue){
+    if(!audible)return;
+    if(cue.overlap===false)silence(true);
+    const url=cue.file?media.sounds[cue.file]:voices[cue.clip-1];
+    const volume=Math.max(0,Math.min(1,(cue.volume??100)/100));
+    const rate=Math.min(3,Math.max(.5,Number($("speed").value)));
+    function unavailable(){
+        $("audio").textContent="Audio unavailable";
+        $("audio").title="Playback failed for "+(cue.text||cue.file);
+    }
+    function speech(){
+        if(!cue.text||!window.speechSynthesis)return unavailable();
+        const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith("en"));
+        if(!voice)return unavailable();
+        const phrase=new SpeechSynthesisUtterance(cue.text);
+        phrase.voice=voice;phrase.volume=volume;phrase.rate=rate;
+        phrase.onerror=e=>{if(!["canceled","interrupted"].includes(e.error))unavailable()};
+        speaking=true;
+        window.speechSynthesis.speak(phrase);
+    }
+    if(!url)return speech();
+    const clip=new Audio(url);
+    clip.spoken=!!cue.text;
+    activeAudio.add(clip);
+    clip.volume=volume;clip.playbackRate=rate;
+    clip.onended=()=>activeAudio.delete(clip);
+    clip.play().catch(()=>{if(activeAudio.delete(clip))speech()});
+}
+function playDue(){
+    while(nextCue<p.sounds.length&&p.sounds[nextCue].time<=t)playCue(p.sounds[nextCue++]);
+}
+$("audio").onclick=()=>{
+    audible=!audible;
+    if(!audible)silence();
+    $("audio").textContent=audible?"Audio on":"Muted";
+    $("audio").title="Toggle replay audio (M)";
+    $("audio").setAttribute("aria-pressed",String(audible));
+};
+function seek(time){
+    silence();
+    t=Math.max(0,Math.min(time,p.seconds));
+    nextCue=p.sounds.findIndex(cue=>cue.time>=t);
+    if(nextCue<0)nextCue=p.sounds.length;
+    paint();
+}
+function pause(){
+    silence();
+    playing=false;
+    cancelAnimationFrame(frame);
+    $("play").textContent="▶ Play";
+}
+function tick(now){
+    if(!playing)return;
+    t=Math.min(p.seconds,t+(now-last)/1000*Number($("speed").value));
+    playDue();
+    paint();
+    last=now;
+    if(t>=p.seconds)pause();else frame=requestAnimationFrame(tick);
+}
+function play(){
+    if(playing)return pause();
+    if(t>=p.seconds)seek(0);
+    playing=true;last=performance.now();$("play").textContent="Ⅱ Pause";
+    playDue();
+    frame=requestAnimationFrame(tick);
+}
+function skip(direction){
+    pause();
+    const alerts=tab==="alerts"&&$("filter").value?rows.map(r=>r.a):p.alerts;
+    const a=direction>0?alerts.find(a=>a.time>t+.001):alerts.findLast(a=>a.time<t-.001);
+    seek(a?a.time:direction>0?p.seconds:0);
+}
+function paint(){
+    $("time").textContent=stamp(t)+"."+String(Math.floor(t*10)%10);
+    $("scrub").value=t;
+    $("cursor").style.left=100*t/p.seconds+"%";
+    $("phase").textContent=t>=p.seconds?(p.success?"Kill":"Wipe"):"Phase "+(p.phases.findLast(e=>e.time<=t)?.phase??1);
+    for(const [a,record] of drawn){
+        if(t<a.time||t>=end(a)){
+            record.item.remove();
+            drawn.delete(a);
+        }
+    }
+    for(const a of p.alerts)if(a.time<=t&&t<end(a))drawAlert(a);
+    const next=p.alerts.find(e=>e.time>t+.001);
+    $("incoming").replaceChildren();
+    if(next)$("incoming").append(node("span","lab","Next in "+(next.time-t).toFixed(1)+"s"),label(next));
+    const current=tab==="alerts"?rows.filter(r=>r.a.time<=t&&end(r.a)>t):[rows.findLast(r=>r.a.time<=t)].filter(Boolean);
+    if(current.length!==activeRows.length||current.some((r,i)=>activeRows[i]!==r)){
+        for(const r of activeRows)r.el.classList.remove("current");
+        for(const r of current)r.el.classList.add("current");
+        activeRows=current;
+        const el=current.at(-1)?.el;
+        if(el&&!$("feed").matches(":hover"))$("feed").scrollTop=el.offsetTop-$("feed").offsetTop-60;
+    }
+}
+function selectPull(index){
+    pause();p=pulls[index];t=0;nextCue=0;
+    drawn.clear();
+    $("live").replaceChildren();
+    $("boss").textContent=p.boss;
+    $("meta").textContent=[diff(p.difficulty),role[p.role]||p.role,p.threat!=null?"Threat "+p.threat:"","Interface "+p.interface,p.alerts.length+" NSRT alerts"].filter(Boolean).join("  ·  ");
+    $("status").textContent=p.status==="INCOMPLETE"?p.status:(p.checkAlerts?"PHASE + ALERT ":"PHASE ")+p.status;
+    $("status").classList.toggle("warn",p.status!=="MATCH");
+    $("scrub").max=p.seconds;
+    $("end").textContent="/ "+stamp(p.seconds);
+    $("filter").value="";
+    drawTimeline();
+    $("note").textContent=(p.merged?p.merged+" cast events inferred from combat data. ":!p.casts?"No boss casts recorded. ":"")+
+        (!p.recordsAlerts?"No recorded alert IDs for comparison. ":"")+
+        "F for game view · Space to play or pause · ← / → to seek.";
+    $("details").hidden=!p.issues.length;
+    $("summary").textContent=p.issues.length+" replay differences or missing inputs";
+    $("issues").replaceChildren(...p.issues.map(x=>node("div","",x)));
+    feed();
+    if(p.alerts.length)seek(p.alerts[0].time);
+}
+pulls.forEach((pull,i)=>{
+    pull.recorded.push(...pull.expected);
+    pull.recorded.sort((a,b)=>a.time-b.time);
+    $("pull").add(new Option("#"+pull.index+"  ·  "+pull.boss+"  ·  "+stamp(pull.seconds)+"  ·  "+(pull.success?"Kill":"Wipe"),i));
+});
+$("pull").onchange=()=>selectPull($("pull").selectedIndex);
+$("play").onclick=play;
+$("back").onclick=()=>seek(t-5);
+$("forward").onclick=()=>seek(t+5);
+$("prev").onclick=()=>skip(-1);
+$("next").onclick=()=>skip(1);
+$("filter").oninput=feed;
+$("scrub").oninput=()=>{pause();seek(Number($("scrub").value))};
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
+    tab=b.dataset.tab;
+    document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));
+    $("filter").value="";feed();
+});
+document.addEventListener("keydown",ev=>{
+    if(ev.key==="Escape")scene.classList.remove("expanded");
+    if(ev.key.toLowerCase()==="m"&&!ev.target.matches("input")&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){$("audio").click();return}
+    if(ev.key.toLowerCase()==="f"&&!ev.target.matches("input")&&!ev.altKey&&!ev.ctrlKey&&!ev.metaKey){expand();return}
+    if(ev.target.matches("input,select,button")||ev.altKey||ev.ctrlKey||ev.metaKey)return;
+    if(ev.key===" ")play();else if(ev.key==="ArrowLeft")seek(t-5);else if(ev.key==="ArrowRight")seek(t+5);else if(ev.key==="n")skip(1);else if(ev.key==="p")skip(-1);else return;
+    ev.preventDefault();
+});
+selectPull(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+local function checkAlerts(sim, id, expected)
+    local count = 0
+    for index, alert in ipairs(sim.alerts) do
+        if alert.id == id then
+            count = count + 1
+            local entry = expected[count]
+            assert(entry, ("unexpected %s at %.3fs"):format(id, alert.time))
+            assert(math.abs(alert.time - entry[1]) < 0.001 and math.abs(alert.duration - entry[2]) < 0.001,
+                ("%s #%d expected %.3fs for %.3fs, got %.3fs for %.3fs"):format(
+                    id, count, entry[1], entry[2], alert.time, alert.duration))
+        end
+    end
+    assert(count == #expected, ("%s expected %d displays, got %d"):format(id, #expected, count))
+end
+
+return function(test, new)
+    local cases = {
+        {name = "Heroic", difficulty = 15, descent = 120, duration = 96, burst = 141.25, offset = 1.25,
+            spawn = 157.25, shoot = 165.45, lines = {{16.4, 7.8}, {48.2, 7.8}, {80.2, 7.8}, {157.65, 7.8}}},
+        {name = "Mythic", difficulty = 16, descent = 150, duration = 120, burst = 167.5, offset = -1.5,
+            spawn = 186.4, shoot = 194.5, lines = {{19.2, 7.8}, {53.2, 7.8}, {87.2, 7.8}, {186.7, 7.8}}},
+    }
+    for index, case in ipairs(cases) do
+        test(case.name .. " Azhemoth corrects crystal windows and reminders after descent", function()
+            local sim = new{encounter = 3540, difficulty = case.difficulty, defaults = true}
+            local n = sim.nsi
+            sim:start()
+            sim:unit("boss1", {exists = true})
+            sim:advance(case.descent - 10)
+            sim:unit("boss2", {exists = true})
+            sim:timeline(1, 15)
+            sim:advance(case.descent - 2)
+            sim:unit("boss2", {exists = false})
+            sim:emit("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+            sim:advance(case.descent - 1)
+            sim:emit("ENCOUNTER_WARNING", {duration = 3.5, severity = sim.env.Enum.EncounterEventSeverity.Medium})
+            assert(n.Phase == 1, "warning alone advanced Azhemoth")
+            sim:advance(case.descent)
+            sim:emit("UNIT_SPELLCAST_START", "boss1")
+            assert(n.Phase == 2 and n.PhaseSwapTime == case.descent, "descent did not anchor phase 2")
+            checkAlerts(sim, "GetSafe", {{case.descent - 2, 0}, {case.descent, 4.6}})
+
+            -- The first event anchors the correction, even when the matching duration arrives last.
+            sim:advance(case.burst)
+            for id = 2, 5 do sim:timeline(id, id + 20) end
+            assert(not n.AzhemothTimingConfirmed, "confirmed without the difficulty-specific duration")
+            sim:advance(case.burst + 0.2)
+            sim:timeline(6, case.duration)
+            assert(n.AzhemothTimingConfirmed and n.AzhemothTimerOffset == case.offset,
+                ("expected offset %s, got %s"):format(case.offset, tostring(n.AzhemothTimerOffset)))
+            sim:advance(case.spawn - 0.01)
+            assert(not n.AzhemothCrystalsActive, "crystals opened early")
+            sim:advance(case.spawn + 0.01)
+            assert(n.AzhemothCrystalsActive, "corrected crystal window did not open")
+            sim:advance(case.shoot - 0.01)
+            assert(n.AzhemothCrystalsActive, "crystals closed early")
+            sim:advance(case.shoot + 0.01)
+            assert(not n.AzhemothCrystalsActive, "corrected crystal window did not close")
+            checkAlerts(sim, "CrystalShoot", case.lines)
+            sim:stop(false)
+            assert(not n.AzhemothGetSafe and not n.AzhemothTimerOffset, "descent state survived wipe")
+        end)
+
+        test(case.name .. " Azhemoth cancels pending crystals on wipe and immediate repull", function()
+            local sim = new{encounter = 3540, difficulty = case.difficulty, defaults = true}
+            local n = sim.nsi
+            sim:start()
+            sim:advance(10)
+            sim:stop(false)
+            sim:start()
+            sim:advance(20)
+            assert(n.Phase == 1 and not n.AzhemothCrystalsActive, "old crystal timer fired on repull")
+            checkAlerts(sim, "CrystalShoot", {})
+            sim:advance(30)
+            assert(n.AzhemothCrystalsActive, "repull crystal window did not open")
+            checkAlerts(sim, "CrystalShoot", {{10 + case.lines[1][1], 7.8}})
+            sim:stop(false)
+            assert(not n.AzhemothCrystalsActive and not n.AzhemothCrystalTimers, "wipe left crystals active")
+        end)
+    end
+
+    test("Mythic Gemellus speaks only the Gravity Pulse pre-alert when the cast is late", function()
+        local sim = new{encounter = 3545, difficulty = 16}
+        sim:start()
+        sim:advance(0.02)
+        sim:timeline(422, 22)
+        sim:advance(23.22)
+        sim:timeline(432, 46)
+        sim:state(422, 2)
+        sim:advance(63)
+        checkAlerts(sim, "GravityPulse", {{15.02, 8}, {23.22, 1}, {62.22, 8}})
+        checkAlerts(sim, "GravityPulseChannel", {{24.22, 2}})
+        local cues = {}
+        for index, cue in ipairs(sim.sounds) do
+            if cue.text == "Pushback" or cue.file == "Pushback.ogg" then
+                cues[#cues+1] = cue.time
+            end
+        end
+        assert(#cues == 2 and math.abs(cues[1]-15.02) < 0.001 and math.abs(cues[2]-62.22) < 0.001,
+            "unexpected Pushback audio at " .. table.concat(cues, ", "))
+        sim:stop(false)
+    end)
+
+    test("Keth'rezar targeting suppresses only the corresponding Lines before or after it appears", function()
+        for index, case in ipairs({{time = 85.6}, {time = 88}, {time = 88, disabled = true}}) do
+            local sim = new{encounter = 3541, difficulty = 16}
+            local n = sim.nsi
+            sim:start()
+            sim:advance(case.time)
+            if case.disabled then n:GetEncounterAlertsForDifficulty(3541, 16).LinesTargeted.enabled = false end
+            local warning = {duration = 10, severity = sim.env.Enum.EncounterEventSeverity.Medium}
+            sim:emit("ENCOUNTER_WARNING", warning)
+            sim:emit("ENCOUNTER_WARNING", warning)
+            sim:advance(100)
+            local expected = {}
+            if case.time > 86.6 then
+                expected[1] = {86.6, 10}
+                for row, alert in ipairs(sim.alerts) do
+                    if alert.id == "Lines" then
+                        assert(case.disabled and alert.hide >= 96.6 or not case.disabled and alert.hide == case.time)
+                    end
+                end
+            end
+            checkAlerts(sim, "LinesTargeted", case.disabled and {} or {{case.time, math.min(10, 96.6 - case.time)}})
+            sim:timeline(1, 8)
+            sim:advance(122)
+            expected[#expected+1] = {110.7, 10}
+            checkAlerts(sim, "Lines", expected)
+            sim:stop(false)
+        end
+    end)
+
+    for index, defaults in ipairs({true, false}) do
+        test("Mythic Keth'rezar phase and warnings " .. (defaults and "with defaults" or "without defaults"), function()
+            local sim = new{encounter = 3541, difficulty = 16, defaults = defaults}
+            local n = sim.nsi
+            local warning = {duration = 10, severity = sim.env.Enum.EncounterEventSeverity.Medium}
+            sim:start()
+            sim:advance(12)
+            sim:timeline(1, 9)
+            assert(n.Phase == 1, "unrelated timeline advanced Keth'rezar")
+            sim:timeline(2, 8)
+            sim:advance(13)
+            sim:timeline(3, 8)
+            assert(n.Phase == 2 and n.PhaseSwapTime == 12, "phase 2 anchor missing or reset")
+            sim:emit("ENCOUNTER_WARNING", warning)
+            sim:advance(24)
+            sim:emit("ENCOUNTER_WARNING", warning)
+            sim:emit("ENCOUNTER_WARNING", warning)
+            if defaults then
+                checkAlerts(sim, "FirstSoak", {{7, 10}})
+                checkAlerts(sim, "FirstTankSoak", {})
+                checkAlerts(sim, "AddSpawns", {{14, 6}})
+                checkAlerts(sim, "LinesTargeted", {{24, 8.7}})
+            else
+                assert(#sim.alerts == 0, "missing defaults produced alerts")
+            end
+            sim:stop(false)
+            assert(not n.Phase and not n.EncounterID and not n.KethrezarSlamDirectionDisplays,
+                "Keth'rezar encounter state survived wipe")
+            local count = #sim.alerts
+            sim:advance(60)
+            assert(#sim.alerts == count, "Keth'rezar timer fired after wipe")
+        end)
+    end
+end
