@@ -239,13 +239,18 @@ NSI.EncounterAlertStart[encID] = function(self)
         self:StartReminders(self.Phase, nil, elapsed)
     end
 
-    local function ShowAlert(alertID, maxDuration)
+    local function ShowAlert(alertID, maxDuration, visualOnly)
         local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
         local alert = alerts and alerts[alertID]
         if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
         local reminder = self:CreateReminder(alert)
         reminder.phase = self.Phase
+        if visualOnly then
+            reminder.TTS = false
+            reminder.countdown = false
+            reminder.sound = nil
+        end
         if maxDuration then reminder.dur = math.min(reminder.dur, maxDuration) end
         self:DisplayReminder(reminder)
         return GetTime() + reminder.dur
@@ -282,9 +287,9 @@ NSI.EncounterAlertStart[encID] = function(self)
         end
     end
 
-    local function WarnPulse(alertID, remaining)
+    local function WarnPulse(alertID, remaining, visualOnly)
         if (pulseWarningEnds[alertID] or 0) <= GetTime() then
-            pulseWarningEnds[alertID] = ShowAlert(alertID, remaining)
+            pulseWarningEnds[alertID] = ShowAlert(alertID, remaining, visualOnly)
         end
     end
 
@@ -294,7 +299,8 @@ NSI.EncounterAlertStart[encID] = function(self)
         if lastCast[alertID] and now - lastCast[alertID] < 0.4 then return end
         lastCast[alertID] = now
 
-        WarnPulse(alertID, GravityPulseCastTime)
+        -- A late cast can outlast the spoken pre-alert. Only refresh the visual countdown.
+        WarnPulse(alertID, GravityPulseCastTime, true)
         local followupID = alertID == "GravityPulse" and "GravityPulseChannel" or "GravityPulseChannelTransition"
         local alerts = self:GetEncounterAlertsForDifficulty(encID, difficulty)
         local followup = alerts and alerts[followupID]
