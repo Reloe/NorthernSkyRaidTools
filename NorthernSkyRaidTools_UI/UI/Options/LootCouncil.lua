@@ -67,7 +67,10 @@ local DOT_ON, DOT_OFF = "|TInterface\\COMMON\\Indicator-Green:16|t", "|TInterfac
 local function CouncilStatusText()
     local lc = LC()
     if lc and not lc.dead and lc.State.IsArmed() then
-        return DOT_ON .. " |cff33ff66" .. NSI:Loc("Loot council is active for this raid group") .. "|r"
+        local text = DOT_ON .. " |cff33ff66" .. NSI:Loc("Loot council is active for this raid group") .. "|r"
+        local ml = lc.Ruleset.MLKey()
+        if ml then text = text .. " (" .. lc.Roster.Display(ml) .. ")" end
+        return text
     end
     local why
     if not lc or lc.dead then why = "the loot council is switched off"
@@ -77,14 +80,17 @@ local function CouncilStatusText()
     return DOT_OFF .. " |cffff4040" .. NSI:Loc("Loot council is inactive for this raid group") .. "|r |cff999999(" .. NSI:Loc(why) .. ")|r"
 end
 
--- The tab is built once, so keep the status line current while the tab is open.
+-- The tab is built once, so keep the status line current while the tab is open. The page is only refreshed
+-- when the line changes, so typing in a text box is not overwritten.
+local shownStatus
 local function RefreshStatus()
     local menu = NSI.UI and NSI.UI.Core and NSI.UI.Core.NSUI and NSI.UI.Core.NSUI.MenuFrame
-    local frame = menu and menu.CurrentName and menu.AllFramesByName and menu.AllFramesByName[menu.CurrentName]
-    if not (frame and frame.widget_list and frame:IsVisible()) then return end
-    for _, w in ipairs(frame.widget_list) do
-        if w._get == CouncilStatusText then w:SetText(CouncilStatusText()) end
-    end
+    local frame = menu and menu.CurrentName == "LootCouncil" and menu.AllFramesByName.LootCouncil
+    if not (frame and frame.RefreshOptions and frame:IsVisible()) then return end
+    local status = CouncilStatusText()
+    if status == shownStatus then return end
+    shownStatus = status
+    frame.RefreshOptions()
 end
 
 local statusTicker
@@ -108,7 +114,6 @@ local function BuildOptions()
 
     add({ type = "label", get = CouncilStatusText })
     KeepStatusFresh()
-    add({ type = "break" })
 
     add({ type = "label", get = function() return "Loot Council" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
@@ -117,7 +122,6 @@ local function BuildOptions()
         get = function() return NSI.Modules:IsActive("LootCouncil") end,
         set = function(_, _, value) NSI.Modules:SetActive("LootCouncil", value) end,
     })
-    add({ type = "break" })
     add({
         type = "button", name = "Open Loot Council", desc = "Opens the council window.",
         func = function() NSI.Modules:HandleLootCommand("") end,
@@ -142,7 +146,6 @@ local function BuildOptions()
         type = "button", name = "Run Test Session", desc = "Opens a simulated session on your own, no group needed.",
         func = function() NSI.Modules:HandleLootCommand("test") end,
     })
-    add({ type = "break" })
 
     add({ type = "label", get = function() return "When You Lead a Raid" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
@@ -163,7 +166,45 @@ local function BuildOptions()
         type = "button", name = "Stop for this raid", desc = "Stand everyone down for the group you are leading.",
         func = function() SetForRaid(false) end,
     })
-    add({ type = "break" })
+
+    add({ type = "label", get = function() return "Your Loot Settings (only affect you)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
+    add({
+        type = "toggle", boxfirst = true, name = "Tell me when a raid uses Northern Sky",
+        desc = "Prints a chat message when you join a raid whose leader has the loot council on, so you know it is active for that session.",
+        get = function() local s = Settings(); return not s or s.joinNotice ~= false end,
+        set = function(_, _, value) local s = Settings(); if s then s.joinNotice = value end end,
+    })
+    add({
+        type = "toggle", boxfirst = true, name = "Auto-pass Blizzard rolls",
+        desc = "When a raid uses the loot council, pass on Blizzard's roll so the loot master can collect the item. Skipped when the loot master is offline or in another zone.",
+        get = function() local s = Settings(); return s and s.autoPass or false end,
+        set = function(_, _, value) local s = Settings(); if s then s.autoPass = value end end,
+    })
+    add({
+        type = "toggle", boxfirst = true, name = "Only auto-pass in guild groups",
+        desc = "Recommended. In a group that is mostly not your guild (a pug) you keep your normal rolls, so nobody can take loot from you.",
+        get = function() local s = Settings(); return s and s.autoPassGuildOnly or false end,
+        set = function(_, _, value) local s = Settings(); if s then s.autoPassGuildOnly = value end end,
+    })
+    add({
+        type = "toggle", boxfirst = true, name = "Auto-pass items I cannot use",
+        desc = "Answers Pass for you on armor your class cannot wear (for example plate on a cloth wearer), so you are not asked. Weapons and accessories are never auto-passed.",
+        get = function() local s = Settings(); return s and s.autoPassUnusable or false end,
+        set = function(_, _, value) local s = Settings(); if s then s.autoPassUnusable = value end end,
+    })
+    add({
+        type = "toggle", boxfirst = true, name = "Show auto-passed items under Already voted",
+        desc = "Items that were passed for you because your class cannot use them stay in the response window's Already voted list, so you can still change the answer. Turn off to hide them.",
+        get = function() local s = Settings(); return not s or s.showAutoPassed ~= false end,
+        set = function(_, _, value)
+            local s = Settings()
+            if s then s.showAutoPassed = value end
+            local lc = Live()
+            if lc and lc.Frames.LootFrame then lc.Frames.LootFrame.Refresh() end
+        end,
+    })
+
+    add({ type = "breakline" })     -- right column: what the raid leader sets for everyone
 
     add({ type = "label", get = function() return "Ruleset (sent to the raid when you lead)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
@@ -195,7 +236,6 @@ local function BuildOptions()
         get = function() local r = Ruleset(); return r and r.backupName or "" end,
         set = function(_, _, value) local r = Ruleset(); if r then r.backupName = value or ""; Changed() end end,
     })
-    add({ type = "break" })
 
     add({ type = "label", get = function() return "Council (the raid leader is always on it)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
@@ -245,7 +285,6 @@ local function BuildOptions()
             Changed()
         end,
     })
-    add({ type = "break" })
 
     add({ type = "label", get = function() return "Difficulties" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     for _, d in ipairs({ { 14, "Normal" }, { 15, "Heroic" }, { 16, "Mythic" } }) do
@@ -255,45 +294,6 @@ local function BuildOptions()
             set = function(_, _, value) local r = Ruleset(); if r then r.difficulties[d[1]] = value; Changed() end end,
         })
     end
-    add({ type = "break" })
-
-    add({ type = "label", get = function() return "Your Loot Settings (only affect you)" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
-    add({
-        type = "toggle", boxfirst = true, name = "Tell me when a raid uses Northern Sky",
-        desc = "Prints a chat message when you join a raid whose leader has the loot council on, so you know it is active for that session.",
-        get = function() local s = Settings(); return not s or s.joinNotice ~= false end,
-        set = function(_, _, value) local s = Settings(); if s then s.joinNotice = value end end,
-    })
-    add({
-        type = "toggle", boxfirst = true, name = "Auto-pass Blizzard rolls",
-        desc = "When a raid uses the loot council, pass on Blizzard's roll so the loot master can collect the item. Skipped when the loot master is offline or in another zone.",
-        get = function() local s = Settings(); return s and s.autoPass or false end,
-        set = function(_, _, value) local s = Settings(); if s then s.autoPass = value end end,
-    })
-    add({
-        type = "toggle", boxfirst = true, name = "Only auto-pass in guild groups",
-        desc = "Recommended. In a group that is mostly not your guild (a pug) you keep your normal rolls, so nobody can take loot from you.",
-        get = function() local s = Settings(); return s and s.autoPassGuildOnly or false end,
-        set = function(_, _, value) local s = Settings(); if s then s.autoPassGuildOnly = value end end,
-    })
-    add({
-        type = "toggle", boxfirst = true, name = "Auto-pass items I cannot use",
-        desc = "Answers Pass for you on armor your class cannot wear (for example plate on a cloth wearer), so you are not asked. Weapons and accessories are never auto-passed.",
-        get = function() local s = Settings(); return s and s.autoPassUnusable or false end,
-        set = function(_, _, value) local s = Settings(); if s then s.autoPassUnusable = value end end,
-    })
-    add({
-        type = "toggle", boxfirst = true, name = "Show auto-passed items under Already voted",
-        desc = "Items that were passed for you because your class cannot use them stay in the response window's Already voted list, so you can still change the answer. Turn off to hide them.",
-        get = function() local s = Settings(); return not s or s.showAutoPassed ~= false end,
-        set = function(_, _, value)
-            local s = Settings()
-            if s then s.showAutoPassed = value end
-            local lc = Live()
-            if lc and lc.Frames.LootFrame then lc.Frames.LootFrame.Refresh() end
-        end,
-    })
-    add({ type = "break" })
 
     add({ type = "label", get = function() return "Display" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({

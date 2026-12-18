@@ -82,6 +82,8 @@ SlashCmdList["NSUI"] = function(msg)
     elseif msg == "resetlogs" then
         NSRTTimelineData = {}
         NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Timeline logs have been reset."))
+    elseif msg:lower():match("^lc%s+options%s*$") then -- before the module's commands: works while it is off too
+        OpenUI("LootCouncil")
     elseif msg == "lc" or msg:match("^lc%s") then
         NSI.Modules:HandleLootCommand(msg:match("^%a+%s*(.*)$"))
     elseif msg == "help" then
@@ -102,7 +104,7 @@ SlashCmdList["NSUI"] = function(msg)
         print(NSI:Loc("  |cFF00FFFF/ns invite|r - Invite players from active reminder to group"))
         print(NSI:Loc("  |cFF00FFFF/ns inv|r - Invite online guild members (same as the QoL tab button)"))
         print(NSI:Loc("  |cFF00FFFF/ns arrange|r - Arrange players from active reminder in group"))
-        print(NSI:Loc("  |cFF00FFFF/ns lc|r - Loot council: |cFF00FFFF/ns lc loot|r (council window), |cFF00FFFF/ns lc roll|r (responding window), |cFF00FFFF/ns lc history|r, |cFF00FFFF/ns lc trade|r (trade window), |cFF00FFFF/ns lc start|r, |cFF00FFFF/ns lc test|r, |cFF00FFFF/ns lc end|r (ends session and any test), |cFF00FFFF/ns lc stop|r (test only), |cFF00FFFF/ns lc status|r, |cFF00FFFF/ns lc on|r, |cFF00FFFF/ns lc off|r"))
+        print(NSI:Loc("  |cFF00FFFF/ns lc|r - Loot council: |cFF00FFFF/ns lc loot|r (council window), |cFF00FFFF/ns lc options|r (settings tab), |cFF00FFFF/ns lc roll|r (responding window), |cFF00FFFF/ns lc history|r, |cFF00FFFF/ns lc trade|r (trade window), |cFF00FFFF/ns lc start|r, |cFF00FFFF/ns lc test|r, |cFF00FFFF/ns lc end|r (ends session and any test), |cFF00FFFF/ns lc stop|r (test only), |cFF00FFFF/ns lc status|r, |cFF00FFFF/ns lc on|r, |cFF00FFFF/ns lc off|r"))
     elseif msg == "" then
         if LoadUI(true) then NSI.NSUI:ToggleOptions() end
     elseif msg then

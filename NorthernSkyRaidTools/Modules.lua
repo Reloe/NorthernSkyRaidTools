@@ -98,7 +98,7 @@ f:SetScript("OnEvent", function(self)
     end
 end)
 
--- /ns lc [on|off|start|test|end|stop|loot|roll|history|trade|status|bags]
+-- /ns lc [on|off|start|test|end|stop|loot|roll|history|trade|status|bags]  ("options" is handled in SlashCommands.lua)
 function Modules:HandleLootCommand(arg)
     arg = (arg or ""):lower()
     if arg == "on" then self:SetActive("LootCouncil", true) return end

@@ -314,7 +314,6 @@ Loot.Handlers = {
     CONFIRM_LOOT_ROLL = OnConfirmRoll,
 }
 
--- Update events are unverified names (PRD 11.1 row 2c): each is tried, unknown ones skipped.
 function Loot.HistoryHandlers()
     local h = {}
     for _, event in ipairs(LC.Compat.LootHistoryEvents) do

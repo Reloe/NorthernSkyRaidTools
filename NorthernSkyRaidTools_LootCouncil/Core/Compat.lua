@@ -60,13 +60,9 @@ function Compat.GetDrops(encounterID)
     return out
 end
 
--- Loot-history update events. Names are unverified, so they are tried one by one.
 Compat.LootHistoryEvents = {
     "LOOT_HISTORY_UPDATE_DROP",
     "LOOT_HISTORY_UPDATE_ENCOUNTER",
-    "LOOT_HISTORY_ROLL_COMPLETE",
-    "LOOT_HISTORY_ROLL_CHANGED",
-    "LOOT_HISTORY_FULL_UPDATE",
 }
 
 -- Item context from a link; C_Item.GetItemCreationContext is documented but its return type is unconfirmed.
