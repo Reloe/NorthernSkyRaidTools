@@ -711,10 +711,13 @@ end
 
 function NSI:GetProfileKey()
     local CharName, Realm = UnitFullName("player")
-    if not Realm then
+    if hasanysecretvalues(CharName, Realm) or not CharName or CharName == "" then return end
+    if not Realm or Realm == "" then
+        if self:IsForever() then return end
         Realm = GetNormalizedRealmName()
+        if not Realm or Realm == "" then return end
     end
-    return Realm and CharName.."-"..Realm
+    return CharName.."-"..Realm
 end
 
 function NSI:SetMainProfile(name, applyToAllCharacters)
