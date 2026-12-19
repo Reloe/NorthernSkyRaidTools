@@ -2,6 +2,31 @@ local recordings = dofile("tools/sim/recordings.lua")
 local replay = dofile("tools/sim/replay.lua")
 
 return function(test,new)
+    test("A blank realm defers profile selection until login without using the incomplete key",function()
+        local s=new{encounter=3445,interface=120107}
+        local n,env=s.nsi,s.env
+        assert(loadfile("NorthernSkyRaidTools/Profiles.lua","t",env))("NorthernSkyRaidTools",n)
+        n.AddMissingDefaults=function() end
+        n.InitNickNames=function() end
+        n.CreateMoveFrames=function() end
+        local db=env.NSRT
+        db.MainProfile="default"
+        db.Profiles={default={},Custom={}}
+        db.ProfileKeys={["Tester-"]="default",["Tester-RealRealm"]="Custom"}
+        local realm=""
+        env.UnitFullName=function() return "Tester",realm end
+        env.GetNormalizedRealmName=function() return nil end
+        s:emit("ADDON_LOADED","NorthernSkyRaidTools")
+        assert(not n.LoadedProfile and not db.CurrentProfile)
+
+        realm="RealRealm"
+        -- Stop after the real profile loader, before unrelated display initialization.
+        n.CreateGenericDisplays=coroutine.yield
+        coroutine.wrap(function() s:emit("PLAYER_LOGIN") end)()
+        assert(n.LoadedProfile and db.CurrentProfile=="Custom")
+        assert(db.ProfileKeys["Tester-"]=="default" and db.ProfileKeys["Tester-RealRealm"]=="Custom")
+    end)
+
     test("Clock preserves insertion order, nested timers, cancellation and bounded tickers", function()
         local s=new{encounter=3540}
         local timer=s.env.C_Timer
