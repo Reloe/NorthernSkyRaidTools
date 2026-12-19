@@ -90,7 +90,7 @@ L[3544] = {
     ["MindshatterAssault"] = {text = "스킬 맞기", name = "정신파괴 맹공", group = "예언자"},
 }
 L[3546] = {
-    ["DirectiveWhirlwindStart"] = {text = "유도", name = "지령: 소용돌이 (시작)", group = "아카에다스의 메아리 (1페)"},
+    ["DirectiveWhirlwindStart"] = {text = "유도", name = "지령: 소용돌이", group = "아카에다스의 메아리 (1페)"},
     ["Lockdown"] = {text = "퍼즐", name = "봉쇄", group = "아카에다스의 메아리 (1페)"},
     ["TransitionPuzzle"] = {text = "사이페 퍼즐", name = "사이페 퍼즐", group = "아카에다스의 메아리 (1페)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "용광로의 일격", group = "아카에다스의 메아리 (1페)"},
