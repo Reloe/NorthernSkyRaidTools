@@ -294,6 +294,33 @@ return function(test, new)
         end
     end)
 
+    test("Azhemoth previews Sling circles at shot times and respects load filters", function()
+        for index, speed in ipairs({1, 8}) do
+            local s, n = PreviewWorld(new, {encounter = 3540, difficulty = 15, role = "DAMAGER"})
+            local alert = n:GetEncounterAlertsForDifficulty(3540, 15).CrystalTargeted
+            assert(n:StartEncounterPreview(3540, 15, speed))
+            s:advance(420 / speed)
+            local count = 0
+            local impacts = {24.2, 56, 88, 179.28, 211.08, 243.08, 354.47, 386.27, 418.27}
+            for i, entry in ipairs(s.alerts) do
+                if entry.id == "CrystalTargeted" then
+                    count = count + 1
+                    assert(entry.kind == "Circle" and entry.duration == 7.5 / speed)
+                    assert(math.abs(entry.time - (impacts[count] - 7.5) / speed) < 0.001)
+                    assert(math.abs(entry.hide - impacts[count] / speed) < 0.026)
+                end
+            end
+            assert(count == #impacts)
+            n:StopEncounterPreview()
+            alert.loadConditions = {Roles = {TANK = true}}
+            local previous = #s.alerts
+            assert(n:StartEncounterPreview(3540, 15, speed))
+            s:advance(s.now + 25 / speed)
+            for i = previous + 1, #s.alerts do assert(s.alerts[i].id ~= "CrystalTargeted") end
+            n:StopEncounterPreview()
+        end
+    end)
+
     test("Azhemoth holds Get Safe until the estimated descent, then resumes without speaking twice", function()
         local s, n = PreviewWorld(new, {encounter = 3540})
         assert(n:StartEncounterPreview(3540, 16, 8))

@@ -41,12 +41,12 @@ local workloads = {
         end
     end},
     {"Aura-load-5000", 10, function()
-        local sim = new{encounter=3540,benchmark=true}
+        local sim = new{encounter=3546,benchmark=true}
         local n = sim.nsi
         sim:start()
-        sim:advance(19)
-        local cfg = {builtin="AzhemothCrystallineSling",
-            loadConditions={EncounterIDs={[3540]=true},Difficulties={[16]=true},Roles={DAMAGER=true}}}
+        local cfg = {builtin="ArchaedasStellarMight",
+            loadConditions={EncounterIDs={[3546]=true},Difficulties={[16]=true},Roles={DAMAGER=true}}}
+        assert(n.AuraTrackingBossBuiltins[cfg.builtin].isActive, "expected a phase-gated tracker")
         return function()
             local accepted=0
             for i=1,5000 do
