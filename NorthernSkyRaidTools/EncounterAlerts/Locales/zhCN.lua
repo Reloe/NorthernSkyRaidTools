@@ -16,6 +16,7 @@ L[3540] = {
     ["Debuffs"]           = {group = "艾泽巨兽", name = "撕裂尖刺（点名）", text = "点名放水"},
     ["CrystalSpawn"]      = {group = "艾泽巨兽", name = "晶体投掷（水晶）", text = "水晶刷新"},
     ["CrystalShoot"]      = {group = "艾泽巨兽", name = "晶体投掷（瞄准）", text = "水晶瞄准"},
+    -- ["CrystalTargeted"] = {text = "Targeted", name = "Crystalline Sling (Targeted)", group = "Azhemoth"},
     ["CrystallineTremor"] = {group = "艾泽巨兽", name = "晶体震颤", text = "全团伤害"},
     ["Dodge"]             = {group = "艾泽巨兽", name = "晶体回旋", text = "躲避"},
     ["GetSafe"]           = {group = "艾泽巨兽", name = "碎裂坠落", text = "去安全区"},

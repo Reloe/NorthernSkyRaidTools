@@ -15,6 +15,7 @@ L[3540] = {
     ["Debuffs"] = {text = "Debuffs", name = "Rupturing Spikes", group = "Azhemoth"},
     ["CrystalSpawn"] = {text = "Crystals", name = "Crystalline Sling (Spawn)", group = "Azhemoth"},
     ["CrystalShoot"] = {text = "Lines", name = "Crystalline Sling (Shoot)", group = "Azhemoth"},
+    ["CrystalTargeted"] = {text = "Targeted", name = "Crystalline Sling (Targeted)", group = "Azhemoth"},
     ["CrystallineTremor"] = {text = "AoE", name = "Crystalline Tremor", group = "Azhemoth"},
     ["Dodge"] = {text = "Dodge", name = "Crystalline Rebound", group = "Azhemoth"},
     ["GetSafe"] = {text = "Get Safe", name = "Shattering Descent", group = "Azhemoth"},

@@ -66,38 +66,12 @@ NSI:RegisterBuiltinAuraTracking("AzhemothRupturingSpikes", {
     },
 })
 
-NSI:RegisterBuiltinAuraTracking("AzhemothCrystallineSling", {
-    name = NSI:Loc("Azhemoth: Crystalline Sling"),
-    encounterID = encID,
-    group = "Season 3",
-    isActive = function(self) return self.AzhemothCrystalsActive == true end,
-    defaults = {
-        DisplayType = "Text",
-        AuraNameEnabled = false,
-        HideDurationText = true,
-        Anchor = "CENTER",
-        relativeTo = "CENTER",
-        CustomAnchorFrame = "UIParent",
-        xOffset = 0,
-        yOffset = 0,
-        TrackingMode = "Filters",
-        PreviewSpellID = 1308555,
-        AuraFilters = {Harmful = "Enabled"},
-        CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 12},
-        CustomTexts = {
-            {Enabled = true, Text = NSI:Loc("Targeted"), FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "CENTER", relativeTo = "CENTER"},
-        },
-        loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[15] = true, [16] = true}},
-    },
-})
-
 local function SetAzhemothCrystalsActive(self, active)
-    local wasActive = self.AzhemothCrystalsActive == true
+    if active ~= self.AzhemothCrystalsActive then
+        self:EncounterRegister("AzhemothCrystalTargeted", "ENCOUNTER_WARNING", active)
+    end
     self.AzhemothCrystalsActive = active
     self:SetBuiltinAuraGlowActive("AzhemothCrystallineSling", active)
-    if wasActive ~= active then
-        self:UpdateAuraTrackingEncounterVisibility(active)
-    end
 end
 
 local function BuildAzhemothPhaseTimers(timers)
@@ -152,19 +126,30 @@ local function ScheduleAzhemothCrystalTimers(self, difficultyID)
 end
 
 NSI.EncounterPreviewTimings[encID] = function(difficultyID)
+    local timings
     if difficultyID == 15 then
-        return {
+        timings = {
             phases = {[2] = 135.08, [3] = 310.27},
             getSafeStarts = {131.82, 295.76},
             alerts = {GetSafe = {139.68, 314.87}},
         }
     elseif difficultyID == 16 then
-        return {
+        timings = {
             phases = {[2] = 180.4, [3] = 379},
             getSafeStarts = {164.56, 363},
             alerts = {GetSafe = {185, 383.6}},
         }
+    else
+        return
     end
+    local shots = {}
+    for phase, times in ipairs(BuildAzhemothPhaseTimers(CrystalShootTimers)[difficultyID]) do
+        for index, time in ipairs(times) do
+            shots[#shots + 1] = (timings.phases[phase] or 0) + time
+        end
+    end
+    timings.alerts.CrystalTargeted = shots
+    return timings
 end
 
 NSI.InitializeAlerts[encID] = function(self)
@@ -234,6 +219,10 @@ NSI.InitializeAlerts[encID] = function(self)
     self:AddEncounterAlert({group = "Azhemoth", internalID = "UnboundAzerite", name = "Brilliant Ascent (Unbound Azerite)", text = "Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1311501,
         phaseTimers = BuildAzhemothPhaseTimers({[15] = {109.0}, [16] = {133.0}}),
     })
+
+    self:AddEncounterAlert({group = "Azhemoth", internalID = "CrystalTargeted", name = "Crystalline Sling (Targeted)", text = "Targeted", DisplayType = "Circle", encID = encID, TTS = false, dur = 7.5, spellID = 1308553,
+        isSpecialDisplay = true, difficulties = Difficulties, phases = {1, 2, 3},
+    })
 end
 
 NSI.EncounterAlertStart[encID] = function(self)
@@ -243,6 +232,18 @@ NSI.EncounterAlertStart[encID] = function(self)
     local difficultyID = self:DifficultyCheck(Difficulties)
     ScheduleAzhemothCrystalTimers(self, difficultyID)
     if not difficultyID then return end
+
+    self:EncounterFunction("AzhemothCrystalTargeted", function(frame, event, info)
+        if info.duration ~= 3.5 or info.severity ~= Enum.EncounterEventSeverity.Medium then return end
+        frame:UnregisterEvent(event)
+        local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
+        local alert = alerts and alerts.CrystalTargeted
+        if alert and alert.enabled and self:EvaluateLoad(alert) then
+            local reminder = self:CreateReminder(alert)
+            reminder.phase = self.Phase
+            self:DisplayReminder(reminder)
+        end
+    end)
 
     local state = {}
     self.AzhemothGetSafe = state

@@ -79,6 +79,40 @@ return function(test, new)
         end)
     end
 
+    test("Azhemoth Sling listens for one personal warning per crystal window without timeline events", function()
+        local sim = new{encounter = 3540, difficulty = 16}
+        local settings = sim.env.NSRT.ReminderSettings.CircleSettings
+        settings.Size, settings.FontSize, settings.TextFormat = 135, 21, "%text [%p]"
+        local medium = {duration = 3.5, severity = sim.env.Enum.EncounterEventSeverity.Medium}
+        sim:start()
+        sim:advance(10.5)
+        sim:emit("ENCOUNTER_WARNING", medium)
+        sim:advance(19.46)
+        local events = sim.nsi.EncounterFrames.AzhemothCrystalTargeted.events
+        assert(events.ENCOUNTER_WARNING and not events.ENCOUNTER_TIMELINE_EVENT_ADDED)
+        sim:emit("ENCOUNTER_WARNING", {duration = 3.5, severity = 2})
+        sim:emit("ENCOUNTER_WARNING", {duration = 10, severity = medium.severity})
+        checkAlerts(sim, "CrystalTargeted", {})
+        sim:emit("ENCOUNTER_WARNING", medium)
+        local circle = sim.alerts[#sim.alerts]
+        assert(circle.kind == "Circle" and circle.text == "Targeted" and circle.spell == 1308553)
+        local frame = sim.nsi.ReminderCircle[1]
+        assert(frame.width == settings.Size and frame.height == settings.Size and frame.Text.size == settings.FontSize)
+        assert(circle.lines[1][2] == "Targeted [8]" and not circle.tts)
+        sim:emit("ENCOUNTER_WARNING", medium)
+        sim:advance(34)
+        assert(math.abs(circle.hide - 26.96) < 0.026)
+        sim:emit("ENCOUNTER_WARNING", medium)
+        sim:advance(53.5)
+        sim:emit("ENCOUNTER_WARNING", medium)
+        sim.env.NSRT.EncounterAlerts[3540] = nil
+        sim:advance(87.5)
+        sim:emit("ENCOUNTER_WARNING", medium)
+        sim:stop(false)
+        checkAlerts(sim, "CrystalTargeted", {{19.46, 7.5}, {53.5, 7.5}})
+        assert(not next(sim.nsi.EncounterFrames.AzhemothCrystalTargeted.events))
+    end)
+
     test("Mythic Gemellus speaks only the Gravity Pulse pre-alert when the cast is late", function()
         local sim = new{encounter = 3545, difficulty = 16}
         sim:start()
