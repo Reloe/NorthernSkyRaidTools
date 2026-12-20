@@ -16,7 +16,7 @@ L[3540] = {
     ["Debuffs"] = {text = "디버프", name = "파열의 쐐기", group = "아제모스"},
     ["CrystalSpawn"] = {text = "수정", name = "수정 투척 (생성)", group = "아제모스"},
     ["CrystalShoot"] = {text = "선 나옴", name = "수정 투척 (발사)", group = "아제모스"},
-    -- ["CrystalTargeted"] = {text = "Targeted", name = "Crystalline Sling (Targeted)", group = "Azhemoth"},
+    ["CrystalTargeted"] = {text = "대상 잡힘", name = "수정 투척 (대상 잡힘)", group = "아제모스"},
     ["CrystallineTremor"] = {text = "광역뎀", name = "수정 진동", group = "아제모스"},
     ["Dodge"] = {text = "피하기", name = "수정 반동", group = "아제모스"},
     ["GetSafe"] = {text = "안전", name = "파쇄의 하강", group = "아제모스"},
