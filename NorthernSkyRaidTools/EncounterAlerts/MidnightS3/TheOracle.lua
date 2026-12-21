@@ -19,7 +19,6 @@ local UmbralCollapseFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {M
 local PhaseTransitions = {
     [1] = {nextPhase = 1.5, durations = {64, 18, 5, 13}},
     [1.5] = {nextPhase = 1.6, durations = {64, 10, 4}},
-    [1.6] = {nextPhase = 2, durations = {60, 28, 40, 20}},
 }
 
 NSI:RegisterBuiltinAuraGlow(ConsumeShatteredMindGlowKey, {
@@ -96,10 +95,10 @@ NSI:RegisterBuiltinAuraTracking("TheOracleUmbralCollapse", {
 
 NSI.EncounterPreviewTimings[encID] = function(difficultyID)
     if difficultyID == 15 then
-        return {phases = {[1.5] = 125.99, [1.6] = 179.06, [2] = 240.65}, alerts = {}}
+        return {phases = {[1.5] = 125.99, [1.6] = 179.06, [2] = 234.65}, alerts = {}}
     elseif difficultyID == 16 then
         return {
-            phases = {[1.5] = 126, [1.6] = 190, [2] = 254},
+            phases = {[1.5] = 126, [1.6] = 190, [2] = 248},
             alerts = {UmbralCollapseTargeted = {27.26, 77.28}},
         }
     end
@@ -115,22 +114,22 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "Riftshred", name = "Riftshred", text = "Soaks", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1318075,
         phaseTimers = {
-            [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {22.0, 57.0, 92.0}},
-            [16] = {[1] = {7.0, 32.0, 57.0, 82.0}, [2] = {22.0, 57.0, 92.0}},
+            [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {28.0, 63.0, 98.0}},
+            [16] = {[1] = {7.0, 32.0, 57.0, 82.0}, [2] = {28.0, 63.0, 98.0}},
         },
     })
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "DevourSoul", name = "Devour Soul", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317648,
         phaseTimers = {
-            [15] = {[1] = {28.0, 88.0}, [2] = {44.0, 114.0}},
-            [16] = {[1] = {16.0, 66.0}, [2] = {44.0, 114.0}},
+            [15] = {[1] = {28.0, 88.0}, [2] = {50.0, 120.0}},
+            [16] = {[1] = {16.0, 66.0}, [2] = {50.0, 120.0}},
         },
     })
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "RavenousShade", name = "Ravenous Shade", text = "Fixate Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326654,
         phaseTimers = {
-            [15] = {[1] = {48.0, 108.0}, [2] = {62.0}},
-            [16] = {[1] = {36.0, 86.0}, [2] = {62.0}},
+            [15] = {[1] = {48.0, 108.0}, [2] = {68.0}},
+            [16] = {[1] = {36.0, 86.0}, [2] = {68.0}},
         },
     })
 
@@ -154,8 +153,8 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat < 2 end]],
         },
         phaseTimers = {
-            [15] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
-            [16] = {[1] = {8.5, 33.5, 58.5, 83.5}, [2] = {29.5, 99.5, 169.5, 239.5}},
+            [15] = {[1] = {12.5, 42.5, 72.5, 102.5}, [2] = {35.5, 105.5, 175.5, 245.5}},
+            [16] = {[1] = {8.5, 33.5, 58.5, 83.5}, [2] = {35.5, 105.5, 175.5, 245.5}},
         },
     })
 
@@ -229,8 +228,8 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "DesolationBeam", name = "Desolation Beam", text = "Beam", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1319578,
         phaseTimers = {
-            [15] = {[2] = {9.6, 79.6, 149.6, 219.6}},
-            [16] = {[2] = {9.6, 79.6, 149.6, 219.6}},
+            [15] = {[2] = {15.6, 85.6, 155.6, 225.6}},
+            [16] = {[2] = {15.6, 85.6, 155.6, 225.6}},
         },
     })
 
@@ -242,15 +241,15 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
         },
         phaseTimers = {
-            [15] = {[2] = {29.0, 99.0, 169.0, 239.0}},
-            [16] = {[2] = {29.0, 99.0, 169.0, 239.0}},
+            [15] = {[2] = {35.0, 105.0, 175.0, 245.0}},
+            [16] = {[2] = {35.0, 105.0, 175.0, 245.0}},
         },
     })
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "MindshatterAssault", name = "Mindshatter Assault", text = "Soak", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1319370,
         phaseTimers = {
-            [15] = {[2] = {35.8, 105.8, 175.8, 245.8}},
-            [16] = {[2] = {35.8, 105.8, 175.8, 245.8}},
+            [15] = {[2] = {41.8, 111.8, 181.8, 251.8}},
+            [16] = {[2] = {41.8, 111.8, 181.8, 251.8}},
         },
     })
 end
@@ -299,6 +298,9 @@ NSI.EncounterAlertStart[encID] = function(self)
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
+    if self.EncounterFrames and self.EncounterFrames.OracleCosmicRelease then
+        self:EncounterRegister("OracleCosmicRelease", "UNIT_SPELLCAST_START", false)
+    end
     if self.EncounterFrames and self.EncounterFrames.OracleUmbralCollapseTargeted then
         self:EncounterRegister("OracleUmbralCollapseTargeted", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_WARNING"}, false)
     end
@@ -334,6 +336,15 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     self.Phase = transition.nextPhase
     self.PhaseSwapTime = events.startTime
     self.OraclePhaseEvents = nil
+    if self.Phase == 1.6 then
+        self:EncounterFunction("OracleCosmicRelease", function(frame)
+            frame:UnregisterEvent("UNIT_SPELLCAST_START")
+            self.Phase = 2
+            self.PhaseSwapTime = GetTime()
+            self:StartReminders(self.Phase)
+        end)
+        self:EncounterRegister("OracleCosmicRelease", "UNIT_SPELLCAST_START", true, "boss1")
+    end
     self:StartReminders(self.Phase)
 end
 

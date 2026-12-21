@@ -11,6 +11,23 @@ local function PreviewWorld(new, options)
 end
 
 return function(test, new)
+    test("Oracle preview enters P2 at Cosmic Release without moving the first beam", function()
+        for difficulty, release in pairs({[15] = 234.65, [16] = 248}) do
+            for index, speed in ipairs({1, 8}) do
+                local s, n = PreviewWorld(new, {encounter = 3544, difficulty = difficulty})
+                assert(n:StartEncounterPreview(3544, difficulty, speed))
+                s:advance((release - 0.1) / speed)
+                assert(n.EncounterPreview.phase == 1.6)
+                s:advance((release + 0.1) / speed)
+                assert(n.EncounterPreview.phase == 2)
+                s:advance((release + 8) / speed)
+                local beam = s.alerts[#s.alerts]
+                assert(beam.id == "DesolationBeam" and math.abs(beam.time * speed - release - 7.6) < 0.001)
+                n:StopEncounterPreview()
+            end
+        end
+    end)
+
     test("Boss preview bypasses conditions without executing them, respects load and leaves live state alone", function()
         local s, n = PreviewWorld(new, {encounter = 3540, difficulty = 15, role = "TANK", defaults = false})
         local alerts = {
