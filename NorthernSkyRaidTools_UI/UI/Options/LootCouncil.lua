@@ -301,16 +301,6 @@ local function BuildOptions()
         })
     end
 
-    add({ type = "label", get = function() return "Display" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
-    add({
-        type = "range", name = "Window scale", desc = "Scale of the loot council windows.",
-        get = function() local s = Settings(); return s and s.scale or 1 end,
-        set = function(_, _, value)
-            local s = Settings()
-            if s then s.scale = value; local lc = LC(); if lc then lc.Fire("NSRT_LC_SCALE_CHANGED", value) end end
-        end,
-        min = 0.6, max = 2, step = 0.05,
-    })
     return O
 end
 
