@@ -37,7 +37,6 @@ DB.defaults = {
             autoPassUnusable = true, -- answer Pass for items your class cannot use: armor, weapon type or main stat, class-locked (your own setting)
             showAutoPassed = true,   -- items answered Pass for you (cannot use) stay listed under "Already voted", so you can change them
             joinNotice = true,       -- chat message when you are in a raid where the leader runs the loot council
-            scale = 1,
             lootFramePos = nil,
             timerWarn = { 60, 30, 10 },  -- minutes
         },

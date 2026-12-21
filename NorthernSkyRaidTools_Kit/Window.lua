@@ -180,6 +180,7 @@ function Window.Create(opts)
             function(_, value)
                 config.scale = value
                 self:SetScale(value)
+                if NSI.FireCallback then NSI:FireCallback("NSRT_UI_SCALE_CHANGED", value) end
             end,
             SCALE_W, 22, 0.6, 2, 0.05, name .. "ScaleSlider", nil, false, nil, nil, 44)
         slider:SetLocaleKey("Scale")

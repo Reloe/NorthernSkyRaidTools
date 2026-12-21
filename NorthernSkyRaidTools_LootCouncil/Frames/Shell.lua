@@ -36,7 +36,7 @@ function Shell.Create(opts)
         minWidth = opts.minWidth, minHeight = opts.minHeight,
         strata = opts.strata or "DIALOG", headerHeight = 28, footerHeight = 1, closeOnEscape = false,
         closeOnRightClick = false, closeButton = not opts.noCloseButton,
-        userScale = function() return LC.DB.Settings().scale or 1 end,
+        userScale = function() return NSRT and NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1 end,
     })
     if f.Footer then f.Footer:Hide() end
     f:SetToplevel(true)
@@ -126,6 +126,9 @@ function Shell.ResetPositions()
     LC.DB.Settings().framePos = {}
 end
 
-LC.On("NSRT_LC_SCALE_CHANGED", function(v)
-    for _, f in ipairs(tracked) do f:SetScale(v or 1) end
-end)
+-- No scale of our own: the windows follow the main NSRT window scale (NSRT.NSUI.scale).
+if NSI.RegisterCallback then
+    NSI.RegisterCallback(Shell, "NSRT_UI_SCALE_CHANGED", function(_, v)
+        for _, f in ipairs(tracked) do f:SetScale(v or 1) end
+    end)
+end
