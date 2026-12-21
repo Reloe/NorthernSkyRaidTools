@@ -14,6 +14,44 @@ local function checkAlerts(sim, id, expected)
 end
 
 return function(test, new)
+    test("Oracle starts P2 on the first boss1 cast in P1.6 and keeps the original alert impacts", function()
+        for index, difficulty in ipairs({15, 16}) do
+            local sim = new{encounter = 3544, difficulty = difficulty, defaults = difficulty == 15}
+            local n = sim.nsi
+            for attempt = 1, 2 do
+                local start = sim.now
+                sim:start()
+                sim:advance(start + 126)
+                for id, duration in ipairs({64, 18, 5, 13}) do sim:timeline(id, duration) end
+                sim:emit("UNIT_SPELLCAST_START", "boss1")
+                assert(n.Phase == 1.5)
+                sim:advance(start + 179.28)
+                for id, duration in ipairs({64, 10, 4}) do sim:timeline(4 + id, duration) end
+                sim:emit("UNIT_SPELLCAST_START", "boss2")
+                sim:emit("UNIT_SPELLCAST_SUCCEEDED", "boss1")
+                assert(n.Phase == 1.6)
+                if attempt == 1 then
+                    sim:advance(start + 240.65)
+                    for id, duration in ipairs({60, 28, 40, 20}) do sim:timeline(7 + id, duration) end
+                    assert(n.Phase == 1.6)
+                else
+                    local release = start + 234.658
+                    sim:advance(release)
+                    sim:emit("UNIT_SPELLCAST_START", "boss1")
+                    assert(n.Phase == 2 and n.PhaseSwapTime == release)
+                    sim:advance(release + 6)
+                    for id, duration in ipairs({60, 28, 40, 20}) do sim:timeline(7 + id, duration) end
+                    sim:emit("UNIT_SPELLCAST_START", "boss1")
+                    assert(n.PhaseSwapTime == release)
+                    sim:advance(release + 21)
+                    checkAlerts(sim, "DesolationBeam", difficulty == 15 and {{release + 7.6, 8}} or {})
+                end
+                sim:stop(false)
+                assert(not n.EncounterFrames.OracleCosmicRelease:IsEventRegistered("UNIT_SPELLCAST_START"))
+            end
+        end
+    end)
+
     local cases = {
         {name = "Heroic", difficulty = 15, descent = 120, duration = 96, burst = 141.25, offset = 1.25,
             spawn = 157.25, shoot = 165.45, lines = {{16.4, 7.8}, {48.2, 7.8}, {80.2, 7.8}, {157.65, 7.8}}},
