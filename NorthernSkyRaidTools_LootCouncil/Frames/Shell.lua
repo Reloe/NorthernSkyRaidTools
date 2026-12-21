@@ -127,8 +127,8 @@ function Shell.ResetPositions()
 end
 
 -- No scale of our own: the windows follow the main NSRT window scale (NSRT.NSUI.scale).
-if NSAPI and NSAPI.RegisterCallback then
-    NSAPI.RegisterCallback(Shell, "NSRT_UI_SCALE_CHANGED", function(_, v)
+if NSI.RegisterCallback then
+    NSI.RegisterCallback(Shell, "NSRT_UI_SCALE_CHANGED", function(_, v)
         for _, f in ipairs(tracked) do f:SetScale(v or 1) end
     end)
 end
