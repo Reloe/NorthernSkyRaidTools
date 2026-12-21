@@ -237,10 +237,10 @@ local RetailEncounterDifficulties = {14, 15, 16, 220}
 local TimelineDifficulties = IsForever and RaidDifficulties or {8, 14, 15, 16}
 local TimelineDifficultyNames = { [8] = "Mythic+", [14] = "Normal", [15] = "Heroic", [16] = "Mythic" }
 
-function NSI:DifficultyCheck(diffs, difficultyID)
+function NSI:DifficultyCheck(diffs, difficultyID, ignoreDebug)
     local diff = difficultyID or select(3, GetInstanceInfo()) or 0
     if diff == 233 then diff = 16 end -- Just treat Flex myth as normal myth
-    return (tContains(diffs, diff) and diff) or (NSRT.Settings.Debug and 16)
+    return (tContains(diffs, diff) and diff) or (not ignoreDebug and NSRT.Settings.Debug and 16)
 end
 
 function NSI:GetRaidDifficulty(difficultyID)
@@ -713,8 +713,37 @@ function NSI:MakeDraggable(F, settingsTable, enable, isNote, onPositionSaved)
     end
 end
 
+local function GetTimelineLocation()
+    local instanceID = select(8, GetInstanceInfo())
+    if issecretvalue(instanceID) or not instanceID then return end
+    local uiMapID = C_Map.GetBestMapForUnit("player")
+    local zone = GetMinimapZoneText()
+    local subZone = GetSubZoneText()
+    if issecretvalue(uiMapID) then uiMapID = nil end
+    if issecretvalue(zone) or zone == "" then zone = nil end
+    if issecretvalue(subZone) or subZone == "" or subZone == zone then subZone = nil end
+    local candidates = NSI.DebugRaidAreas[instanceID]
+    local matchedAreaID
+    if candidates and zone then
+        for index, areaID in ipairs(candidates) do
+            if C_Map.GetAreaInfo(areaID) == zone then
+                if matchedAreaID then
+                    matchedAreaID = nil
+                    break
+                end
+                matchedAreaID = areaID
+            end
+        end
+    end
+    return instanceID, uiMapID, zone, subZone, matchedAreaID
+end
+
 function NSI:LogTimeline(e, ...)
     if not NSRT.Settings.DebugLogs then return end
+    if e == "CANCEL_PLAYER_COUNTDOWN" then
+        self.DebugPrePullLocation = nil
+        return
+    end
     local isEncounterEvent = e == "ENCOUNTER_START" or e == "ENCOUNTER_END"
     local difficultyID = IsForever and isEncounterEvent and select(3, ...)
     if not self:GetTimelineDifficulty(difficultyID) then return end
@@ -739,7 +768,18 @@ function NSI:LogTimeline(e, ...)
         end
         return #bossUnits > 0 and table.concat(bossUnits, ", ") or "none"
     end
-    if e == "ENCOUNTER_START" then
+    if e == "START_PLAYER_COUNTDOWN" then
+        self.DebugPrePullLocation = nil
+        local remaining = select(2, ...)
+        if issecretvalue(remaining) or not remaining then return end
+        local instanceID, uiMapID, zone, subZone, matchedAreaID = GetTimelineLocation()
+        if instanceID then
+            self.DebugPrePullLocation = {
+                instanceID = instanceID, uiMapID = uiMapID, zone = zone, subZone = subZone,
+                matchedAreaID = matchedAreaID, expires = GetTime() + remaining + 5,
+            }
+        end
+    elseif e == "ENCOUNTER_START" then
         local encID, encName, difficultyID, groupSize = ...
         local now = GetTime()
         local date = C_DateAndTime.GetCurrentCalendarTime()
@@ -757,6 +797,17 @@ function NSI:LogTimeline(e, ...)
             length = 0,
             events = {},
         }
+        if not IsForever then
+            local data = self.CurrentEncounterData
+            data.locale = GetLocale()
+            data.instanceID, data.uiMapID, data.minimapZone, data.subZone, data.matchedAreaID = GetTimelineLocation()
+            local prePull = self.DebugPrePullLocation
+            self.DebugPrePullLocation = nil
+            if prePull and prePull.instanceID == data.instanceID and now <= prePull.expires then
+                data.prePullUiMapID, data.prePullMinimapZone = prePull.uiMapID, prePull.zone
+                data.prePullSubZone, data.prePullMatchedAreaID = prePull.subZone, prePull.matchedAreaID
+            end
+        end
     elseif e == "ENCOUNTER_END" then
         local success = select(5, ...)
         local now = GetTime()

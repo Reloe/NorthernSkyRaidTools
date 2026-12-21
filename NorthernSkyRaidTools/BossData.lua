@@ -103,6 +103,12 @@ NSI.BossNames = {
     [3547] = "Xal'atath",
 }
 
+-- Candidates for debug recordings only. Several bosses can share the same localized area name.
+NSI.DebugRaidAreas = {
+    [3051] = {17174, 17856, 17857, 17858, 17859, 17860, 17861, 17862, 17863}, -- The Worldcore
+    [3086] = {17305}, -- The Gearhold
+}
+
 NSI.PrePullEncounterZones = {
     -- Add [zoneID] = encounterID entries as zone IDs are confirmed:
     -- [zoneID] = 3176, -- Imperator Averzian

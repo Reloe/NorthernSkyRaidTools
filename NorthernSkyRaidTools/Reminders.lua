@@ -2378,6 +2378,21 @@ function NSI:CleanUpAutoLoad(name)
     end
 end
 
+function NSI:ResetSeason3EncounterAlerts()
+    for encID, difficulties in pairs(NSRT.EncounterAlerts) do
+        if self.EncounterSeasons[encID] == 3 then
+            for diffID, alerts in pairs(difficulties) do
+                for key, alert in pairs(alerts) do
+                    if type(alert) == "table" and alert.ReloeReminder == true then
+                        alerts[key] = nil
+                    end
+                end
+            end
+        end
+    end
+    NSRT.Season3AlertsReset = true
+end
+
 function NSI:DeleteOldEncounterAlertData()
     for encID, _ in pairs(NSRT.EncounterAlerts) do
         if not self.CurrentEncounterIDs[encID] then

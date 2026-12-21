@@ -209,6 +209,12 @@ return function(options)
     env.GetBuildInfo = function() return nil, nil, nil, options.interface end
     env.GetInstanceInfo = function() return "Simulation", "raid", options.difficulty, nil, nil, nil, nil,
         options.encounter==1084 and 249 or options.instance end
+    env.GetMinimapZoneText = function() return options.minimapZone or "" end
+    env.GetSubZoneText = function() return options.subZone or "" end
+    env.C_Map = {
+        GetBestMapForUnit = function() return options.uiMapID end,
+        GetAreaInfo = function(id) return options.areas and options.areas[id] end,
+    }
     local player = sim:unit("player", {exists=true, name=options.interface==16001 and "Alex Storm" or "Alex",
         role=options.role or "DAMAGER", class=options.class or "WARRIOR", classID=options.classID or 1})
     sim.units.raid1 = player

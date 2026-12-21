@@ -31,14 +31,24 @@ local ConsumableSpells = {
     [1259658] = "FEAST", -- Harandar Celebration
     [1278929] = "HEARTY_FEAST", -- Hearty Harandar Celebration
 
-    [1237104] = "FEAST", -- Blooming Feast
+    [1237104] = "FEAST", -- Blooming Feast (legacy)
+    [1259656] = "FEAST", -- Blooming Feast
     [1278909] = "HEARTY_FEAST", -- Hearty Blooming Feast
 
     [1259659] = "FEAST", -- Silvermoon Parade
     [1278895] = "HEARTY_FEAST", -- Hearty Silvermoon Parade
 
-    [1240267] = "CAULDRON", -- Voidlight Potion Cauldron
-    [1240195] = "CAULDRON", -- Voidlight of Sin'dorei Flasks
+    [1296432] = "FEAST", -- Amani Cornucopia
+    [1303407] = "HEARTY_FEAST", -- Hearty Amani Cornucopia
+
+    [1296433] = "FEAST", -- Loa's Gathering
+    [1303408] = "HEARTY_FEAST", -- Hearty Loa's Gathering
+
+    [1296434] = "FEAST", -- Feast of Knowledge
+    [1303409] = "HEARTY_FEAST", -- Hearty Feast of Knowledge
+
+    [1240267] = "CAULDRON", -- Voidlight Potion Cauldron (rank 2)
+    [1240195] = "CAULDRON", -- Cauldron of Sin'dorei Flasks (rank 2)
 
     [29893] = "SOULWELL",
 
@@ -180,9 +190,11 @@ function NSI:QoLEvents(e, ...)
     elseif e == "UNIT_SPELLCAST_SUCCEEDED" then
         -- registered only for 'player' so we don't need a unitTarget check or a secret check
         local spellId = select(3, ...)
-        if IsInGroup() and ConsumableSpells[spellId] then
-            self:Broadcast("QoL_Comms", "RAID", ConsumableSpells[spellId])
-        end
+        if not IsInGroup() then return end
+        local kind = ConsumableSpells[spellId]
+        if not kind then return end
+        if self.CountWrappedEvent then self:CountWrappedEvent(kind) end
+        self:Broadcast("QoL_Comms", "RAID", kind)
     elseif e == "QoL_Comms" then
         self:HandleQoLComm(...)
     end

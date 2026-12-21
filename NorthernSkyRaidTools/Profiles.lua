@@ -674,6 +674,7 @@ local ignored = {
     ["CurrentProfile"]   = true,
     ["MainProfile"]      = true,
     ["EncounterAlerts"]  = true,
+    ["Season3AlertsReset"] = true,
     ["EncounterAlertTranslationRevision"] = true,
     ["AuraTrackingSettings"] = true,
     ["AuraGlows"] = true,

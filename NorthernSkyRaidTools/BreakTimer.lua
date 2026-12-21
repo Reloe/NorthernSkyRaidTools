@@ -219,6 +219,7 @@ function NSI:StartBreakTimer(seconds, senderName, duration, announcedThresholds,
         external = external,
     }
     NSRT.BreakTimerState = {endTime = self.ActiveBreak.endServerTime, duration = self.ActiveBreak.duration, announced = announcedThresholds, external = external}
+    if self.UpdateWrappedBreak then self:UpdateWrappedBreak(endServerTime) end
     self.CurrentBreakMeme = PickBreakMeme()
     if senderName then
         PrintBreak(string.format(self:Loc("%s started a %s break."), senderName, FormatBreakTime(duration)))
@@ -229,6 +230,7 @@ end
 
 function NSI:StopBreakTimer(senderName)
     local wasRunning = self.ActiveBreak ~= nil
+    if self.UpdateWrappedBreak then self:UpdateWrappedBreak() end
     self.ActiveBreak = nil
     self.BreakTimerSyncRequested = nil
     self.BreakTimerSyncPending = nil

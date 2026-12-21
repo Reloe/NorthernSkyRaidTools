@@ -5,7 +5,7 @@
 ## IconTexture: Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo.blp
 ## Author: Reloe, Rav
 ## DefaultState: Enable
-## SavedVariables: NSRT, NSRTTimelineData
+## SavedVariables: NSRT, NSRTTimelineData, NSRTWrapped
 ## OptionalDeps: Grid2, ElvUI, Cell, DandersFrames, VuhDo, UnhaltedUnitFrames, MRT, Blizzard_CompactRaidFrames
 ## Category: Dungeons & Raids
 ## Category-deDE: Dungeons & Schlachtzüge
@@ -56,6 +56,7 @@ AuraTracking.lua
 AuraGlows.lua
 PaceComparison.lua
 RaidManager.lua
+Wrapped.lua [AllowLoadGameType standard]
 QoL.lua [AllowLoadGameType standard]
 QoLDisplay.lua [AllowLoadGameType standard]
 PlayerStatsDisplay.lua

@@ -43,6 +43,7 @@ function NSI:UpdateDebugLogEvents()
             debugLogFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "boss1", "boss2", "boss3", "boss4")
         end
     else
+        self.DebugPrePullLocation = nil
         debugLogFrame:UnregisterEvent("ENCOUNTER_WARNING")
         debugLogFrame:UnregisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
         debugLogFrame:UnregisterEvent("UNIT_TARGETABLE_CHANGED")
@@ -93,6 +94,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             self:LoadMyProfile()
             self:CreateMoveFrames()
         end
+        if not internal and self.LoadLiveRaidSeason then self:LoadLiveRaidSeason(true) end
         self:CreateGenericDisplays()
         self:InitLDB()
         self:InitRaidManager()
@@ -134,6 +136,8 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         end
     elseif e == "PLAYER_ENTERING_WORLD" then
         local IsLogin, IsReload = ...
+        self.DebugPrePullLocation = nil
+        if wowevent and not internal and self.WrappedEnteringWorld then self:WrappedEnteringWorld(IsLogin or IsReload) end
         C_Timer.After(0.01, function()
             if not IsLogin and not IsReload and not PendingGroupRosterUpdate and self:IsForever() then
                 local tank = self.AuraTrackingState and self.AuraTrackingState.Tank
@@ -155,7 +159,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         local encounterID, encounterName, eventDifficultyID, groupSize = ...
         local diff = self:GetEncounterDifficulty(encounterID, eventDifficultyID)
         if internal then diff = 16 end
-        if not internal then self:LogTimeline(e, ...) end
+        if not internal then
+            self:LogTimeline(e, ...)
+            if self.StartWrappedPull then self:StartWrappedPull(encounterID, eventDifficultyID) end
+        end
         if not diff then return end
         local alertDifficulty = self.ForeverEncounterAlertDifficulty or diff
         if self.NSUI then self:StopAllPreviews() end
@@ -218,6 +225,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "ENCOUNTER_END" and wowevent then
         self:LogTimeline(e, ...)
         local encID, encounterName, eventDifficultyID, groupSize, success = ...
+        if not internal and self.EndWrappedPull then self:EndWrappedPull(encID, eventDifficultyID, success) end
         local diff = self:GetEncounterDifficulty(encID, eventDifficultyID)
         if internal then diff = 16 end
         self.CustomEvents = {}
@@ -267,7 +275,9 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             end
         end
     elseif (e == "START_PLAYER_COUNTDOWN" or e == "CANCEL_PLAYER_COUNTDOWN") and wowevent then -- Do basically the same thing as ready check in case one of them is skipped.
+        if e == "CANCEL_PLAYER_COUNTDOWN" and not internal and self.CountWrappedEvent then self:CountWrappedEvent(e) end
         if self.EncounterID then return end
+        if not IsForever and not internal and NSRT.Settings.DebugLogs then self:LogTimeline(e, ...) end
         self:HandlePrePullReminders(e, ...)
         if e == "CANCEL_PLAYER_COUNTDOWN" then return end
         if self.LastBroadcast and self.LastBroadcast > GetTime() - 30 then return end -- only do this if there was no recent ready check basically
@@ -525,6 +535,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
         if self:Restricted() and self.EncounterID and self.DetectPhaseChange[self.EncounterID] then self.DetectPhaseChange[self.EncounterID](self, e) end
     elseif e == "PLAYER_LOGOUT" and wowevent then
+        if not internal and self.UpdateWrappedBreak then self:UpdateWrappedBreak() end
         self:SaveProfile()
     end
 end

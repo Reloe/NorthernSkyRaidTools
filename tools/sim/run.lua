@@ -29,6 +29,7 @@ local function tests()
     dofile("tools/sim/previewtests.lua")(test,new)
     dofile("tools/sim/tests.lua")(test,new)
     dofile("tools/sim/auratests.lua")(test,new)
+    dofile("tools/sim/wrappedtests.lua")(test)
     print(("%d passed, %d failed"):format(passed,failed))
     return failed==0
 end

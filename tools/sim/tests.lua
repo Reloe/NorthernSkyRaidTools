@@ -176,6 +176,58 @@ return function(test,new)
         end
     end)
 
+    test("Mapped pre-pull alerts respect countdown timing and cancellation",function()
+        local s=new{encounter=3470,interface=120107,defaults=false,record=true,instance=3004,
+            areas={[17680]="The Soulcoil Well"},minimapZone="The Soulcoil Well"}
+        function s.nsi:UpdateReminderFrame() end
+        s.env.NSRT.EncounterAlerts[3470]={[16]={probe={internalID="probe",name="Probe",enabled=true,
+            DisplayType="Text",spellID=1234,text="Probe",dur=3,phase=1,timers={-2},encID=3470,TTS=false}}}
+        s:emit("START_PLAYER_COUNTDOWN","initiator",10)
+        s:advance(4)
+        assert(#s.alerts==0)
+        s:advance(5.1)
+        assert(#s.alerts==1 and s.alerts[1].time==5)
+        s:advance(11)
+        s:emit("START_PLAYER_COUNTDOWN","initiator",10)
+        s:emit("CANCEL_PLAYER_COUNTDOWN")
+        s:advance(22)
+        assert(#s.alerts==1 and not s.nsi.DebugPrePullLocation and not s.nsi.PrePullTimerEndTime)
+    end)
+
+    test("Debug recordings distinguish the countdown room from the pull and leave shared area names ambiguous",function()
+        local opts={encounter=3542,record=true,instance=3051,uiMapID=2706,minimapZone="Gate",
+            areas={[17857]="Gate",[17858]="Forge",[17860]="Seat",[17861]="Seat"}}
+        local s=new(opts)
+        function s.nsi:UpdateReminderFrame() end
+        s:emit("START_PLAYER_COUNTDOWN","initiator",10)
+        s:advance(10)
+        opts.minimapZone,opts.uiMapID,opts.subZone="Forge",2708,"Subzone"
+        s:start()
+        s:advance(42)
+        s:stop(false)
+        local record=s.env.NSRTTimelineData[1]
+        assert(record.instanceID==3051 and record.locale=="enUS" and record.encID==3542)
+        assert(record.prePullMinimapZone=="Gate" and record.prePullUiMapID==2706 and record.prePullMatchedAreaID==17857)
+        assert(record.minimapZone=="Forge" and record.uiMapID==2708 and record.subZone=="Subzone" and record.matchedAreaID==17858)
+        s:emit("START_PLAYER_COUNTDOWN","initiator",10)
+        s:emit("CANCEL_PLAYER_COUNTDOWN")
+        opts.minimapZone,opts.uiMapID,opts.subZone="Seat",2709,""
+        s:start()
+        s:advance(74)
+        s:stop(false)
+        record=s.env.NSRTTimelineData[2]
+        assert(not record.prePullMinimapZone and not record.prePullMatchedAreaID)
+        assert(record.minimapZone=="Seat" and not record.matchedAreaID)
+        s:emit("START_PLAYER_COUNTDOWN","initiator",5)
+        s:advance(90)
+        opts.minimapZone,opts.uiMapID,opts.subZone=s:secret(),s:secret(),s:secret()
+        s:start()
+        s:advance(122)
+        s:stop(false)
+        record=s.env.NSRTTimelineData[3]
+        assert(not record.prePullMinimapZone and not record.minimapZone and not record.subZone and not record.uiMapID)
+    end)
+
     test("Debug recording round-trips a secret channel without recording GUIDs",function()
         local s=new{encounter=3542,record=true}
         s:start()
