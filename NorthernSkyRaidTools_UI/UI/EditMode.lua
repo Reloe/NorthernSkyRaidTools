@@ -592,7 +592,7 @@ local function BuildHUD()
     hud:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
     hud:SetBackdropColor(unpack(STYLE.surface_panel))
     STYLE.PaintAccent(hud, "SetBackdropBorderColor", 0.7)
-    Pixel.PixelSpace(hud, 1)
+    Pixel.PixelSpace(hud, Pixel.GetOptionsScale)
 
     local title = hud:CreateFontString(nil, "OVERLAY")
     NSI:SetUIFont(title, "title")

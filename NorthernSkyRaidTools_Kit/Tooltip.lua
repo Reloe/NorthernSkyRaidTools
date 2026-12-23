@@ -80,7 +80,7 @@ function Tooltip.Show(target, spec, anchor)
     local hasTitle, hasBody = t ~= "", d ~= ""
     if not hasTitle and not hasBody then return end
 
-    NSI.UI.Pixel.PixelSpace(frame, NSRT and NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1)
+    NSI.UI.Pixel.PixelSpace(frame, NSI.UI.Pixel.GetOptionsScale)
     title:SetText(t)
     body:SetText(d)
     title:SetShown(hasTitle)

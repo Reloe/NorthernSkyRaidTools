@@ -46,7 +46,7 @@ local function BuildNicknamesOptions()
     end
 
     local function WipeNickNames()
-        local popup = DF:CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Wipe Nicknames"), "NSRTWipeNicknamesPopup")
+        local popup = NSI.UI.Pixel.CreateSimplePanel(UIParent, 300, 150, NSI:Loc("Confirm Wipe Nicknames"), "NSRTWipeNicknamesPopup")
         ApplyUIFont(popup.Title, 12)
         popup:SetFrameStrata("DIALOG")
         popup:SetPoint("CENTER", UIParent, "CENTER")

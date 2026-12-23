@@ -83,17 +83,23 @@ Use `-Port` for a non-default port or `-SpellMisc` to reuse an exported CSV. The
 
 ## Combat secrets
 
-During simulated encounters the runner applies the following defaults on retail, PTR and Forever. The model follows the [XPTR API declarations](https://github.com/Gethe/wow-ui-source/tree/f12160a6075f3cb1620c0b7ec8fc22aa547398fa/Interface/AddOns/Blizzard_APIDocumentationGenerated) and [aura fields](https://warcraft.wiki.gg/wiki/AuraData).
+During simulated encounters the runner applies the following defaults on retail, PTR and Forever. The model follows the [XPTR 71601 API declarations](https://github.com/Gethe/wow-ui-source/tree/a8c7d2407d7189ef471eba5a8b6057f14c15d174/Interface/AddOns/Blizzard_APIDocumentationGenerated) and [aura fields](https://warcraft.wiki.gg/wiki/AuraData).
 
 | Input | Readable | Restricted by default |
 | --- | --- | --- |
 | Encounter timeline | ID, source, duration, queue duration, state and time remaining | Spell identity, icons, severity and approximation flag |
 | Encounter warning | Duration and severity | Text, identities, icon, tooltip spell, deadly flag and color |
 | Boss cast starts, channel starts and cast successes | Unit token only | All other payload fields, including cast GUID, spell ID and cast bar ID |
-| Units | Existence, reaction, attackability, player threat vs boss | Boss names and power, including power curve color components |
+| Units | Existence, reaction, attackability, player threat vs boss | Boss names and power, health, absorb amounts and derived curve colors |
 | Auras | Instance ID, helpful, harmful, player or pet source flag, nameplate-only and raid flags | Other fields, including spell ID, names, source unit, stacks and timing |
 
 Aura filtering and expiry use underlying data. Restricted name and spell queries return zero values. Synthetic cases can set `restricted=false` and change `secretName`, `secretPower` or `secretThreat` through `s:unit`. Boss casts stay masked even with that option. Player and pet casts stay readable. Lua sentinels detect many invalid operations, including arithmetic and string conversion. Stock Lua cannot reliably trap truthiness, equality with ordinary values or use as table keys. Confirm sensitive behavior in game.
+
+### Capability checks
+
+The simulated client interface determines whether secrets carry capability tags, independently of the raid season. Interface 120200 and later check Scalar, Format, Color, Toggle, Asset and Index on the modeled APIs. Earlier clients use ordinary secret values.
+
+Use `env.secretwrapwithcaps(mask, ...)` to create tagged values in a test. Wrapping an existing secret preserves its permissions. Tests can use `sim:matchesSecret(value, expected)` to check a synthetic result without exposing it to the addon. The Coiled Altar test covers the Eternal Nightfall preview, live shield updates and cleanup on both 12.1 and 12.2.
 
 ## Replay a recording
 

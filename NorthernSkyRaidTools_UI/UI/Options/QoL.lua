@@ -79,6 +79,8 @@ function NSI:ToggleBreakTimerSettingsWindow(frame)
     local settings = NSRT.BreakTimer
     local window = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTBreakTimerSettings", frame)
     window:SetFrameStrata("DIALOG")
+    NSI.UI.Pixel.PixelSpace(window, NSI.UI.Pixel.GetOptionsScale)
+    window:SetClampedToScreen(true)
     window:SetFrameLevel(frame:GetFrameLevel() + 10)
     window:SetSize(frame:GetWidth() + 16, 100)
     window:SetBackdrop({

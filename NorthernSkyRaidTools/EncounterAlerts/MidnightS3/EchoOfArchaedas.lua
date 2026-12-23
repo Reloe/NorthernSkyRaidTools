@@ -247,8 +247,8 @@ function NSI:UpdateArchaedasWarderEnergy()
     local previewPercent
     if preview then
         local previewEnergy = math.random(0, 100)
-        previewPercent = previewEnergy / 100
-        energy = secretwrap(previewEnergy)
+        local caps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
+        energy, previewPercent = secretwrapwithcaps(caps, previewEnergy, previewEnergy / 100)
     else
         energy = UnitPower("boss2", Enum.PowerType.Energy)
     end
@@ -259,10 +259,8 @@ function NSI:UpdateArchaedasWarderEnergy()
         else
             color = UnitPowerPercent("boss2", Enum.PowerType.Energy, false, frame.Curves[index])
         end
-        local r, g, b, alpha = color:GetRGBA()
-        if preview then alpha = secretwrap(alpha) end
         label:SetFormattedText("%s: %d", alert.text, energy)
-        label:SetTextColor(r, g, b, alpha)
+        label:SetTextColor(color:GetRGBA())
     end
     frame:Show()
 end

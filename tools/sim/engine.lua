@@ -64,7 +64,6 @@ return function(options)
     env.GetLocale=function() return "enUS" end
     addon("EncounterAlerts/Locales/Core.lua")
     if not n:IsForever() then addon("EncounterAlerts/Locales/enUS.lua") end
-    env.C_Spell = {GetSpellTexture=ignore}
     function n:Loc(text) return text end
     addon("AuraTracking.lua")
 

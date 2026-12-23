@@ -116,6 +116,7 @@ local function BuildVersionCheckUI(parent)
         end
         for i = shown + 1, #suggestRows do suggestRows[i]:Hide() end
         if shown == 0 then return HideSuggestions() end
+        NSI.UI.Pixel.MatchPopupScale(suggestions, nameEntry.frame)
         suggestions:SetSize(nameEntry.frame:GetWidth() - 8, shown * ROW_H + 2)
         suggestions:ClearAllPoints()
         suggestions:SetPoint("TOPRIGHT", nameEntry.frame, "BOTTOMRIGHT", 0, -2)

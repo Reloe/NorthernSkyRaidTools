@@ -21,7 +21,7 @@ local function CreateLabel(parent, text, size, flags)
 end
 
 local function CreateProfilePopup(width, height, name, title)
-    local popup = DF:CreateSimplePanel(UIParent, width, height, NSI.UI.Style.AccentCode() .. title .. "|r", name, { UseScaleBar = false })
+    local popup = NSI.UI.Pixel.CreateSimplePanel(UIParent, width, height, NSI.UI.Style.AccentCode() .. title .. "|r", name, { UseScaleBar = false })
     popup:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     popup:SetFrameLevel(100)
     return popup

@@ -989,6 +989,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     local SB_W = 6   -- scrollbar width
     local popup = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
     popup:SetFrameStrata("TOOLTIP")
+    popup:SetClampedToScreen(true)
     popup:Hide()
     popup:SetBackdrop({
         bgFile   = [[Interface\Buttons\WHITE8x8]],
@@ -1042,7 +1043,6 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     else
         scrollFrame:SetPoint("TOPLEFT", popup, "TOPLEFT", 2, -2)
     end
-    scrollFrame:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -(2 + SB_W + 1), 2)
     scrollFrame:EnableMouseWheel(true)
 
     local content = CreateFrame("Frame", nil, scrollFrame)
@@ -1076,11 +1076,11 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
     sbThumb:SetScript("OnMouseDown", function(self, btn)
         if btn ~= "LeftButton" then return end
         sbDragging = true
-        sbDragStartY      = select(2, GetCursorPosition()) / UIParent:GetEffectiveScale()
+        sbDragStartY      = select(2, GetCursorPosition()) / popup:GetEffectiveScale()
         sbDragStartScroll = scrollFrame:GetVerticalScroll()
         self:SetScript("OnUpdate", function()
             if not sbDragging then return end
-            local curY = select(2, GetCursorPosition()) / UIParent:GetEffectiveScale()
+            local curY = select(2, GetCursorPosition()) / popup:GetEffectiveScale()
             local dy   = sbDragStartY - curY
             local maxScroll = math.max(0, content:GetHeight() - scrollFrame:GetHeight())
             local trackH    = sbTrack:GetHeight()
@@ -1176,12 +1176,11 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         local needsScroll = rowCount > MAX_ROWS
         local popupH = math.min(math.max(rowCount, 1) * ROW_H, MAX_ROWS * ROW_H)
         if searchable then popupH = popupH + SEARCH_H + 1 end
-        -- The popup is parented to UIParent while its selector may be inside
-        -- a scaled NSUI frame, so convert the dropdown width to UIParent's
-        -- coordinate scale before sizing the popup and its rows.
-        local popupW = dropW * dropBtn:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local popupW = dropBtn:GetWidth()
         popup:SetSize(popupW, popupH)
-        local contentW = popupW - 4 - (needsScroll and SB_W + 1 or 0)
+        local inset = needsScroll and SB_W + 1 or 0
+        scrollFrame:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -2 - inset, 2)
+        local contentW = popupW - 4 - inset
         content:SetSize(contentW, math.max(rowCount, 1) * ROW_H)
         if needsScroll then sbTrack:Show() sbThumb:Show() else sbTrack:Hide() sbThumb:Hide() end
         if noResultsLabel then noResultsLabel:SetShown(rowCount == 0) end
@@ -1189,7 +1188,6 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         -- Grow the row pool as needed (frames are never destroyed)
         for i = #content._rows + 1, rowCount do
             local row = CreateFrame("Button", nil, content)
-            row:SetSize(popupW - 4, ROW_H)
 
             local rowHover = MakeHoverBg(row, 2)
 
@@ -1212,6 +1210,7 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         -- Update visible rows with current item data
         for i, item in ipairs(items) do
             local row = content._rows[i]
+            row:SetSize(contentW, ROW_H)
             row.rlbl:SetText(item.label or "")
             local _, size, flags = row.rlbl:GetFont()
             row.rlbl:SetFont(item.font or ValidateFont(NSI:GetUIFontPath()), size, flags)
@@ -1272,6 +1271,8 @@ local function CreateDropdown(parent, label, getItems, getSelected, width, heigh
         allItems = getItems and getItems() or {}
         if #allItems == 0 then return end
 
+        -- Match the selector even inside independently scaled windows.
+        NSI.UI.Pixel.MatchPopupScale(popup, dropBtn)
         if searchBox then searchBox:SetText("") end
         Render(allItems)
 
@@ -3011,7 +3012,7 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
 
     local frameName = "NSRTDialog_" .. name
     local f = NSI.UI.Pixel.CreateBoxFrame("Frame", frameName, UIParent)
-    NSI.UI.Pixel.PixelSpace(f, 1)
+    NSI.UI.Pixel.PixelSpace(f, NSI.UI.Pixel.GetOptionsScale)
     f:SetSize(DIALOG_W, DIALOG_H)
     f:SetPoint("CENTER", UIParent, "CENTER")
     f:SetFrameStrata("DIALOG")
@@ -3191,7 +3192,7 @@ end
 -- ============================================================
 local function CreateStyledFrame(parent, width, height, name)
     local f = NSI.UI.Pixel.CreateBoxFrame("Frame", name, parent or UIParent)
-    if (parent or UIParent) == UIParent then NSI.UI.Pixel.PixelSpace(f, 1) end
+    if (parent or UIParent) == UIParent then NSI.UI.Pixel.PixelSpace(f, NSI.UI.Pixel.GetOptionsScale) end
     f:SetSize(width or 400, height or 300)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
@@ -3476,7 +3477,7 @@ local contextMeasureFontString
 
 local function CtxMeasureText(text)
     if not contextMeasureFontString then
-        contextMeasureFontString = UIParent:CreateFontString(nil, "ARTWORK")
+        contextMeasureFontString = ctxFrames[1]:CreateFontString(nil, "ARTWORK")
         contextMeasureFontString:Hide()
     end
     contextMeasureFontString:SetFont(
@@ -3526,6 +3527,8 @@ local function GetOrCreateCtxFrame(level)
     local f = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
     f:SetFrameStrata("TOOLTIP")
     f:SetFrameLevel(200 + level * 5)
+    f:SetClampedToScreen(true)
+    NSI.UI.Pixel.PixelSpace(f, NSI.UI.Pixel.GetOptionsScale)
     f:Hide()
     f:SetBackdrop({
         bgFile   = [[Interface\Buttons\WHITE8x8]],
@@ -3615,7 +3618,8 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
     end
 
     -- Anything past the configured row limit is reachable by scrolling.
-    local maxContentH = (maxRows or CTX_MAX_ROWS) * CTX_ROW_H
+    local screenRatio = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+    local maxContentH = math.min((maxRows or CTX_MAX_ROWS) * CTX_ROW_H, UIParent:GetHeight() * screenRatio - 4)
     local scrollable  = contentH > maxContentH
     local viewH       = scrollable and maxContentH or contentH
     local totalH      = viewH + 4   -- 2px inner padding top + bottom
@@ -3634,7 +3638,7 @@ ShowContextAtLevel = function(items, level, xNormal, xFlip, yTop, width, maxRows
     content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -scrollInset, 2)
 
     -- ── Position with four-way edge-flip ─────────────────────────
-    local screenW = GetScreenWidth()
+    local screenW = UIParent:GetWidth() * screenRatio
     local flipX   = xNormal + width  > screenW
     local flipY   = yTop    - totalH < 0
     local anchorX = flipX and xFlip or xNormal
@@ -3909,7 +3913,7 @@ end
 
 local function ShowContextMenu(items, width, maxRows)
     EnsureCtxClickaway()
-    local scale  = UIParent:GetEffectiveScale()
+    local scale  = GetOrCreateCtxFrame(1):GetEffectiveScale()
     local cx, cy = GetCursorPosition()
     local uiX    = cx / scale
     local uiY    = cy / scale
@@ -3927,11 +3931,7 @@ end
 -- ============================================================
 local function ShowContextMenuAtFrame(items, anchor, width, maxRows)
     EnsureCtxClickaway()
-    -- anchor's Get{Left,Right,Bottom} are expressed in ITS OWN effective-scale units,
-    -- but the popup frame is parented straight to UIParent, so if anchor sits inside
-    -- something with its own SetScale (e.g. a window's adjustable scale bar), the raw
-    -- values drift relative to UIParent's space. Renormalize by the scale ratio.
-    local scaleRatio = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local scaleRatio = anchor:GetEffectiveScale() / GetOrCreateCtxFrame(1):GetEffectiveScale()
     local left   = (anchor:GetLeft() or 0) * scaleRatio
     local right  = (anchor:GetRight() or 0) * scaleRatio
     local bottom = (anchor:GetBottom() or 0) * scaleRatio
@@ -3966,7 +3966,7 @@ local function EnsureLinkPopup()
     if linkPopup then return end
 
     local f = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
-    NSI.UI.Pixel.PixelSpace(f, 1)
+    NSI.UI.Pixel.PixelSpace(f, NSI.UI.Pixel.GetOptionsScale)
     f:SetSize(LINK_POPUP_W, LINK_POPUP_H)
     f:SetFrameStrata("TOOLTIP")
     f:SetMovable(true)

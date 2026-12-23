@@ -387,6 +387,8 @@ function NSI:CreateAnchorSettingsWindow(moverFrame, settingsName)
     local rowW     = winWidth - PAD_X * 2
 
     local win = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTAnchorWin_" .. settingsName, moverFrame)
+    NSI.UI.Pixel.PixelSpace(win, NSI.UI.Pixel.GetOptionsScale)
+    win:SetClampedToScreen(true)
     win:SetSize(winWidth, 100)   -- height filled in below
     -- above the layout editor's overlays when it is open
     win:SetFrameStrata(NSI.LayoutEditorActive and "FULLSCREEN_DIALOG" or "DIALOG")

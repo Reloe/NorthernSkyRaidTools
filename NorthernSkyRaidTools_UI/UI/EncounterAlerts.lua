@@ -44,7 +44,7 @@ local ShowImportPopup                = Parts.Popups.ShowImportPopup
 
 local function CreateBossPreviewStatus(buildSpeedOptions, getSpeedLabel)
     local status = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
-    NSI.UI.Pixel.PixelSpace(status, 1)
+    NSI.UI.Pixel.PixelSpace(status, NSI.UI.Pixel.GetOptionsScale)
     status:SetSize(356, 76)
     status:SetPoint("TOP", UIParent, "TOP", 0, -18)
     status:SetFrameStrata("HIGH")

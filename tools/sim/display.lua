@@ -23,7 +23,8 @@ return function(sim)
     end
 
     local create=env.CreateFrame
-    local frame=setmetatable({},getmetatable(n.NSRTFrame))
+    local base=getmetatable(n.NSRTFrame)
+    local frame=setmetatable({},base)
     frame.__index=frame
     function env.CreateFrame(kind,name,parent)
         local f=setmetatable(create(),frame)
@@ -31,6 +32,7 @@ return function(sim)
         return f
     end
     function frame:GetObjectType() return self.kind end
+    function frame:SetParent(parent) self.parent=parent end
     function frame:SetScript(key,fn)
         self[key]=fn
         if key=="OnUpdate" and not fn and self.updateTimer then self.updateTimer:Cancel() end
@@ -42,10 +44,8 @@ return function(sim)
     function frame:SetFrameLevel(level) self.level=level end
     function frame:GetFrameLevel() return self.level or 0 end
     function frame:SetSize(width,height) self.width,self.height=width,height end
-    function frame:SetColorTexture(...) self.rgba={...} end
-    function frame:SetStatusBarColor(...) self.fill={...} end
-    function frame:SetSwipeColor(...) self.fill={...} end
-    function frame:SetMinMaxValues(low,high) self.low,self.high=low,high end
+    function frame:GetWidth() return self.width end
+    function frame:GetHeight() return self.height end
     function frame:SetCooldown(start,duration)
         self.start,self.duration=start,duration
         if self.parent.entry then
@@ -54,8 +54,8 @@ return function(sim)
         end
     end
     function frame:SetValue(value)
-        self.value=value
-        if not self.entry then return end
+        base.SetValue(self,value)
+        if not self.entry or env.issecretvalue(value) then return end
         -- Store changes to the bar's time origin instead of exporting every linear sample.
         local progress=self.entry.progress
         local origin=sim.now-value
@@ -63,8 +63,9 @@ return function(sim)
             progress[#progress+1]={sim.now,origin,self.high}
         end
     end
-    for method in ("SetStatusBarTexture SetJustifyH SetTexCoord SetVertexColor SetDrawBling SetDrawEdge "..
-        "SetReverse SetHideCountdownNumbers SetSwipeTexture"):gmatch("%S+") do frame[method]=ignore end
+    for method in ("SetStatusBarTexture SetJustifyH SetReverse SetHideCountdownNumbers SetSwipeTexture"):gmatch("%S+") do
+        frame[method]=ignore
+    end
 
     function frame:SetPoint(anchor,parent,relative,x,y)
         if self.kind=="Texture" then self.x=x return end
@@ -96,7 +97,7 @@ return function(sim)
         labelChanged(self)
     end
     function frame:SetTextColor(...)
-        self.color={...}
+        base.SetTextColor(self,...)
         labelChanged(self)
     end
     function frame:SetShown(show)

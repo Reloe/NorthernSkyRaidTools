@@ -3541,6 +3541,7 @@ local BOOKTYPE_SPELL = BOOKTYPE_SPELL or (Enum.SpellBookSpellBank and Enum.Spell
 function NSI:ShowSpellbookPicker(targetPopup)
     if not self.SpellbookPickerPopup then
         local picker = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTSpellbookPicker", UIParent)
+        NSI.UI.Pixel.PixelSpace(picker, NSI.UI.Pixel.GetOptionsScale)
         picker:SetSize(300, 400)
         picker:SetFrameStrata("TOOLTIP")
         picker:SetMovable(true)

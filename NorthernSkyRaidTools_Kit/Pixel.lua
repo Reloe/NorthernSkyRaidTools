@@ -349,11 +349,36 @@ function Pixel.GetUserScale(frame)
     return UserScaleOf(frame)
 end
 
--- Drop-in for DF:CreateSimplePanel.  Panels parented to UIParent (popups) are put in
--- pixel space and keep whatever user scale they were created with.
+function Pixel.MatchPopupScale(frame, owner)
+    local scale = owner:GetEffectiveScale() / frame:GetParent():GetEffectiveScale()
+    if abs(frame:GetScale() - scale) < 1e-6 then return end
+    frame:SetScale(scale)
+    local box = boxes[frame]
+    if box and box.border then box.border:Layout() end
+end
+
+function Pixel.GetOptionsScale()
+    return NSRT and NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1
+end
+
+NSI.RegisterCallback(Pixel, "NSRT_UI_SCALE_CHANGED", function()
+    local changed = false
+    for frame, scale in pairs(scaled) do
+        if scale == Pixel.GetOptionsScale and ApplyScale(frame) then changed = true end
+    end
+    if changed then Pixel.RefreshBorders() end
+end)
+
 function Pixel.CreateSimplePanel(parent, ...)
     local panel = DF:CreateSimplePanel(parent, ...)
-    if panel and parent == UIParent then Pixel.PixelSpace(panel) end
+    if panel and parent == UIParent then
+        local options = select(5, ...)
+        if options and options.UseScaleBar then
+            Pixel.PixelSpace(panel)
+        else
+            Pixel.PixelSpace(panel, Pixel.GetOptionsScale)
+        end
+    end
     return panel
 end
 

@@ -35,9 +35,7 @@ local NSUI = NSI.UI.Window.Create({
     },
     discordUrl   = "https://discord.gg/3B6QHURmBy",
     -- Pixel-space scale x the user's own window scale (NSUI:SetScale drives the user part).
-    userScale    = function()
-        return NSRT and NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1
-    end,
+    userScale    = NSI.UI.Pixel.GetOptionsScale,
 })
 NSUI:Hide()
 

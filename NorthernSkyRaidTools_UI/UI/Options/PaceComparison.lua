@@ -474,6 +474,8 @@ function NSI:TogglePaceComparisonSettingsWindow(frame)
     local display = NSRT.PaceComparison.Display
     local window = NSI.UI.Pixel.CreateBoxFrame("Frame", "NSRTPaceComparisonSettings", frame)
     window:SetFrameStrata(NSI.LayoutEditorActive and "FULLSCREEN_DIALOG" or "DIALOG")
+    NSI.UI.Pixel.PixelSpace(window, NSI.UI.Pixel.GetOptionsScale)
+    window:SetClampedToScreen(true)
     window:SetFrameLevel(frame:GetFrameLevel() + 10)
     window:SetWidth(330)
     window:SetBackdrop({
