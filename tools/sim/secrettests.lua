@@ -157,14 +157,52 @@ return function(test, new)
         display.Mode = "Both"
         n:StopPaceComparison()
         assert(not n.PaceComparisonTicker and not n.PaceComparisonFrame:IsShown())
+    end)
+
+    test("Pace preview uses secret health, text and colors in every display mode", function()
+        local sim = new{encounter=3429}
+        local n, env = sim.nsi, sim.env
+        local display = {FontSize=20, LineSpacing=3, Mode="Both",
+            AheadColor={0,1,0}, CloseBehindColor={1,1,0}, BehindColor={1,0.5,0}, FarBehindColor={1,0,0}}
+        env.NSRT.PaceComparison = {Display=display}
+        n.ValidateFontPath = function() return "font" end
         sim:unit("boss1", {exists=false})
         n:PreviewPaceComparison()
-        assert(sim:matchesSecret(line.Delta.text, "-3.0M (-1.5%)"))
-        assert(sim:matchesSecret(n.PaceComparisonFrame.lines[2].Delta.text, "+500.0K (+1.0%)"))
+        local lines = n.PaceComparisonFrame.lines
+        local caps = env.Enum.SecretCapability
+        for index, unit in ipairs({"boss1","boss2"}) do
+            local health = n.PaceComparisonState.samples[unit].previewHealth
+            assert(env.hasallsecretcaps(health, caps.Scalar | caps.Format))
+            assert(sim:matchesSecret(health, index == 1 and 0.785 or 0.66))
+        end
+        for mode, texts in pairs({
+            Percentage={"-1.5%", "+1.0%"},
+            Health={"-3.0M", "+500.0K"},
+            Both={"-3.0M (-1.5%)", "+500.0K (+1.0%)"},
+        }) do
+            display.Mode = mode
+            n:RefreshPaceComparisonDisplay()
+            for index, text in ipairs(texts) do
+                local delta = lines[index].Delta
+                assert(sim:matchesSecret(delta.text, text), mode)
+                local color = index == 1 and display.AheadColor or display.BehindColor
+                for channel = 1, 4 do
+                    assert(env.hasallsecretcaps(delta.color[channel], caps.Color))
+                    assert(sim:matchesSecret(delta.color[channel], color[channel] or 1))
+                end
+            end
+        end
+        display.Mode = "Percentage"
+        sim:unit("boss1", {exists=true, health=84, maxHealth=100})
+        n:RefreshPaceComparisonDisplay()
+        assert(sim:matchesSecret(lines[1].Delta.text, "+4.0%"))
+        sim:unit("boss1", {exists=false})
+        n:RefreshPaceComparisonDisplay()
+        assert(sim:matchesSecret(lines[1].Delta.text, "-1.5%"))
         n:SchedulePaceComparisonPhase(1,3429)
         assert(not n.PaceComparisonTicker)
         n:PreviewPaceComparison()
-        assert(not n.PaceComparisonFrame:IsShown())
+        assert(not n.PaceComparisonState and not n.PaceComparisonFrame:IsShown())
     end)
 
     test("Coiled Altar pace uses the revived bosses' health pools from phase 2.5", function()

@@ -243,8 +243,8 @@ local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealt
         line.expected = sample.expected
     end
     local health
-    if isPreview and sample.previewCurrent then
-        health = secretwrapwithcaps(bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format), sample.previewCurrent / 100)
+    if isPreview and not UnitExists(unit) then
+        health = sample.previewHealth
     else
         health = UnitHealthPercent(unit, true, CurveConstants.ZeroToOne)
     end
@@ -518,14 +518,16 @@ function NSI:PreviewPaceComparison()
     if self.PaceComparisonPreview then
         self.PaceComparisonActive = true
         self:RefreshPaceComparisonColorCache()
+        local caps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
+        local firstHealth, secondHealth = secretwrapwithcaps(caps, 0.785, 0.66)
         self.PaceComparisonState = {
             encID = NSRT.PaceComparison.SelectedBoss or 0,
             maxHealth = {boss1 = 200000000, boss2 = 50000000},
             units = {"boss1", "boss2"},
             visibleUnits = {},
             samples = {
-                boss1 = {expected = 80, previewCurrent = not UnitExists("boss1") and 78.5},
-                boss2 = {expected = 65, previewCurrent = not UnitExists("boss2") and 66},
+                boss1 = {expected = 80, previewHealth = firstHealth},
+                boss2 = {expected = 65, previewHealth = secondHealth},
             },
         }
         self:UpdatePaceComparisonFrameStyle()
