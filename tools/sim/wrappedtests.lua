@@ -2,11 +2,10 @@ local new = dofile("tools/sim/engine.lua")
 
 local function raid(saved, options)
     options = options or {}
-    options.interface = options.interface or 120107
-    options.instance = options.instance or 3004
+    options.instance = options.instance or 3051
     options.difficulty = options.difficulty or 16
     options.size = 3
-    options.encounter = options.encounter or 3470
+    options.encounter = options.encounter or 3540
     options.defaults = false
     local s = new(options)
     local env, n = s.env, s.nsi
@@ -16,7 +15,6 @@ local function raid(saved, options)
     env.NSRT.Settings.Debug = true
     env.NSRT.QoL = {}
     env.NSRT.Season3AlertsReset = true
-    env.C_SeasonInfo = {GetCurrentDisplaySeasonID = function() return options.season or 37 end}
     env.C_InstanceEncounter = {IsEncounterInProgress = function() return s.combat end}
     env.IsPublicTestClient = function() return options.ptr end
     env.GetServerTime = function() return epoch + math.floor(s.now) end
@@ -45,7 +43,7 @@ local function raid(saved, options)
     end
     n:InitQoL()
     n:QoLOnZoneSwap()
-    if n.LoadLiveRaidSeason then n:LoadLiveRaidSeason(true) end
+    if n.InitWrapped then n:InitWrapped() end
     function s:fight(id, at, duration, result)
         self:advance(at)
         self:emit("ENCOUNTER_START", id, "Boss", options.difficulty, 3)
@@ -60,7 +58,7 @@ end
 return function(test)
     test("Live S3 login replaces only built-in PTR alerts once, preserving custom alerts and groups", function()
         local function ignore() end
-        local function login(season, ptr, saved)
+        local function login(ptr, saved)
             local s = new{encounter = 3544, instance = 3051, defaults = false}
             local env, n = s.env, s.nsi
             if saved then env.NSRT = saved end
@@ -81,7 +79,6 @@ return function(test)
                 db.EncounterAlerts[3544][15].DesolationBeam = {ReloeReminder = true, dur = 99, enabled = true, UserModifiedEnabled = true}
             end
             env.IsPublicTestClient = function() return ptr end
-            env.C_SeasonInfo = {GetCurrentDisplaySeasonID = function() return season end}
             env.C_ChatInfo = {RegisterAddonMessagePrefix = ignore}
             n.LGF = {RegisterCallback = ignore, GetUnitFrame = ignore}
             n.LoadedProfile = true
@@ -93,17 +90,9 @@ return function(test)
             s:emit("PLAYER_LOGIN")
             return db, s
         end
-        for index, season in ipairs({37, 40, 0}) do
-            local db, s = login(season, season == 40)
-            assert(not db.Season3AlertsReset and db.EncounterAlerts[3544][15].Retired)
-            if season == 0 then
-                s.env.C_SeasonInfo.GetCurrentDisplaySeasonID = function() return 40 end
-                s:emit("PLAYER_ENTERING_WORLD", true, false)
-                assert(db.Season3AlertsReset and db.EncounterAlerts[3544][15].DesolationBeam.dur == 8)
-                assert(db.EncounterAlerts[3544][15].Manual and not db.EncounterAlerts[3544][15].Retired)
-            end
-        end
-        local db, s = login(40, false)
+        local ptr = login(true)
+        assert(not ptr.Season3AlertsReset and ptr.EncounterAlerts[3544][15].Retired)
+        local db, s = login(false)
         assert(db.Season3AlertsReset and db.EncounterAlerts[3177][16].Old and db.EncounterAlerts[3470][16].Old)
         for index, id in ipairs(s.nsi.EncounterIDsBySeason[3]) do
             local boss = db.EncounterAlerts[id]
@@ -119,69 +108,54 @@ return function(test)
         db.Alerts.Groups["3544|new"] = {}
         s.nsi:SaveProfile()
         assert(not db.Profiles.default.Season3AlertsReset)
-        login(40, false, db)
+        login(false, db)
         assert(db.EncounterAlerts[3544][15].DesolationBeam.dur == 12 and db.EncounterAlerts[3544][15].Custom)
         assert(db.Alerts.Groups["3544|new"])
     end)
 
-    test("Wrapped resets on the first live S3 login only, independent of the patch and profiles", function()
-        local s, db = raid()
-        s:fight(3470, 0, 30, 1)
-        local patchOptions = {interface = 120200}
-        local patch = raid(db, patchOptions)
-        patch:fight(3470, 0, 40, 0)
-        assert(db.fightSeconds == 70)
-        patchOptions.season = 40
-        patch:emit("PLAYER_ENTERING_WORLD", false, false)
-        patch:fight(3470, 50, 30, 0)
-        assert(patch.env.NSRTWrapped == db and db.fightSeconds == 70)
-        local ptr = raid(db, {interface = 120200, season = 40, ptr = true, instance = 3051})
+    test("Wrapped resets Season 2 stats on first Retail login and preserves subsequent progress", function()
+        local db = {season = 2, fightSeconds = 70, bosses = {[3470] = {kills = 1}}}
+        local ptr = raid(db, {ptr = true})
         ptr:fight(3544, 0, 30, 1)
         assert(ptr.env.NSRTWrapped == db and db.season == 2 and db.fightSeconds == 70)
-        local live = {interface = 120200, season = 40, instance = 3051}
-        local fresh, season = raid(db, live)
+        local fresh, season = raid(db)
         assert(season ~= db and season.season == 3 and not next(season.bosses) and not season.lastPull)
         fresh:fight(3544, 0, 10, 1)
-        local reload = raid(season, live)
+        fresh:emit("PLAYER_ENTERING_WORLD", true, false)
+        local reload = raid(season)
         assert(reload.env.NSRTWrapped == season and season.bosses[3544].kills == 1)
         assert(not reload.env.NSRT.Wrapped)
-        local late = {season = 0, interface = 120200, instance = 3051}
-        local login = raid(db, late)
-        late.season = 40
-        login:emit("PLAYER_ENTERING_WORLD", true, false)
-        assert(login.env.NSRTWrapped.season == 3 and not next(login.env.NSRTWrapped.bosses))
     end)
 
     test("Wrapped uses the main event handler for both Mythic difficulties and ignores simulated pulls", function()
         for index, difficulty in ipairs({16, 233}) do
             local s, db, n = raid(nil, {difficulty = difficulty})
             s.env.NSRT.Settings.Debug = false
-            n:EventHandler("ENCOUNTER_START", true, true, 3470, "Boss", difficulty, 3)
+            n:EventHandler("ENCOUNTER_START", true, true, 3540, "Boss", difficulty, 3)
             s:advance(20)
-            n:EventHandler("ENCOUNTER_END", true, true, 3470, "Boss", difficulty, 3, 0)
+            n:EventHandler("ENCOUNTER_END", true, true, 3540, "Boss", difficulty, 3, 0)
             n:EventHandler("CANCEL_PLAYER_COUNTDOWN", true, true)
             assert(not next(db.bosses) and db.cancelledPulls == 0)
             s:emit("CANCEL_PLAYER_COUNTDOWN")
             s:emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1259658)
             n:StartBreakTimer(10)
-            s:fight(3470, 30, 30, 0)
-            s:fight(3470, 70, 20, 1)
-            assert(db.bosses[3470].pulls == 2 and db.fightSeconds == 50)
+            s:fight(3540, 30, 30, 0)
+            s:fight(3540, 70, 20, 1)
+            assert(db.bosses[3540].pulls == 2 and db.fightSeconds == 50)
             assert(db.feasts == 1 and db.breakSeconds == 10 and db.cancelledPulls == 1)
         end
     end)
 
     test("Wrapped counts only the active season's raid instances and bosses", function()
-        for instance, boss in pairs({[2987]=3379, [3004]=3470, [3095]=3513, [3051]=3540, [3086]=3549}) do
-            local season3 = instance == 3051 or instance == 3086
-            local options = {interface = 120200, instance = instance, season = season3 and 40 or 37}
-            local s, db = raid(nil, options)
-            s:fight(season3 and 3470 or 3540, 0, 30, 0)
+        for instance, boss in pairs({[3051]=3540, [3086]=3549}) do
+            local s, db = raid(nil, {instance = instance})
+            s:fight(3470, 0, 30, 0)
             assert(not next(db.bosses))
             s:fight(boss, 60, 30, 1)
             assert(db.bosses[boss].kills == 1 and db.fightSeconds == 30)
-            options.season = season3 and 37 or 40
-            local other, offSeason = raid(nil, options)
+        end
+        for instance, boss in pairs({[2987]=3379, [3004]=3470, [3095]=3513}) do
+            local other, offSeason = raid(nil, {instance = instance})
             other:emit("CANCEL_PLAYER_COUNTDOWN")
             other:fight(boss, 0, 30, 1)
             assert(offSeason.cancelledPulls == 0 and not next(offSeason.bosses))
@@ -189,9 +163,9 @@ return function(test)
     end)
 
     test("Wrapped excludes non-Mythic, off-season and debug-forced runs", function()
-        for index, options in ipairs({{difficulty = 15}, {difficulty = 17}, {instance = 2912}, {season = 0}}) do
+        for index, options in ipairs({{difficulty = 15}, {difficulty = 17}, {instance = 2912}, {instance = 3004}}) do
             local s, db, n = raid(nil, options)
-            s:fight(3470, 0, 60, 1)
+            s:fight(3540, 0, 60, 1)
             s:emit("CANCEL_PLAYER_COUNTDOWN")
             s:emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1259657)
             n:StartBreakTimer(10)
@@ -265,23 +239,23 @@ return function(test)
         n:FinishBreakTimer()
         assert(db.breakSeconds == 60)
         n:StartBreakTimer(120)
-        s:fight(3470, 90, 50, 1)
+        s:fight(3540, 90, 50, 1)
         n:StopBreakTimer()
         assert(db.breakSeconds == 70)
     end)
 
     test("Wrapped discards interrupted encounters", function()
         local s, db = raid()
-        s:emit("ENCOUNTER_START", 3470, "Boss", 16, 3)
+        s:emit("ENCOUNTER_START", 3540, "Boss", 16, 3)
         s:emit("CANCEL_PLAYER_COUNTDOWN")
         assert(db.cancelledPulls == 1)
         s:emit("PLAYER_ENTERING_WORLD", false, false)
         s:advance(15)
-        s:emit("ENCOUNTER_END", 3470, "Boss", 16, 3, 0)
+        s:emit("ENCOUNTER_END", 3540, "Boss", 16, 3, 0)
         assert(not next(db.bosses))
-        s:emit("ENCOUNTER_START", 3470, "Boss", 16, 3)
-        s:fight(3470, 15, 20, 0)
-        assert(db.bosses[3470].pulls == 1)
+        s:emit("ENCOUNTER_START", 3540, "Boss", 16, 3)
+        s:fight(3540, 15, 20, 0)
+        assert(db.bosses[3540].pulls == 1)
     end)
 
     test("Wrapped resumes only the remaining break after login and stops on raid exit", function()
@@ -303,19 +277,19 @@ return function(test)
 
     test("Wrapped excludes sub-15s wipes and separates retry records", function()
         local s, db = raid()
-        s:fight(3470, 0, 14.99, 0)
+        s:fight(3540, 0, 14.99, 0)
         assert(not next(db.bosses))
-        s:fight(3470, 30, 15, 0)
-        s:fight(3429, 50, 1, 0)
-        s:fight(3470, 75.5, 20, 0)
-        s:fight(3429, 105, 25, 0)
-        s:fight(3429, 250, 30, 0)
-        s:fight(3429, 300, 10, 1)
-        assert(db.bosses[3470].pulls == 2 and db.bosses[3429].kills == 1)
+        s:fight(3540, 30, 15, 0)
+        s:fight(3541, 50, 1, 0)
+        s:fight(3540, 75.5, 20, 0)
+        s:fight(3541, 105, 25, 0)
+        s:fight(3541, 250, 30, 0)
+        s:fight(3541, 300, 10, 1)
+        assert(db.bosses[3540].pulls == 2 and db.bosses[3541].kills == 1)
         assert(db.fightSeconds == 100 and db.raidSeconds == 280 and db.raidNights == 1)
-        assert(db.bosses[3470].raidSeconds == 65.5 and db.bosses[3429].raidSeconds == 205)
+        assert(db.bosses[3540].raidSeconds == 65.5 and db.bosses[3541].raidSeconds == 205)
         assert(db.anyBoss.shortest.seconds == 9.5 and db.sameBoss.shortest.seconds == 20)
-        assert(db.anyBoss.shortest.fromBoss == 3470 and db.anyBoss.shortest.boss == 3429)
+        assert(db.anyBoss.shortest.fromBoss == 3540 and db.anyBoss.shortest.boss == 3541)
         assert(db.anyBoss.shortest.pullAt == s.env.GetServerTime() - 205)
         assert(db.sameBoss.longest.seconds == 120 and db.anyBoss.longest.seconds == 120)
     end)
@@ -323,13 +297,13 @@ return function(test)
     test("Wrapped keeps alt swaps and midnight in one raid night, with same-date longest gaps", function()
         local start = 1797811200 - 60 -- 23:59 UTC
         local s, db = raid(nil, {epoch = start})
-        s:fight(3470, 0, 30, 0)
+        s:fight(3540, 0, 30, 0)
         local alt = raid(db, {epoch = start + 75})
-        alt:fight(3470, 0, 30, 0)
+        alt:fight(3540, 0, 30, 0)
         assert(db.raidNights == 1 and db.raidSeconds == 105)
         assert(db.sameBoss.shortest.seconds == 45 and not db.anyBoss.longest)
-        alt:fight(3470, 50, 30, 0)
-        alt:fight(3470, 21600, 30, 1)
+        alt:fight(3540, 50, 30, 0)
+        alt:fight(3540, 21600, 30, 1)
         assert(db.raidNights == 2 and db.raidSeconds == 185 and db.sameBoss.longest.seconds == 20)
     end)
 end

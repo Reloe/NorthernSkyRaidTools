@@ -1456,10 +1456,7 @@ local function BuildAuraTrackingUI(screen)
                 height = 58, textColor = {0.9, 0.9, 0.9, 1} } }
         end
         if key == "AuraMatrix" then
-            local description = NSI:IsMidnightSeason3()
-                and "Aura Matrix tracks debuffs on the player and friendly target. Display settings and position apply to every row. Each row shows its filter label. Use Lock Preview to move the matrix."
-                or "Aura Matrix tracks ten HARMFUL filters for both player and target. Display settings and the position apply to all twenty rows. Each row always shows its filter label. Use Lock Preview to move the entire matrix."
-            return { { Type = "Label", text = description,
+            return { { Type = "Label", text = "Aura Matrix tracks debuffs on the player and friendly target. Display settings and position apply to every row. Each row shows its filter label. Use Lock Preview to move the matrix.",
                 height = 72, textColor = {0.9, 0.9, 0.9, 1} } }
         end
         if tostring(key):match("^Custom:") == nil then

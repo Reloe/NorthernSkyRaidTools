@@ -209,57 +209,23 @@ end
 
 function NSI:RefreshPaceComparisonColorCache()
     local display = NSRT.PaceComparison.Display
-    local cache = {}
-    for _, key in ipairs({"AheadColor", "CloseBehindColor", "BehindColor", "FarBehindColor"}) do
-        local color = display[key]
-        cache[key] = {
-            r = color[1],
-            g = color[2],
-            b = color[3],
-            hidden = CreateColor(color[1], color[2], color[3], 0),
-            shown = CreateColor(color[1], color[2], color[3], 1),
-        }
+    local function OpaqueColor(color)
+        return CreateColor(color[1], color[2], color[3], 1)
     end
-    if self:IsMidnightSeason3() then
-        local colors = C_CurveUtil.CreateColorCurve()
-        colors:SetType(Enum.LuaCurveType.Step)
-        colors:AddPoint(-100, cache.AheadColor.shown)
-        colors:AddPoint(-0.05, cache.CloseBehindColor.shown)
-        colors:AddPoint(0.55, cache.BehindColor.shown)
-        colors:AddPoint(1.55, cache.FarBehindColor.shown)
-        colors:AddPoint(100, cache.FarBehindColor.shown)
-        cache.colors = colors
-    end
-    self.PaceComparisonColorCache = cache
-end
-
-local function GetPaceComparisonDeltaColorKey(delta)
-    if delta < 0 then
-        return "AheadColor"
-    elseif delta <= 0.5 then
-        return "CloseBehindColor"
-    elseif delta <= 1.5 then
-        return "BehindColor"
-    end
-    return "FarBehindColor"
-end
-
-local function GetPaceComparisonDeltaStep()
-    local configuredStep = tonumber(NSRT.PaceComparison.Display.DeltaStep) or 0.5
-    return math.floor(math.max(0.1, math.min(configuredStep, 1)) * 10 + 0.5) / 10
-end
-
-local function FormatPaceComparisonDelta(delta)
-    if delta == 0 then return "0" end
-    local sign = delta > 0 and "+" or "-"
-    local formatted = string.format("%.1f", math.abs(delta)):gsub("%.0$", "")
-    return sign .. formatted
+    local colors = C_CurveUtil.CreateColorCurve()
+    colors:SetType(Enum.LuaCurveType.Step)
+    colors:AddPoint(-100, OpaqueColor(display.AheadColor))
+    colors:AddPoint(-0.05, OpaqueColor(display.CloseBehindColor))
+    colors:AddPoint(0.55, OpaqueColor(display.BehindColor))
+    local farBehind = OpaqueColor(display.FarBehindColor)
+    colors:AddPoint(1.55, farBehind)
+    colors:AddPoint(100, farBehind)
+    self.PaceComparisonColorCurve = colors
 end
 
 local percentFormatter, healthFormatter
 
 local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealth, mode)
-    local cache = NSI.PaceComparisonColorCache
     if not percentFormatter then
         percentFormatter = C_StringUtil.CreateNumericRuleFormatter()
         percentFormatter:SetBreakpoints({
@@ -283,7 +249,7 @@ local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealt
         health = UnitHealthPercent(unit, true, CurveConstants.ZeroToOne)
     end
     local value = line.DeltaCurve:Evaluate(health)
-    line.Delta:SetTextColor(cache.colors:Evaluate(value):GetRGBA())
+    line.Delta:SetTextColor(NSI.PaceComparisonColorCurve:Evaluate(value):GetRGBA())
     if (mode ~= "Health" and mode ~= "Both") or not maxHealth or maxHealth <= 0 then
         line.Delta:SetFormattedText("%s%%", percentFormatter:FormatNumber(value))
         return
@@ -324,93 +290,6 @@ local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealt
     end
 end
 
-local function GetPaceComparisonDeltaAlphaCurve(expected, stepIndex)
-    expected = tonumber(expected) or 100
-    expected = math.max(0, math.min(expected, 100))
-    local step = GetPaceComparisonDeltaStep()
-    local delta = stepIndex * step
-    local halfStep = step / 2
-    local lower = (expected + delta - halfStep) / 100
-    local upper = (expected + delta + halfStep) / 100
-    local colorKey = GetPaceComparisonDeltaColorKey(delta)
-    local epsilon = 0.00001
-    local color = NSI.PaceComparisonColorCache[colorKey]
-    local hidden = color.hidden
-    local shown = color.shown
-    local curve = C_CurveUtil.CreateColorCurve()
-    curve:SetType(Enum.LuaCurveType.Step)
-
-    if upper <= 0 or lower >= 1 then
-        curve:AddPoint(0, hidden)
-        curve:AddPoint(1, hidden)
-        return curve
-    end
-
-    lower = math.max(lower, 0)
-    upper = math.min(upper, 1)
-
-    if lower > 0 then
-        curve:AddPoint(0, hidden)
-        curve:AddPoint(lower, hidden)
-        curve:AddPoint(math.min(lower + epsilon, 1), shown)
-    else
-        curve:AddPoint(0, shown)
-    end
-
-    curve:AddPoint(upper, shown)
-
-    if upper < 1 then
-        curve:AddPoint(math.min(upper + epsilon, 1), hidden)
-        curve:AddPoint(1, hidden)
-    end
-
-    return curve
-end
-
-local function GetPaceComparisonOverflowAlphaCurve(expected, isBehind)
-    expected = tonumber(expected) or 100
-    expected = math.max(0, math.min(expected, 100))
-    local epsilon = 0.00001
-    local step = GetPaceComparisonDeltaStep()
-    local range = step * 50
-    local colorKey = isBehind and "FarBehindColor" or "AheadColor"
-    local color = NSI.PaceComparisonColorCache[colorKey]
-    local hidden = color.hidden
-    local shown = color.shown
-    local curve = C_CurveUtil.CreateColorCurve()
-    curve:SetType(Enum.LuaCurveType.Step)
-
-    if isBehind then
-        local lower = (expected + range + step / 2) / 100
-        if lower >= 1 then
-            curve:AddPoint(0, hidden)
-            curve:AddPoint(1, hidden)
-            return curve
-        end
-
-        curve:AddPoint(0, hidden)
-        curve:AddPoint(math.max(lower, 0), hidden)
-        curve:AddPoint(math.min(lower + epsilon, 1), shown)
-        curve:AddPoint(1, shown)
-    else
-        local upper = (expected - range - step / 2) / 100
-        if upper <= 0 then
-            curve:AddPoint(0, hidden)
-            curve:AddPoint(1, hidden)
-            return curve
-        end
-
-        curve:AddPoint(0, shown)
-        curve:AddPoint(math.min(upper, 1), shown)
-        if upper < 1 then
-            curve:AddPoint(math.min(upper + epsilon, 1), hidden)
-        end
-        curve:AddPoint(1, hidden)
-    end
-
-    return curve
-end
-
 local function CreatePaceComparisonSample(unit, expected)
     local sample = {
         expected = tonumber(expected) or 100,
@@ -424,79 +303,10 @@ local function CreatePaceComparisonSample(unit, expected)
     return sample
 end
 
-local function UpdateLegacyPaceComparisonDeltas(line, unit, sample, isPreview)
-    if not line.Deltas then return end
-    local current = sample and sample.previewCurrent
-    local step = GetPaceComparisonDeltaStep()
-    local roundedStep = current and math.floor(((current - sample.expected) / step) + 0.5)
-    local unitExists = sample and UnitExists(unit)
-
-    for stepIndex = -50, 50 do
-        local label = line.Deltas[stepIndex]
-        if sample then
-            if isPreview and roundedStep then
-                local delta = stepIndex * step
-                local color = NSI.PaceComparisonColorCache[GetPaceComparisonDeltaColorKey(delta)]
-                label:SetTextColor(color.r, color.g, color.b, roundedStep == stepIndex and 1 or 0)
-            elseif unitExists then
-                local r, g, b, a = UnitHealthPercent(unit, true, GetPaceComparisonDeltaAlphaCurve(sample.expected, stepIndex))
-                if type(r) == "table" and r.GetRGBA then
-                    label:SetTextColor(r:GetRGBA())
-                else
-                    label:SetTextColor(r, g, b, a)
-                end
-            else
-                label:SetTextColor(1, 1, 1, 0)
-            end
-        else
-            label:SetTextColor(1, 1, 1, 0)
-        end
-    end
-
-    if not line.OverflowDeltas then return end
-    for _, data in ipairs(line.OverflowDeltas) do
-        local label = data.Label
-        if sample then
-            local color = NSI.PaceComparisonColorCache[data.ColorKey]
-            if isPreview and roundedStep then
-                local visible = (data.IsBehind and roundedStep > 50) or (not data.IsBehind and roundedStep < -50)
-                label:SetTextColor(color.r, color.g, color.b, visible and 1 or 0)
-            elseif unitExists then
-                local r, g, b, a = UnitHealthPercent(unit, true, GetPaceComparisonOverflowAlphaCurve(sample.expected, data.IsBehind))
-                if type(r) == "table" and r.GetRGBA then
-                    label:SetTextColor(r:GetRGBA())
-                else
-                    label:SetTextColor(r, g, b, a)
-                end
-            else
-                label:SetTextColor(color.r, color.g, color.b, 0)
-            end
-        else
-            label:SetTextColor(1, 1, 1, 0)
-        end
-    end
-end
-
 local function ApplyPaceComparisonLineStyle(line, fontPath, fontSize, fontFlags)
     line.Label:SetFont(fontPath, fontSize, fontFlags)
     line.Label:SetTextColor(1, 1, 1, 1)
-    if line.Delta then
-        line.Delta:SetFont(fontPath, fontSize, fontFlags)
-        return
-    end
-    local step = GetPaceComparisonDeltaStep()
-    for stepIndex = -50, 50 do
-        if line.Deltas and line.Deltas[stepIndex] then
-            line.Deltas[stepIndex]:SetFont(fontPath, fontSize, fontFlags)
-            line.Deltas[stepIndex]:SetText(FormatPaceComparisonDelta(stepIndex * step) .. "%")
-        end
-    end
-    if line.OverflowDeltas then
-        for _, data in ipairs(line.OverflowDeltas) do
-            data.Label:SetFont(fontPath, fontSize, fontFlags)
-            data.Label:SetText("> " .. FormatPaceComparisonDelta((data.IsBehind and 1 or -1) * step * 50) .. "%")
-        end
-    end
+    line.Delta:SetFont(fontPath, fontSize, fontFlags)
 end
 
 function NSI:UpdatePaceComparisonFrameStyle()
@@ -515,27 +325,6 @@ function NSI:UpdatePaceComparisonFrameStyle()
     end
 end
 
-local function CreateLegacyPaceComparisonDeltas(line)
-    line.Deltas = {}
-    line.OverflowDeltas = {}
-
-    for stepIndex = -50, 50 do
-        local label = line:CreateFontString(nil, "OVERLAY")
-        label:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
-        label:SetTextColor(1, 1, 1, 0)
-        line.Deltas[stepIndex] = label
-    end
-    local aheadOverflow = line:CreateFontString(nil, "OVERLAY")
-    aheadOverflow:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
-    aheadOverflow:SetTextColor(1, 1, 1, 0)
-    line.OverflowDeltas[1] = { Label = aheadOverflow, ColorKey = "AheadColor", IsBehind = false }
-
-    local behindOverflow = line:CreateFontString(nil, "OVERLAY")
-    behindOverflow:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
-    behindOverflow:SetTextColor(1, 1, 1, 0)
-    line.OverflowDeltas[2] = { Label = behindOverflow, ColorKey = "FarBehindColor", IsBehind = true }
-end
-
 function NSI:AcquirePaceComparisonLine(index)
     local frame = self:CreatePaceComparisonFrame()
     if frame.lines[index] then return frame.lines[index] end
@@ -544,14 +333,10 @@ function NSI:AcquirePaceComparisonLine(index)
     line:SetHeight(30)
     line.Label = line:CreateFontString(nil, "OVERLAY")
     line.Label:SetPoint("LEFT", line, "LEFT", 0, 0)
-    if self:IsMidnightSeason3() then
-        line.Delta = line:CreateFontString(nil, "OVERLAY")
-        line.Delta:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
-        line.DeltaCurve = C_CurveUtil.CreateCurve()
-        line.DeltaCurve:SetType(Enum.LuaCurveType.Linear)
-    else
-        CreateLegacyPaceComparisonDeltas(line)
-    end
+    line.Delta = line:CreateFontString(nil, "OVERLAY")
+    line.Delta:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
+    line.DeltaCurve = C_CurveUtil.CreateCurve()
+    line.DeltaCurve:SetType(Enum.LuaCurveType.Linear)
 
     if NSRT and NSRT.PaceComparison then
         local settings = NSRT.PaceComparison.Display
@@ -580,7 +365,7 @@ function NSI:RefreshPaceComparisonDisplay()
     table.sort(units)
     local showUnitLabels = #units > 1
     local width = showUnitLabels and 240 or 180
-    if display.Mode == "Both" and self:IsMidnightSeason3() then
+    if display.Mode == "Both" then
         width = math.max(width, fontSize * (showUnitLabels and 15 or 11) + 24)
     end
     local shown = 0
@@ -596,12 +381,8 @@ function NSI:RefreshPaceComparisonDisplay()
             local sample = state.samples[unit]
             line.Label:SetText(showUnitLabels and (unit .. ":") or "")
             line.Label:Show()
-            if line.Delta then
-                UpdatePaceComparisonDelta(line, unit, sample, self.PaceComparisonPreview,
-                    state.maxHealth and state.maxHealth[unit], display.Mode)
-            else
-                UpdateLegacyPaceComparisonDeltas(line, unit, sample, self.PaceComparisonPreview)
-            end
+            UpdatePaceComparisonDelta(line, unit, sample, self.PaceComparisonPreview,
+                state.maxHealth and state.maxHealth[unit], display.Mode)
             line:Show()
         end
     end

@@ -1,17 +1,7 @@
--- ============================================================
---  Data/Season.lua - EVERYTHING that changes from season to season lives in this file.
---  Nothing else in the module hard-codes a season: Items, History and the council window read LC.Season.
---  At the start of a new season, update the sections below and nothing else.
---
---  Midnight Season 2 (patch 12.1) and Season 3 (patch 12.2).
---  Entries marked TODO could not be confirmed and are left empty: the module still works without them
---  (it falls back as described next to each one).
--- ============================================================
 local ADDON, LC = ...
 
-LC.Season = {
-    -- History is filed per key. Change it at a new season to start a fresh history list (the old list is kept).
-    -- Leave it as it is to keep one running history.
+-- Season 2 keeps its original history key and item data for visits to earlier raids.
+LC.PreviousSeason = {
     key  = "current",
     name = "Midnight Season 2",
 
@@ -89,56 +79,54 @@ LC.Season = {
     difficultyTagBonus = { [13334] = 15, [13335] = 16 },   -- Heroic, Mythic
 }
 
-if LC.NSI:IsMidnightSeason3() then
-    LC.PreviousSeason = LC.Season
-    LC.Season = {
-        key = "midnight-s3",
-        name = LC.Loc("Midnight Season 3"),
-        encounters = {},
-        tierSetIDs = {
-            [2116] = true, -- Death Knight: Undying Plaguefiend's Grasp
-            [2117] = true, -- Demon Hunter: Dance of the Shivarra
-            [2118] = true, -- Druid: Raiment of Elune's Chosen
-            [2119] = true, -- Evoker: Visage of the Dread Aspect
-            [2120] = true, -- Hunter: Trappings of the Lightless Tracker
-            [2121] = true, -- Mage: Fury of the Flights
-            [2122] = true, -- Monk: Burden of the Ox's Chosen
-            [2123] = true, -- Paladin: Stand of the Wrathful Judicator
-            [2124] = true, -- Priest: Wings of Dawn
-            [2125] = true, -- Rogue: Blacktalon Enforcer's Attire
-            [2126] = true, -- Shaman: Echoes of the Radiant Song
-            [2127] = true, -- Warlock: Chains of the Fel Dominator
-            [2128] = true, -- Warrior: Apex of Slaughter
-        },
-        tokenSlotByBoss = {
-            [3541] = "SHOULDER", -- Keth'rezar, Oblivion's Grasp
-            [3542] = "HANDS", -- Forgewatcher Eccutus
-            [3543] = "CHEST", -- Vixilath
-            [3544] = "HEAD", -- The Oracle
-            [3545] = "LEGS", -- Gemellus Prime
-        },
-        omniTokenBosses = {
-            [3547] = true, -- Xal'atath
-        },
-        tokensBySlot = {
-            HEAD = { 281875, 281876, 281877, 281878 },
-            SHOULDER = { 281883, 281884, 281885, 281886 },
-            CHEST = { 281887, 281888, 281889, 281890 },
-            HANDS = { 281871, 281872, 281873, 281874 },
-            LEGS = { 281879, 281880, 281881, 281882 },
-            ANY = { 281870 },
-        },
-        tracks = {},
-        -- Groups 627-630: Veteran, Champion, Hero, and Myth.
-        trackBonus = {
-            [12873] = 17, [12874] = 17, [12875] = 17, [12876] = 17, [12877] = 17, [12878] = 17, [12879] = 17, [12880] = 17,
-            [12881] = 14, [12882] = 14, [12883] = 14, [12884] = 14, [12885] = 14, [12886] = 14, [12887] = 14, [12888] = 14,
-            [12889] = 15, [12890] = 15, [12891] = 15, [12892] = 15, [12893] = 15, [12894] = 15, [12895] = 15, [12896] = 15,
-            [12897] = 16, [12898] = 16, [12899] = 16, [12900] = 16, [12901] = 16, [12902] = 16, [12903] = 16, [12904] = 16, [13955] = 16,
-        },
-        difficultyTagBonus = { [13332] = 17, [13333] = 14, [13334] = 15, [13335] = 16 },
-    }
-    for encounterIndex, encID in ipairs(LC.NSI.EncounterIDsBySeason[3]) do
-        LC.Season.encounters[encID] = LC.NSI.BossNames[encID]
-    end
+LC.Season = {
+    key = "midnight-s3",
+    name = LC.Loc("Midnight Season 3"),
+    encounters = {},
+    tierSetIDs = {
+        [2116] = true, -- Death Knight: Undying Plaguefiend's Grasp
+        [2117] = true, -- Demon Hunter: Dance of the Shivarra
+        [2118] = true, -- Druid: Raiment of Elune's Chosen
+        [2119] = true, -- Evoker: Visage of the Dread Aspect
+        [2120] = true, -- Hunter: Trappings of the Lightless Tracker
+        [2121] = true, -- Mage: Fury of the Flights
+        [2122] = true, -- Monk: Burden of the Ox's Chosen
+        [2123] = true, -- Paladin: Stand of the Wrathful Judicator
+        [2124] = true, -- Priest: Wings of Dawn
+        [2125] = true, -- Rogue: Blacktalon Enforcer's Attire
+        [2126] = true, -- Shaman: Echoes of the Radiant Song
+        [2127] = true, -- Warlock: Chains of the Fel Dominator
+        [2128] = true, -- Warrior: Apex of Slaughter
+    },
+    tokenSlotByBoss = {
+        [3541] = "SHOULDER", -- Keth'rezar, Oblivion's Grasp
+        [3542] = "HANDS", -- Forgewatcher Eccutus
+        [3543] = "CHEST", -- Vixilath
+        [3544] = "HEAD", -- The Oracle
+        [3545] = "LEGS", -- Gemellus Prime
+    },
+    omniTokenBosses = {
+        [3547] = true, -- Xal'atath
+    },
+    tokensBySlot = {
+        HEAD = { 281875, 281876, 281877, 281878 },
+        SHOULDER = { 281883, 281884, 281885, 281886 },
+        CHEST = { 281887, 281888, 281889, 281890 },
+        HANDS = { 281871, 281872, 281873, 281874 },
+        LEGS = { 281879, 281880, 281881, 281882 },
+        ANY = { 281870 },
+    },
+    tracks = {},
+    -- Groups 627-630: Veteran, Champion, Hero, and Myth.
+    trackBonus = {
+        [12873] = 17, [12874] = 17, [12875] = 17, [12876] = 17, [12877] = 17, [12878] = 17, [12879] = 17, [12880] = 17,
+        [12881] = 14, [12882] = 14, [12883] = 14, [12884] = 14, [12885] = 14, [12886] = 14, [12887] = 14, [12888] = 14,
+        [12889] = 15, [12890] = 15, [12891] = 15, [12892] = 15, [12893] = 15, [12894] = 15, [12895] = 15, [12896] = 15,
+        [12897] = 16, [12898] = 16, [12899] = 16, [12900] = 16, [12901] = 16, [12902] = 16, [12903] = 16, [12904] = 16, [13955] = 16,
+    },
+    difficultyTagBonus = { [13332] = 17, [13333] = 14, [13334] = 15, [13335] = 16 },
+}
+
+for encounterIndex, encID in ipairs(LC.NSI.EncounterIDsBySeason[3]) do
+    LC.Season.encounters[encID] = LC.NSI.BossNames[encID]
 end

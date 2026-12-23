@@ -186,6 +186,7 @@ end
 
 return function(options)
     local sim = setmetatable({now=0, timers={}, frames={}, units={}, events={}, options=options}, World)
+    sim.isForever = options.interface > 16000 and options.interface < 20000
     sim.dispatched, sim.fired, sim.scheduled = 0, 0, 0
     local env = {
         assert=assert, error=error, ipairs=ipairs, next=next, pairs=pairs, pcall=pcall,
@@ -244,7 +245,7 @@ return function(options)
         GetBestMapForUnit = function() return options.uiMapID end,
         GetAreaInfo = function(id) return options.areas and options.areas[id] end,
     }
-    local player = sim:unit("player", {exists=true, name=options.interface==16001 and "Alex Storm" or "Alex",
+    local player = sim:unit("player", {exists=true, name=sim.isForever and "Alex Storm" or "Alex",
         role=options.role or "DAMAGER", class=options.class or "WARRIOR", classID=options.classID or 1})
     sim.units.raid1 = player
     sim:unit("boss1", {exists=true, attack=true, reaction=2, threat=options.threat})

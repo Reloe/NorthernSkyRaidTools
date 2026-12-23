@@ -3,7 +3,7 @@ local replay = dofile("tools/sim/replay.lua")
 
 return function(test,new)
     test("A blank realm defers profile selection until login without using the incomplete key",function()
-        local s=new{encounter=3445,interface=120107}
+        local s=new{encounter=3445}
         local n,env=s.nsi,s.env
         assert(loadfile("NorthernSkyRaidTools/Profiles.lua","t",env))("NorthernSkyRaidTools",n)
         n.AddMissingDefaults=function() end
@@ -43,7 +43,7 @@ return function(test,new)
     end)
 
     test("Tank load updates are independent and preserve edits after the first import",function()
-        local n=new{encounter=3445,interface=120107}.nsi
+        local n=new{encounter=3445}.nsi
         local alerts=n:GetEncounterAlertsForDifficulty(3445,16)
         for index,key in ipairs({"BloodHits","PoisonHits"}) do
             alerts[key].Version=nil
@@ -77,6 +77,9 @@ return function(test,new)
     end)
 
     test("Forever uses one custom alert across difficulties, rejecting retail difficulty",function()
+        local replay = new{encounter=1084,interface=16002,difficulty=9}
+        assert(replay.nsi:IsForever() and not replay.env.Enum.SecretCapability)
+        assert(replay.env.UnitName("player") == "Alex Storm")
         for i,difficulty in ipairs({9,186,16}) do
             local s=new{encounter=1084,interface=16001,difficulty=difficulty}
             assert(s.nsi:IsForever() and s.nsi.ForeverEncounterAlertDifficulty==0)
@@ -94,7 +97,6 @@ return function(test,new)
                 s:stop(true)
             end
         end
-        assert(not pcall(new,{encounter=3540,interface=120107}))
     end)
 
     test("Aura updates preserve identity, refresh expiry and fire incremental events",function()
@@ -135,7 +137,7 @@ return function(test,new)
 
     test("Combat masking preserves timing fields and player threat, with only boss cast units public",function()
         for i,options in ipairs({
-            {encounter=3176,interface=120107},
+            {encounter=3176},
             {encounter=3540,interface=120200},
             {encounter=1084,interface=16001,difficulty=9},
         }) do
@@ -177,7 +179,7 @@ return function(test,new)
     end)
 
     test("Mapped pre-pull alerts respect countdown timing and cancellation",function()
-        local s=new{encounter=3470,interface=120107,defaults=false,record=true,instance=3004,
+        local s=new{encounter=3470,defaults=false,record=true,instance=3004,
             areas={[17680]="The Soulcoil Well"},minimapZone="The Soulcoil Well"}
         function s.nsi:UpdateReminderFrame() end
         s.env.NSRT.EncounterAlerts[3470]={[16]={probe={internalID="probe",name="Probe",enabled=true,
@@ -295,7 +297,7 @@ return function(test,new)
     end)
 
     test("Nekzali replays a boss cast success between start and channel with only the unit readable",function()
-        local s=new{encounter=3470,interface=120107,record=true}
+        local s=new{encounter=3470,record=true}
         s:start()
         s:timeline(1,60)
         s:advance(2)
@@ -464,10 +466,10 @@ return function(test,new)
     end)
 
     test("Basic Mythic pulls round-trip built-in alert IDs and timings across all three seasons",function()
-        local seasons=new{encounter=3379,interface=120107}.nsi.EncounterIDsBySeason
+        local seasons=new{encounter=3379}.nsi.EncounterIDsBySeason
         for season,ids in ipairs(seasons) do
             for index,id in ipairs(ids) do
-                local s=new{encounter=id,interface=season==3 and 120200 or 120107,record=true}
+                local s=new{encounter=id,record=true}
                 for difficulty,alerts in pairs(s.env.NSRT.EncounterAlerts[id]) do
                     for key,alert in pairs(alerts) do
                         if alert.isTaunt or alert.text=="Tank-Hit" or alert.text=="Hit+Knock" or alert.text=="Tank-Debuff" then

@@ -62,7 +62,7 @@ function secrets.install(sim)
         return sim:secret(value, mask & (valid[type(value)] or 0)), wrapMany(mask, select(2,...))
     end
     env.secretwrap = function(...) return wrapMany(0, ...) end
-    if sim.options.interface >= 120200 then
+    if not sim.isForever then
         env.Enum.SecretCapability = env.CopyTable(caps)
         env.bit = {bor=function(...)
             local result = 0

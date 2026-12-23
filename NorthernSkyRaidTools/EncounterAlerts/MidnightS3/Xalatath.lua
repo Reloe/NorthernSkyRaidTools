@@ -1,5 +1,4 @@
 local addonName, NSI = ...
-if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3547
 

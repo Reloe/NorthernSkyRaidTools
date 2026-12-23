@@ -6,7 +6,7 @@ wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
 CreateFrame = function() return { RegisterEvent = function() end, SetScript = function() end, UnregisterAllEvents = function() end } end
 C_Timer = { After = function() end, NewTimer = function() return { Cancel = function() end } end }
 GetServerTime = function() return 1000 end
-local LC = { NSI = { IsMidnightSeason3 = function() return false end },
+local LC = { NSI = { EncounterIDsBySeason = { [3] = { 3541 } }, BossNames = { [3541] = "Test boss" } },
     PROTOCOL = 1, Frames = {}, UI = {}, RegisterShutdown = function() end, Fire = function() end, On = function() end,
     Loc = function(k) return k end, Debug = function() end, Print = function() end,
     SafeCall = function(f, ...) return true, f(...) end }
@@ -274,12 +274,14 @@ do
         GetItemInfoInstant = function(item)
             local id = tonumber(item) or I.IDFromLink(item)
             if id == 301 or id == 302 then return id, "", "", "INVTYPE_HEAD", 0, 4, 1 end
+            if id == 304 then return id, "", "", "INVTYPE_LEGS", 0, 4, 1 end
             if id == 303 then return id, "", "", "", 0, 7, 0 end
             return id, "", "", "", 0, 15, 0
         end,
         GetItemInfo = function(item)
             local info = {}
-            info[16] = item == 301 and 2055 or 999
+            local id = tonumber(item) or I.IDFromLink(item)
+            info[16] = id == 301 and 2055 or id == 304 and 2116 or 999
             return table.unpack(info, 1, 16)
         end,
     }
@@ -288,28 +290,35 @@ do
     eq(I.TierSlotOfDrop(nil, 270911), "HANDS", "numeric item argument identifies token")
     eq(I.TierSlotOfDrop(nil, "item:270923::::::::::::"), "SHOULDER", "bare item string identifies token")
     eq(I.TierSlotOfDrop("3445:1:270914:1", nil, 270914), "HEAD", "exact token wins over boss fallback")
-    eq(I.TierSlotOfDrop(nil, 301), "HEAD", "equipped tier piece uses its inventory slot")
+    eq(I.TierSlotOfDrop(nil, 304), "LEGS", "equipped tier piece uses its inventory slot")
     eq(I.TierSlotOfDrop(nil, 302), nil, "non-tier gear has no tier slot")
     eq(I.TierSlotOfDrop("3445:1:303:1", nil, 303), nil, "non-token item class ignores boss fallback")
     eq(I.TierSlotOfDrop("3445:1:999:1", nil, 999), "HANDS", "unknown miscellaneous drop retains boss fallback")
     eq(I.TierSlotOfDrop("3492:1:999:1", nil, 999), "ANY", "omni boss fallback")
     eq(I.TierSlotOfDrop(nil, nil, 999), nil, "unknown drop without encounter has no slot")
-    LC.Season = { tokensBySlot = { LEGS = { 500 } } }
-    eq(I.TierSlotOfDrop(nil, nil, 500), "LEGS", "changing season rebuilds token lookup")
-    eq(I.TierSlotOfDrop(nil, nil, 270914), nil, "unretained season token lookup discarded")
-
-    local originalNSI = LC.NSI
-    LC.NSI = { IsMidnightSeason3 = function() return true end,
-        EncounterIDsBySeason = { [3] = { 3541 } }, BossNames = { [3541] = "Test boss" } }
-    load("Data/Season.lua")
-    eq(LC.Season.key, "midnight-s3", "season 3 has its own history")
+    eq(LC.History.SeasonKey(), "midnight-s3", "season 3 has its own history")
     eq(LC.PreviousSeason.key, "current", "season 2 retains its history")
     eq(LC.Season.encounters[3541], "Test boss", "season 3 uses core encounter names")
     eq(I.TierSlotOfDrop(nil, nil, 281875), "HEAD", "season 3 token")
+    eq(I.TierSlotOfDrop("3541:1:999:1", nil, 999), "SHOULDER", "season 3 boss fallback")
+    eq(I.TierSlotOfDrop("3547:1:999:1", nil, 999), "ANY", "season 3 omni boss fallback")
     eq(I.TierSlotOfDrop(nil, nil, 270914), "HEAD", "retained season 2 token")
     eq(I.TierSlotOfDrop(nil, 301), "HEAD", "previous tier remains identifiable")
     eq(I.IsTier(301), false, "previous tier is excluded from current tier counts")
-    LC.NSI, LC.Season, LC.PreviousSeason, C_Item = originalNSI, saved, nil, nil
+    eq(I.IsTier(304), true, "season 3 tier is current")
+    GetInventoryItemLink = function(unit, slot)
+        if slot == 1 then return "item:301" end
+        if slot == 7 then return "item:304" end
+    end
+    eq(I.TierCount(), 1, "only current tier counts when wearing both seasons")
+    eq(I.DifficultyLabel("item:304::::::::::::1:12897"), "M", "season 3 upgrade track")
+    eq(I.DifficultyLabel("item:301::::::::::::1:12841"), "H", "season 2 upgrade track")
+
+    LC.Season = { tokensBySlot = { LEGS = { 500 } } }
+    eq(I.TierSlotOfDrop(nil, nil, 500), "LEGS", "changing season rebuilds token lookup")
+    eq(I.TierSlotOfDrop(nil, nil, 281875), nil, "unretained season token lookup discarded")
+    eq(I.TierSlotOfDrop(nil, nil, 270914), "HEAD", "retained token survives cache rebuild")
+    LC.Season, C_Item, GetInventoryItemLink = saved, nil, nil
 end
 
 -- Bonus roll entries

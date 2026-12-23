@@ -2,41 +2,28 @@ local addonName, NSI = ...
 if IsPublicTestClient() then return end
 
 local stats, pull, lastEndTime, breakStart, breakEnd, breakTimer
-local displaySeasons = {[37] = 2, [40] = 3}
-local raidSeasons = {
-    [2987] = 2, [3004] = 2, [3095] = 2,
-    [3051] = 3, [3086] = 3,
-}
+local currentRaids = {[3051] = true, [3086] = true}
 local mythic = {16}
 local counters = {
     CAULDRON = "cauldrons", FEAST = "feasts", HEARTY_FEAST = "heartyFeasts",
     CANCEL_PLAYER_COUNTDOWN = "cancelledPulls",
 }
 
-function NSI:LoadLiveRaidSeason(login)
-    local season = displaySeasons[C_SeasonInfo.GetCurrentDisplaySeasonID()]
-    if stats and stats.season == season then return end
-    stats, lastEndTime = nil, nil
-    if not season then return end
-    -- The patch can arrive before the season. Reset test data only when the live season changes.
-    if not NSRTWrapped or (login and season == 3 and NSRTWrapped.season == 2) then
+function NSI:InitWrapped()
+    if not NSRTWrapped or NSRTWrapped.season == 2 then
         NSRTWrapped = {
-            season = season, bosses = {}, anyBoss = {}, sameBoss = {},
+            season = self.CurrentMidnightSeason, bosses = {}, anyBoss = {}, sameBoss = {},
             cauldrons = 0, feasts = 0, heartyFeasts = 0, cancelledPulls = 0, breakSeconds = 0,
             raidNights = 0, raidSeconds = 0, fightSeconds = 0,
         }
     end
-    if NSRTWrapped.season == season then stats = NSRTWrapped end
-    if login and season == 3 and self.CurrentMidnightSeason == 3 and not NSRT.Season3AlertsReset then
-        self:ResetSeason3EncounterAlerts()
-        return true
-    end
+    stats = NSRTWrapped
 end
 
 local function InMythicRaid()
     if not stats then return false end
     local name, instanceType, difficulty, difficultyName, maxPlayers, dynamicDifficulty, isDynamic, instanceID = GetInstanceInfo()
-    return instanceType == "raid" and raidSeasons[instanceID] == stats.season and NSI:DifficultyCheck(mythic, difficulty, true)
+    return instanceType == "raid" and currentRaids[instanceID] and NSI:DifficultyCheck(mythic, difficulty, true)
 end
 
 function NSI:CountWrappedEvent(kind)
@@ -74,17 +61,15 @@ local function UpdateRecords(records, previous, current, seconds)
     if longest then records.longest = record end
 end
 
-function NSI:WrappedEnteringWorld(login)
+function NSI:WrappedEnteringWorld()
     self:UpdateWrappedBreak()
-    -- The season may only become available after the normal login import.
-    if self:LoadLiveRaidSeason(login) then self:ImportReloeReminders() end
     if pull and (not InMythicRaid() or not C_InstanceEncounter.IsEncounterInProgress()) then pull = nil end
     self:UpdateWrappedBreak(self.ActiveBreak and self.ActiveBreak.endServerTime)
 end
 
 function NSI:StartWrappedPull(encounterID, difficulty)
     pull = nil
-    if not InMythicRaid() or self.EncounterSeasons[encounterID] ~= stats.season or not self:DifficultyCheck(mythic, difficulty, true) then return end
+    if not InMythicRaid() or not self.CurrentEncounterIDs[encounterID] or not self:DifficultyCheck(mythic, difficulty, true) then return end
     self:UpdateWrappedBreak()
     local date = C_DateAndTime.GetCurrentCalendarTime()
     local night = date.hour < 6 and C_DateAndTime.AdjustTimeByDays(date, -1) or date

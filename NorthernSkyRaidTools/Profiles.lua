@@ -475,7 +475,6 @@ function NSI:AddMissingDefaults()
                 LineSpacing = 4,
                 RefreshInterval = 1,
                 Mode = "Percentage",
-                DeltaStep = 0.5,
                 AheadColor = {0, 1, 0, 1},
                 CloseBehindColor = {1, 1, 0, 1},
                 BehindColor = {1, 0.5, 0, 1},

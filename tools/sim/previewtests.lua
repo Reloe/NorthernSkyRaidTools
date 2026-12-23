@@ -275,7 +275,7 @@ return function(test, new)
     end)
 
     test("Boss preview uses fractional phases and adjusted boss timelines", function()
-        local s, n = PreviewWorld(new, {encounter = 3470, interface = 120107, defaults = false})
+        local s, n = PreviewWorld(new, {encounter = 3470, defaults = false})
         s.env.NSRT.EncounterAlerts[3470] = {[16] = {test = {enabled = true, internalID = "test", dur = 6, text = "Go",
             phaseTimers = {[1] = {-2, 10}, [1.5] = {8}, [2] = {10}}}}}
         s.env.NSRT.PhaseTimings = {[3470] = {[1.5] = 100, [2] = 200}}
@@ -290,7 +290,7 @@ return function(test, new)
 
     test("Previous seasons preview ordinary imported timers without special estimates", function()
         for index, case in ipairs({{id = 3177, key = "Knock", start = 7}, {id = 3470, key = "Debuffs", start = 6.5}}) do
-            local s, n = PreviewWorld(new, {encounter = case.id, interface = 120107, difficulty = 16})
+            local s, n = PreviewWorld(new, {encounter = case.id, difficulty = 16})
             assert(n:StartEncounterPreview(case.id, 16, 8))
             s:advance(1)
             assert(s.alerts[1].id == case.key and s.alerts[1].time == case.start / 8)

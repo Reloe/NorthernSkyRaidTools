@@ -538,7 +538,7 @@ function NSI:TogglePaceComparisonSettingsWindow(frame)
                     NSI:SchedulePaceComparisonPhase(NSI.Phase or 1, NSI.PaceComparisonState and NSI.PaceComparisonState.encID)
                 end
             end },
-        NSI:IsMidnightSeason3() and { Type = "Dropdown", label = "Display Mode",
+        { Type = "Dropdown", label = "Display Mode",
             tooltip = { title = "Display Mode", desc = "Pace Comparison Display Mode Description" },
             values = {
                 { label = "Percentage", value = "Percentage" },
@@ -549,12 +549,6 @@ function NSI:TogglePaceComparisonSettingsWindow(frame)
             set = function(self, value)
                 NSRT.PaceComparison.Display.Mode = value
                 self:RefreshPaceComparisonDisplay()
-            end }
-        or { Type = "Slider", label = "Step Size", min = 0.1, max = 1, step = 0.1,
-            get = function() return display.DeltaStep or 0.5 end,
-            set = function(_, value)
-                display.DeltaStep = value
-                RefreshStyle()
             end },
         { Type = "Color", label = "Ahead Color",
             get = function() return unpack(display.AheadColor) end,

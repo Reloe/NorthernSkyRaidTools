@@ -1,5 +1,5 @@
 local _, NSI = ...
-local HasHideOnPartyFramesFilter = NSI:IsMidnightSeason3()
+local HasHideOnPartyFramesFilter = not NSI:IsForever()
 local AuraTrackingFilters = {
     "HARMFUL",
 }

@@ -94,7 +94,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
             self:LoadMyProfile()
             self:CreateMoveFrames()
         end
-        if not internal and self.LoadLiveRaidSeason then self:LoadLiveRaidSeason(true) end
+        if not internal and self.InitWrapped then
+            self:InitWrapped()
+            if not NSRT.Season3AlertsReset then self:ResetSeason3EncounterAlerts() end
+        end
         self:CreateGenericDisplays()
         self:InitLDB()
         self:InitRaidManager()
@@ -137,7 +140,7 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "PLAYER_ENTERING_WORLD" then
         local IsLogin, IsReload = ...
         self.DebugPrePullLocation = nil
-        if wowevent and not internal and self.WrappedEnteringWorld then self:WrappedEnteringWorld(IsLogin or IsReload) end
+        if wowevent and not internal and self.WrappedEnteringWorld then self:WrappedEnteringWorld() end
         C_Timer.After(0.01, function()
             if not IsLogin and not IsReload and not PendingGroupRosterUpdate and self:IsForever() then
                 local tank = self.AuraTrackingState and self.AuraTrackingState.Tank

@@ -97,11 +97,11 @@ Aura filtering and expiry use underlying data. Restricted name and spell queries
 
 ### Capability checks
 
-Interface 120200 and later enable checks for Scalar, Format, Color, Toggle, Asset and Index on the modeled APIs. Earlier clients use ordinary secret values. In a synthetic scenario, use `env.secretwrapwithcaps(mask, ...)` to create typed test values. Wrapping an existing secret preserves its permissions. Use `sim:matchesSecret(value, expected)` in a test to check a synthetic result. Addon code cannot call this assertion.
+Retail simulations use the 12.2 API even when replaying older recordings. They enable checks for Scalar, Format, Color, Toggle, Asset and Index on the modeled APIs. Forever uses ordinary secret values. In a synthetic scenario, use `env.secretwrapwithcaps(mask, ...)` to create typed test values. Wrapping an existing secret preserves its permissions. Use `sim:matchesSecret(value, expected)` in a test to check a synthetic result. Addon code cannot call this assertion.
 
-`lua tools/sim/run.lua test` exercises both individual alert previews and their encounter paths. Warder Energy cycles once per second through 0, 19, 20, 50, 80, 81 and 100. White covers 20 through 80 inclusive. Eternal Nightfall checks bar limits, progress, formatting and cleanup on 12.1 and 12.2. In town, use the individual alert's **Preview** button under Encounter Alerts.
+`lua tools/sim/run.lua test` exercises both individual alert previews and their encounter paths. Warder Energy cycles once per second through 0, 19, 20, 50, 80, 81 and 100. White covers 20 through 80 inclusive. Eternal Nightfall checks bar limits, progress, formatting and cleanup on 12.2. In town, use the individual alert's **Preview** button under Encounter Alerts.
 
-The Pace Comparison tests exercise the 12.1 multi-label display and the 12.2 single-label display. They cover full-range percentages, abbreviated HP differences, combined output, missing maximum HP, per-unit targets, colors and the town preview. The simulator models step color curves, linear two-point curves on the 0–1 interval and numeric formatter rules with a single divisor. Verify signed thresholds, rounding and rendering on the target client as well.
+The Pace Comparison tests exercise the single-label display. They cover full-range percentages, abbreviated HP differences, combined output, missing maximum HP, per-unit targets, colors and the town preview. The simulator models step color curves, linear two-point curves on the 0–1 interval and numeric formatter rules with a single divisor. Verify signed thresholds, rounding and rendering on the target client as well.
 
 ## Replay a recording
 
@@ -114,7 +114,7 @@ lua tools/sim/run.lua replay "path/to/NorthernSkyRaidTools.lua" 43 --trace --str
 lua tools/sim/run.lua replay "path/to/NorthernSkyRaidTools.lua" 43 --alerts --role TANK --threat 3
 ```
 
-Indices are 1-based in saved order. Choose the same file for listing and replay. The runner uses saved interface, difficulty and group size when available. For missing metadata the group size defaults to 20. The launcher supplies the selected client's fallback interface (120200 for XPTR, 120107 for retail and PTR, 16001 for Forever). The Lua CLI defaults to 120200. Use `--fallback-interface` for legacy pulls or `--interface` to override even recorded values. The default player is a damage dealer with no known threat. Use `--role DAMAGER|TANK|HEALER` and `--threat 0..3` for other scenarios. `--no-defaults` exercises the missing-import path.
+Indices are 1-based in saved order. Choose the same file for listing and replay. The runner uses saved interface, difficulty and group size when available. For missing metadata the group size defaults to 20. The launcher supplies the selected client's fallback interface (120200 for retail, PTR and XPTR, 16001 for Forever). The Lua CLI defaults to 120200. Use `--fallback-interface` for legacy pulls or `--interface` to override even recorded values. The default player is a damage dealer with no known threat. Use `--role DAMAGER|TANK|HEALER` and `--threat 0..3` for other scenarios. `--no-defaults` exercises the missing-import path.
 
 Recorded phases are expectations only. The driver replays timeline additions, state changes, removals, warnings, boss snapshots and available boss casts. It suppresses the extra removal NSRT logs synchronously on cancellation. It reports unmatched removals separately because a timer may predate the pull. Historic log lengths can be rounded down by almost one second. If no exact duration exists the last event is a lower bound.
 

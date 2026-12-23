@@ -127,12 +127,9 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
 
 local eternalNightfallDuration = 17
 local eternalNightfallPreviewAbsorb = 5200000
-local WrapEternalNightfallPreviewAbsorb = secretwrap
-if NSI:IsMidnightSeason3() then
-    local caps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
-    WrapEternalNightfallPreviewAbsorb = function(value)
-        return secretwrapwithcaps(caps, value)
-    end
+local eternalNightfallPreviewCaps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
+local function WrapEternalNightfallPreviewAbsorb(value)
+    return secretwrapwithcaps(eternalNightfallPreviewCaps, value)
 end
 local p1SoakTimers = {
     [15] = {48, 133},

@@ -378,11 +378,8 @@ function Items.IsTier(item, includePrevious)
     if not (loc and TIER_SLOT_OF_LOC[loc]) then return false end
     local setID = select(16, C_Item.GetItemInfo(item))
     if not setID or setID == 0 then return false end
-    local ids = LC.Season and LC.Season.tierSetIDs
-    if ids and ids[setID] then return true end
-    local previousIDs = LC.PreviousSeason and LC.PreviousSeason.tierSetIDs
-    if previousIDs and previousIDs[setID] then return includePrevious == true end
-    return not LC.PreviousSeason and not (ids and next(ids))
+    if LC.Season.tierSetIDs[setID] then return true end
+    return includePrevious == true and LC.PreviousSeason.tierSetIDs[setID] == true
 end
 
 local TokenSeason, PreviousTokenSeason, TokenSlots

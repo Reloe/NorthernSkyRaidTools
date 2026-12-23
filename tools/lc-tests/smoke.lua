@@ -85,7 +85,7 @@ local style = {
 }
 local NSI = { Loc = function(_, k) return k end, FireCallback = function() end, SetUIFont = stub,
     LoadKit = function() loaded.NorthernSkyRaidTools_Kit = true return true end,
-    Print = function() end, IsMidnightSeason3 = function() return false end,
+    Print = function() end, EncounterIDsBySeason = { [3] = { 3541 } }, BossNames = { [3541] = "Test boss" },
     UI = { Components = setmetatable({ STYLE = style }, { __index = function() return stub end }),
         Window = D, Style = style, Pixel = D, Tooltip = D },
     Modules = {} }
@@ -133,6 +133,12 @@ local function try(name, f)
     end
 end
 try("DB.Init", LC.DB.Init)
+try("Season 3 history", function()
+    LC.DB.History("current")[1] = { id = "previous" }
+    assert(LC.History.SeasonKey() == "midnight-s3", "wrong active season")
+    assert(#LC.History.Query() == 0, "previous awards leaked into current history")
+    assert(LC.DB.History("current")[1].id == "previous", "previous history was lost")
+end)
 try("State.Start", LC.State.Start)
 try("Sim.Run #1", function()
     assert(not LC.UI.Loaded, "council UI loaded before simulation")

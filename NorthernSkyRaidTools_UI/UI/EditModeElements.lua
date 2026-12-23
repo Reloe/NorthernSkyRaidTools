@@ -172,22 +172,24 @@ Register({
 
 -- Pace comparison: its own gear button is hidden while editing; the editor's gear
 -- opens the same settings window.
-Register({
-    key = "pace", label = "Pace Comparison", group = GROUP_OTHER,
-    frame = function() return NSI.PaceComparisonFrame end,
-    onEnter = function()
-        if not NSI.PaceComparisonPreview then NSI:PreviewPaceComparison() end
-        local f = NSI.PaceComparisonFrame
-        if f and f.GearButton then f.GearButton:Hide() end
-    end,
-    onExit = function()
-        if NSI.PaceComparisonPreview then NSI:PreviewPaceComparison() end
-    end,
-    gear = function()
-        local f = NSI.PaceComparisonFrame
-        if f and NSI.TogglePaceComparisonSettingsWindow then NSI:TogglePaceComparisonSettingsWindow(f) end
-    end,
-}, Positioned(function() return NSRT.PaceComparison.Display end, function() return NSI.PaceComparisonFrame end))
+if not NSI:IsForever() then
+    Register({
+        key = "pace", label = "Pace Comparison", group = GROUP_OTHER,
+        frame = function() return NSI.PaceComparisonFrame end,
+        onEnter = function()
+            if not NSI.PaceComparisonPreview then NSI:PreviewPaceComparison() end
+            local f = NSI.PaceComparisonFrame
+            if f and f.GearButton then f.GearButton:Hide() end
+        end,
+        onExit = function()
+            if NSI.PaceComparisonPreview then NSI:PreviewPaceComparison() end
+        end,
+        gear = function()
+            local f = NSI.PaceComparisonFrame
+            if f and NSI.TogglePaceComparisonSettingsWindow then NSI:TogglePaceComparisonSettingsWindow(f) end
+        end,
+    }, Positioned(function() return NSRT.PaceComparison.Display end, function() return NSI.PaceComparisonFrame end))
+end
 
 Register({
     key = "break", label = "Break Timer", group = GROUP_OTHER,

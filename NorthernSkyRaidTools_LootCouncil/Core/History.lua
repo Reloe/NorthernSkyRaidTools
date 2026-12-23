@@ -30,7 +30,7 @@ History.DAY_START_HOUR = 6             -- a raid night that runs past midnight s
 local type, pairs, ipairs, tonumber, tostring = type, pairs, ipairs, tonumber, tostring
 
 function History.SeasonKey()
-    return (LC.Season and LC.Season.key) or "current"
+    return LC.Season.key
 end
 
 local function List()

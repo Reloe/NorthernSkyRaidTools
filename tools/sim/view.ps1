@@ -39,7 +39,7 @@ if (!$SavedVariables) {
     $SavedVariables = $recordings[0].FullName
 }
 $inputPath = (Resolve-Path -LiteralPath $SavedVariables).Path
-$interfaces = @{ _xptr_ = 120200; _ptr_ = 120107; _retail_ = 120107; _forever_ = 16001 }
+$interfaces = @{ _xptr_ = 120200; _ptr_ = 120200; _retail_ = 120200; _forever_ = 16001 }
 $arguments = @('tools/sim/run.lua', 'replay', $inputPath, $Pull.ToLowerInvariant(), '--view', '--role', $Role.ToUpperInvariant(),
     '--fallback-interface', $interfaces[$Client], '--addons', (Join-Path $clientDir 'Interface\AddOns'))
 if ($PSBoundParameters.ContainsKey('Threat')) { $arguments += @('--threat', $Threat) }

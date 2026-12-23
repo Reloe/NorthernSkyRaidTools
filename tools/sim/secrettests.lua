@@ -87,92 +87,82 @@ return function(test, new)
         assert(not n.ArchaedasWarderEnergyFrame:IsShown())
     end)
 
-    test("Pace Comparison keeps Retail labels and uses one secret health sample per boss on 12.2", function()
-        for index, interface in ipairs({120107, 120200}) do
-            local sim = new{encounter=3429, interface=interface}
-            local n, env = sim.nsi, sim.env
-            local display = {DeltaStep=0.5, RefreshInterval=1, FontSize=20, LineSpacing=3,
-                AheadColor={0,1,0}, CloseBehindColor={1,1,0}, BehindColor={1,0.5,0}, FarBehindColor={1,0,0}}
-            env.NSRT.PaceComparison = {Display=display, Bosses={[3429]={enabled=true, thresholds={
-                {unit="boss1", phase=1, time=0, expected=80}, {unit="boss1", phase=1, time=10, expected=75},
-            }}}}
-            n.ValidateFontPath = function() return "font" end
-            n.PaceComparisonDefaults[3429].maxHealth.boss1 = 200000000
-            local health, reads = env.UnitHealthPercent, 0
-            env.UnitHealthPercent = function(...)
-                reads = reads + 1
-                return health(...)
-            end
-            sim:unit("boss1", {health=785, maxHealth=1000})
-            n.PhaseSwapTime = 0
-            n:StartPaceComparison(3429,16)
-            local line = n.PaceComparisonFrame.lines[1]
-            if interface == 120107 then
-                assert(not line.Delta and line.Deltas[-3].text == "-1.5%")
-                assert(sim:matchesSecret(line.Deltas[-3].color[4], 1))
-            else
-                assert(reads == 1 and not line.Deltas and sim:matchesSecret(line.Delta.text, "-1.5%"))
-                sim:advance(3)
-                assert(reads == 4 and sim:matchesSecret(line.Delta.text, "0.0%"))
-                sim:advance(10)
-                local function check(percent, text, key)
-                    sim:unit("boss1", {health=percent, maxHealth=100})
-                    local before = reads
-                    n:RefreshPaceComparisonDisplay()
-                    assert(reads == before + 1 and sim:matchesSecret(line.Delta.text, text), text)
-                    for channel, component in ipairs(display[key]) do
-                        assert(sim:matchesSecret(line.Delta.color[channel], component), key)
-                    end
-                end
-                check(74.76, "-0.2%", "AheadColor")
-                check(74.97, "0.0%", "CloseBehindColor")
-                check(75.52, "+0.5%", "CloseBehindColor")
-                check(76, "+1.0%", "BehindColor")
-                check(76.8, "+1.8%", "FarBehindColor")
-                display.DeltaStep = 1
-                display.AheadColor = {0.25, 0.75, 1}
-                n:RefreshPaceComparisonColorCache()
-                check(74.88, "-0.1%", "AheadColor")
-                check(0, "-75.0%", "AheadColor")
-                check(100, "+25.0%", "FarBehindColor")
-                display.Mode = "Health"
-                check(74.88, "-240.0K", "AheadColor")
-                check(75, "0", "CloseBehindColor")
-                check(75.0002, "+400", "CloseBehindColor")
-                local maxima = n.PaceComparisonState.maxHealth
-                maxima.boss1 = 3999800
-                check(50, "-1.0M", "AheadColor")
-                check(100, "+1.0M", "FarBehindColor")
-                maxima.boss1 = 200000000
-                display.Mode = "Both"
-                check(77, "+4.0M (+2.0%)", "FarBehindColor")
-                check(70, "-10.0M (-5.0%)", "AheadColor")
-                check(75.02, "+40.0K (0.0%)", "CloseBehindColor")
-                maxima.boss1 = 10000000000
-                check(90, "+1.5B (+15.0%)", "FarBehindColor")
-                check(60, "-1.5B (-15.0%)", "AheadColor")
-                maxima.boss1 = 0
-                check(60, "-15.0%", "AheadColor")
-                display.Mode = "Health"
-                maxima.boss1 = nil
-                check(85, "+10.0%", "FarBehindColor")
-                n.PaceComparisonState.samples.boss1.expected = 0
-                check(100, "+100.0%", "FarBehindColor")
-                n.PaceComparisonState.samples.boss1.expected = 100
-                check(0, "-100.0%", "AheadColor")
-                display.Mode = "Both"
-            end
-            n:StopPaceComparison()
-            assert(not n.PaceComparisonTicker and not n.PaceComparisonFrame:IsShown())
-            sim:unit("boss1", {exists=false})
-            n:PreviewPaceComparison()
-            if interface == 120200 then
-                assert(sim:matchesSecret(line.Delta.text, "-3.0M (-1.5%)"))
-                assert(sim:matchesSecret(n.PaceComparisonFrame.lines[2].Delta.text, "+500.0K (+1.0%)"))
-            end
-            n:PreviewPaceComparison()
-            assert(not n.PaceComparisonFrame:IsShown())
+    test("Pace Comparison uses a single label and one secret health sample per boss", function()
+        local sim = new{encounter=3429}
+        local n, env = sim.nsi, sim.env
+        local display = {RefreshInterval=1, FontSize=20, LineSpacing=3,
+            AheadColor={0,1,0}, CloseBehindColor={1,1,0}, BehindColor={1,0.5,0}, FarBehindColor={1,0,0}}
+        env.NSRT.PaceComparison = {Display=display, Bosses={[3429]={enabled=true, thresholds={
+            {unit="boss1", phase=1, time=0, expected=80}, {unit="boss1", phase=1, time=10, expected=75},
+        }}}}
+        n.ValidateFontPath = function() return "font" end
+        n.PaceComparisonDefaults[3429].maxHealth.boss1 = 200000000
+        local health, reads = env.UnitHealthPercent, 0
+        env.UnitHealthPercent = function(...)
+            reads = reads + 1
+            return health(...)
         end
+        sim:unit("boss1", {health=785, maxHealth=1000})
+        n.PhaseSwapTime = 0
+        n:StartPaceComparison(3429,16)
+        local line = n.PaceComparisonFrame.lines[1]
+        assert(reads == 1 and not line.Deltas and sim:matchesSecret(line.Delta.text, "-1.5%"))
+        sim:advance(3)
+        assert(reads == 4 and sim:matchesSecret(line.Delta.text, "0.0%"))
+        sim:advance(10)
+        local function check(percent, text, key)
+            sim:unit("boss1", {health=percent, maxHealth=100})
+            local before = reads
+            n:RefreshPaceComparisonDisplay()
+            assert(reads == before + 1 and sim:matchesSecret(line.Delta.text, text), text)
+            for channel, component in ipairs(display[key]) do
+                assert(sim:matchesSecret(line.Delta.color[channel], component), key)
+            end
+        end
+        check(74.76, "-0.2%", "AheadColor")
+        check(74.97, "0.0%", "CloseBehindColor")
+        check(75.52, "+0.5%", "CloseBehindColor")
+        check(76, "+1.0%", "BehindColor")
+        check(76.8, "+1.8%", "FarBehindColor")
+        display.AheadColor = {0.25, 0.75, 1}
+        n:RefreshPaceComparisonColorCache()
+        check(74.88, "-0.1%", "AheadColor")
+        check(0, "-75.0%", "AheadColor")
+        check(100, "+25.0%", "FarBehindColor")
+        display.Mode = "Health"
+        check(74.88, "-240.0K", "AheadColor")
+        check(75, "0", "CloseBehindColor")
+        check(75.0002, "+400", "CloseBehindColor")
+        local maxima = n.PaceComparisonState.maxHealth
+        maxima.boss1 = 3999800
+        check(50, "-1.0M", "AheadColor")
+        check(100, "+1.0M", "FarBehindColor")
+        maxima.boss1 = 200000000
+        display.Mode = "Both"
+        check(77, "+4.0M (+2.0%)", "FarBehindColor")
+        check(70, "-10.0M (-5.0%)", "AheadColor")
+        check(75.02, "+40.0K (0.0%)", "CloseBehindColor")
+        maxima.boss1 = 10000000000
+        check(90, "+1.5B (+15.0%)", "FarBehindColor")
+        check(60, "-1.5B (-15.0%)", "AheadColor")
+        maxima.boss1 = 0
+        check(60, "-15.0%", "AheadColor")
+        display.Mode = "Health"
+        maxima.boss1 = nil
+        check(85, "+10.0%", "FarBehindColor")
+        n.PaceComparisonState.samples.boss1.expected = 0
+        check(100, "+100.0%", "FarBehindColor")
+        n.PaceComparisonState.samples.boss1.expected = 100
+        check(0, "-100.0%", "AheadColor")
+        display.Mode = "Both"
+        n:StopPaceComparison()
+        assert(not n.PaceComparisonTicker and not n.PaceComparisonFrame:IsShown())
+        sim:unit("boss1", {exists=false})
+        n:PreviewPaceComparison()
+        assert(sim:matchesSecret(line.Delta.text, "-3.0M (-1.5%)"))
+        assert(sim:matchesSecret(n.PaceComparisonFrame.lines[2].Delta.text, "+500.0K (+1.0%)"))
+        n:PreviewPaceComparison()
+        assert(not n.PaceComparisonFrame:IsShown())
     end)
 
     test("Coiled Altar pace uses the revived bosses' health pools from phase 2.5", function()
@@ -231,42 +221,36 @@ return function(test, new)
         assert(#n:GetPaceComparisonBossSettings(3540).thresholds == 0)
     end)
 
-    test("Eternal Nightfall previews and live shields accept 12.2 tagged and 12.1 untagged absorbs", function()
-        for index, interface in ipairs({120200,120107}) do
-            local sim = new{encounter=3429, difficulty=15, interface=interface}
-            local n, env = sim.nsi, sim.env
-            preview(sim, "EternalNightfallAbsorb")
-            local frame = n.CoiledAltarEternalNightfallFrame
-            assert(frame:IsShown() and sim:matchesSecret(frame.high, 5200000))
-            if interface == 120200 then
-                local caps = env.Enum.SecretCapability
-                assert(env.hasallsecretcaps(frame.value, caps.Scalar | caps.Format))
-                assert(env.hasallsecretcaps(env.UnitGetTotalAbsorbs("player"), caps.Scalar | caps.Format))
-            else
-                assert(not env.secretwrapwithcaps and not env.Enum.SecretCapability)
-            end
-            sim:advance(8.5)
-            frame:OnUpdate()
-            assert(sim:matchesSecret(frame.value, 2470000) and frame.AbsorbText.text == "Restricted")
-            sim:advance(17)
-            frame:OnUpdate()
-            assert(not frame:IsShown())
-            preview(sim, "EternalNightfallAbsorb")
-            assert(not n.CoiledAltarEternalNightfallPreview)
-            sim:unit("boss2", {exists=true, absorbs=900000})
-            sim:start()
-            sim:advance(117)
-            sim:timeline(101, 70)
-            sim:advance(187)
-            sim:emit("UNIT_SPELLCAST_START", "boss2")
-            sim:emit("UNIT_ABSORB_AMOUNT_CHANGED", "boss2")
-            assert(frame:IsShown() and sim:matchesSecret(frame.high, 900000))
-            sim:unit("boss2", {absorbs=600000})
-            frame:OnUpdate()
-            assert(sim:matchesSecret(frame.value, 600000))
-            sim:emit("UNIT_SPELLCAST_STOP", "boss2")
-            assert(not frame:IsShown())
-            sim:stop(false)
-        end
+    test("Eternal Nightfall previews and live shields accept tagged absorbs", function()
+        local sim = new{encounter=3429, difficulty=15}
+        local n, env = sim.nsi, sim.env
+        preview(sim, "EternalNightfallAbsorb")
+        local frame = n.CoiledAltarEternalNightfallFrame
+        assert(frame:IsShown() and sim:matchesSecret(frame.high, 5200000))
+        local caps = env.Enum.SecretCapability
+        assert(env.hasallsecretcaps(frame.value, caps.Scalar | caps.Format))
+        assert(env.hasallsecretcaps(env.UnitGetTotalAbsorbs("player"), caps.Scalar | caps.Format))
+        sim:advance(8.5)
+        frame:OnUpdate()
+        assert(sim:matchesSecret(frame.value, 2470000) and frame.AbsorbText.text == "Restricted")
+        sim:advance(17)
+        frame:OnUpdate()
+        assert(not frame:IsShown())
+        preview(sim, "EternalNightfallAbsorb")
+        assert(not n.CoiledAltarEternalNightfallPreview)
+        sim:unit("boss2", {exists=true, absorbs=900000})
+        sim:start()
+        sim:advance(117)
+        sim:timeline(101, 70)
+        sim:advance(187)
+        sim:emit("UNIT_SPELLCAST_START", "boss2")
+        sim:emit("UNIT_ABSORB_AMOUNT_CHANGED", "boss2")
+        assert(frame:IsShown() and sim:matchesSecret(frame.high, 900000))
+        sim:unit("boss2", {absorbs=600000})
+        frame:OnUpdate()
+        assert(sim:matchesSecret(frame.value, 600000))
+        sim:emit("UNIT_SPELLCAST_STOP", "boss2")
+        assert(not frame:IsShown())
+        sim:stop(false)
     end)
 end

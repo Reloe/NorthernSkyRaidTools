@@ -117,7 +117,5 @@ local dungeons = {
 }
 
 for _, dungeon in ipairs(dungeons) do
-    if dungeon.seasons ~= 3 or NSI.CurrentMidnightSeason == 3 then
-        NSI:RegisterAuraSoundCategory("Dungeons", dungeon)
-    end
+    NSI:RegisterAuraSoundCategory("Dungeons", dungeon)
 end

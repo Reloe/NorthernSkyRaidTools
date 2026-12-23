@@ -43,7 +43,7 @@ return function(test, new)
 
     test("Aura secrecy follows combat, interface and restriction settings at query time", function()
         for index, case in ipairs({
-            {masked=true, options={encounter=3176, interface=120107}},
+            {masked=true, options={encounter=3176}},
             {masked=false, options={encounter=3540, interface=120200, restricted=false}},
             {masked=true, options={encounter=1084, interface=16001, difficulty=9}},
         }) do
