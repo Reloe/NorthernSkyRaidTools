@@ -25,8 +25,9 @@ local eternalNightfallDuration = 17
 local eternalNightfallPreviewAbsorb = 5200000
 local WrapEternalNightfallPreviewAbsorb = secretwrap
 if NSI:IsMidnightSeason3() then
+    local caps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
     WrapEternalNightfallPreviewAbsorb = function(value)
-        return secretwrapwithtag(Enum.SecretTag.Quantity, value)
+        return secretwrapwithcaps(caps, value)
     end
 end
 local p1SoakTimers = {
