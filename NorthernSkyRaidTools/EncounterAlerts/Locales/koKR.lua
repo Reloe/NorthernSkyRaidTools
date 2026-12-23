@@ -16,7 +16,7 @@ L[3540] = {
     ["Debuffs"] = {text = "디버프", name = "파열의 쐐기", group = "아제모스"},
     ["CrystalSpawn"] = {text = "수정", name = "수정 투척 (생성)", group = "아제모스"},
     ["CrystalShoot"] = {text = "선 나옴", name = "수정 투척 (발사)", group = "아제모스"},
-    -- ["CrystalTargeted"] = {text = "Targeted", name = "Crystalline Sling (Targeted)", group = "Azhemoth"},
+    ["CrystalTargeted"] = {text = "대상 잡힘", name = "수정 투척 (대상 잡힘)", group = "아제모스"},
     ["CrystallineTremor"] = {text = "광역뎀", name = "수정 진동", group = "아제모스"},
     ["Dodge"] = {text = "피하기", name = "수정 반동", group = "아제모스"},
     ["GetSafe"] = {text = "안전", name = "파쇄의 하강", group = "아제모스"},
@@ -91,7 +91,7 @@ L[3544] = {
     ["MindshatterAssault"] = {text = "스킬 맞기", name = "정신파괴 맹공", group = "예언자"},
 }
 L[3546] = {
-    ["DirectiveWhirlwindStart"] = {text = "유도", name = "지령: 소용돌이 (시작)", group = "아카에다스의 메아리 (1페)"},
+    ["DirectiveWhirlwindStart"] = {text = "유도", name = "지령: 소용돌이", group = "아카에다스의 메아리 (1페)"},
     ["Lockdown"] = {text = "퍼즐", name = "봉쇄", group = "아카에다스의 메아리 (1페)"},
     ["TransitionPuzzle"] = {text = "사이페 퍼즐", name = "사이페 퍼즐", group = "아카에다스의 메아리 (1페)"},
     ["ForgingStrike"] = {text = "공격+넉백", name = "용광로의 일격", group = "아카에다스의 메아리 (1페)"},
