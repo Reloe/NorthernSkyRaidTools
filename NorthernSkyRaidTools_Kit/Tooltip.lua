@@ -43,7 +43,6 @@ local function Build()
     frame:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
     frame:SetBackdropColor(unpack(STYLE.surface_panel))
     STYLE.PaintAccent(frame, "SetBackdropBorderColor", 0.7)
-    NSI.UI.Pixel.PixelSpace(frame, 1)
 
     title = frame:CreateFontString(nil, "OVERLAY")
     NSI:SetUIFont(title, "label", "")
@@ -81,6 +80,7 @@ function Tooltip.Show(target, spec, anchor)
     local hasTitle, hasBody = t ~= "", d ~= ""
     if not hasTitle and not hasBody then return end
 
+    NSI.UI.Pixel.PixelSpace(frame, NSRT and NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1)
     title:SetText(t)
     body:SetText(d)
     title:SetShown(hasTitle)
