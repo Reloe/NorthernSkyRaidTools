@@ -3,6 +3,11 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3540
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 1223581600 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1313462, sound = "Fixate"}, -- Fixate
     {spellID = 1310960, sound = "DropPool"}, -- Rupturing Spikes

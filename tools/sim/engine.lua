@@ -64,13 +64,12 @@ return function(options)
     env.GetLocale=function() return "enUS" end
     addon("EncounterAlerts/Locales/Core.lua")
     if not n:IsForever() then addon("EncounterAlerts/Locales/enUS.lua") end
-    env.C_Spell = {GetSpellTexture=ignore}
     function n:Loc(text) return text end
     addon("AuraTracking.lua")
 
     -- Replace display and external subsystem boundaries, leaving scheduling and load checks in NSRT.
     for key in ("LoadPersReminder InitAuraSystem InitAuraTracking InitAuraGlows UpdateAuraGlowVisibility "..
-        "UpdateAuraTrackingEncounterVisibility StartPaceComparison StopPaceComparison "..
+        "UpdateAuraTrackingEncounterVisibility "..
         "CreateAuraContainerCircle HideAuraContainerCircle ReadInterruptNote ResetInterrupts HideInterruptBar HideInterrupt "..
         "RegisterAuraSoundCategory RegisterBuiltinAuraGlow MakeDraggable GetGlobalFontPath DisplaySecretText"):gmatch("%S+") do
         n[key] = ignore
@@ -93,6 +92,7 @@ return function(options)
         if not callbacks[event] then return end
         for owner, fn in pairs(callbacks[event]) do fn(event, ...) end
     end
+    addon("PaceComparison.lua")
     n.RegisterCallback(sim, "NSRT_PHASE", function(event, phase)
         table.insert(sim.phases, {time=sim.now, phase=phase})
     end)

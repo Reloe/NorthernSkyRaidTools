@@ -2,6 +2,11 @@ local _, NSI = ... -- Internal namespace
 
 local encID = 3513
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 0 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1304045, sound = "RunOut"}, -- Unspeakable Horrors
     {spellID = 1304526, sound = "Safe"}, -- Light's Embrace

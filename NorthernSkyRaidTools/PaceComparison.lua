@@ -1,401 +1,6 @@
 local _, NSI = ...
 
-NSI.PaceComparisonDefaults = {
-    -- Add default entries here. User-edited boss tables are not overwritten.
-    [3455] = { -- Vashnik the Malignant
-        thresholds = {
-            {phase = 1, time = 0, unit = "boss1", expected = 100},
-            {phase = 1, time = 10, unit = "boss1", expected = 96},
-            {phase = 1, time = 20, unit = "boss1", expected = 90.6},
-            {phase = 1, time = 30, unit = "boss1", expected = 86.5},
-            {phase = 1, time = 40, unit = "boss1", expected = 82.8},
-            {phase = 1, time = 50, unit = "boss1", expected = 80.5},
-            {phase = 1, time = 60, unit = "boss1", expected = 78.7},
-            {phase = 1, time = 70, unit = "boss1", expected = 76.6},
-            {phase = 1, time = 80, unit = "boss1", expected = 74.2},
-            {phase = 1, time = 90, unit = "boss1", expected = 72.5},
-            {phase = 1, time = 100, unit = "boss1", expected = 70.8},
-            {phase = 1, time = 110, unit = "boss1", expected = 68.8},
-            {phase = 1, time = 120, unit = "boss1", expected = 66.3},
-            {phase = 1, time = 130, unit = "boss1", expected = 64.2},
-            {phase = 1, time = 140, unit = "boss1", expected = 61.6},
-            {phase = 1, time = 150, unit = "boss1", expected = 59.4},
-            {phase = 1, time = 160, unit = "boss1", expected = 57},
-            {phase = 1, time = 170, unit = "boss1", expected = 55},
-            {phase = 1, time = 180, unit = "boss1", expected = 53.2},
-            {phase = 1, time = 190, unit = "boss1", expected = 51.3},
-            {phase = 1, time = 200, unit = "boss1", expected = 49},
-            {phase = 1, time = 210, unit = "boss1", expected = 46.6},
-            {phase = 1, time = 220, unit = "boss1", expected = 44.5},
-            {phase = 1, time = 230, unit = "boss1", expected = 42.7},
-            {phase = 1, time = 240, unit = "boss1", expected = 41.1},
-            {phase = 1, time = 250, unit = "boss1", expected = 38.8},
-            {phase = 1, time = 260, unit = "boss1", expected = 36.1},
-            {phase = 1, time = 270, unit = "boss1", expected = 34.4},
-            {phase = 1, time = 280, unit = "boss1", expected = 32.7},
-            {phase = 1, time = 290, unit = "boss1", expected = 29.6},
-            {phase = 1, time = 300, unit = "boss1", expected = 27.2},
-            {phase = 1, time = 310, unit = "boss1", expected = 25.1},
-            {phase = 1, time = 320, unit = "boss1", expected = 23.3},
-            {phase = 1, time = 330, unit = "boss1", expected = 21.2},
-            {phase = 1, time = 340, unit = "boss1", expected = 19.3},
-            {phase = 1, time = 350, unit = "boss1", expected = 17.6},
-            {phase = 1, time = 360, unit = "boss1", expected = 16.1},
-            {phase = 1, time = 370, unit = "boss1", expected = 14},
-            {phase = 1, time = 380, unit = "boss1", expected = 10.2},
-            {phase = 1, time = 390, unit = "boss1", expected = 6.3},
-            {phase = 1, time = 400, unit = "boss1", expected = 3.4},
-            {phase = 1, time = 410, unit = "boss1", expected = 0.9},
-            {phase = 1, time = 415, unit = "boss1", expected = 0},
-        },
-    },
-    [3420] = { -- Sszorak
-        thresholds = {
-            {phase = 1, time = 0, unit = "boss1", expected = 100},
-            {phase = 1, time = 10, unit = "boss1", expected = 97},
-            {phase = 1, time = 20, unit = "boss1", expected = 91},
-            {phase = 1, time = 30, unit = "boss1", expected = 88},
-            {phase = 1, time = 40, unit = "boss1", expected = 85},
-            {phase = 1, time = 50, unit = "boss1", expected = 83},
-            {phase = 1, time = 60, unit = "boss1", expected = 80},
-            {phase = 1, time = 70, unit = "boss1", expected = 78},
-            {phase = 1, time = 80, unit = "boss1", expected = 76},
-            {phase = 1, time = 90, unit = "boss1", expected = 74},
-            {phase = 1, time = 100, unit = "boss1", expected = 73},
-            {phase = 1, time = 110, unit = "boss1", expected = 69},
-            {phase = 1, time = 120, unit = "boss1", expected = 65},
-            {phase = 1, time = 130, unit = "boss1", expected = 62},
-            {phase = 1, time = 140, unit = "boss1", expected = 60},
-            {phase = 1, time = 150, unit = "boss1", expected = 58},
-            {phase = 1, time = 160, unit = "boss1", expected = 56},
-            {phase = 1, time = 170, unit = "boss1", expected = 54},
-            {phase = 1, time = 180, unit = "boss1", expected = 53.2},
-            {phase = 1, time = 190, unit = "boss1", expected = 51.4},
-            {phase = 1, time = 200, unit = "boss1", expected = 48.9},
-            {phase = 1, time = 210, unit = "boss1", expected = 47},
-            {phase = 1, time = 220, unit = "boss1", expected = 45.5},
-            {phase = 1, time = 230, unit = "boss1", expected = 43.6},
-            {phase = 1, time = 240, unit = "boss1", expected = 39.9},
-            {phase = 1, time = 250, unit = "boss1", expected = 36.2},
-            {phase = 1, time = 260, unit = "boss1", expected = 34.1},
-            {phase = 1, time = 270, unit = "boss1", expected = 32},
-            {phase = 1, time = 280, unit = "boss1", expected = 30.1},
-            {phase = 1, time = 290, unit = "boss1", expected = 27.8},
-            {phase = 1, time = 300, unit = "boss1", expected = 25},
-            {phase = 1, time = 310, unit = "boss1", expected = 24},
-            {phase = 1, time = 320, unit = "boss1", expected = 22},
-            {phase = 1, time = 330, unit = "boss1", expected = 20},
-            {phase = 1, time = 340, unit = "boss1", expected = 18},
-            {phase = 1, time = 350, unit = "boss1", expected = 16},
-            {phase = 1, time = 360, unit = "boss1", expected = 13.6},
-            {phase = 1, time = 370, unit = "boss1", expected = 8.4},
-            {phase = 1, time = 380, unit = "boss1", expected = 4.2},
-            {phase = 1, time = 390, unit = "boss1", expected = 1.1},
-            {phase = 1, time = 395, unit = "boss1", expected = 0},
-        },
-    },
-    [3492] = { -- Ula'tek
-        thresholds = {
-            {phase = 1, time = 0, unit = "boss1", expected = 100},
-            {phase = 1, time = 10, unit = "boss1", expected = 98.3},
-            {phase = 1, time = 20, unit = "boss1", expected = 95.7},
-            {phase = 1, time = 30, unit = "boss1", expected = 93.6},
-            {phase = 1, time = 40, unit = "boss1", expected = 92.3},
-            {phase = 1, time = 50, unit = "boss1", expected = 91.2},
-            {phase = 1, time = 60, unit = "boss1", expected = 89.3},
-            {phase = 1, time = 70, unit = "boss1", expected = 87.8},
-            {phase = 1, time = 80, unit = "boss1", expected = 86.8},
-            {phase = 1, time = 90, unit = "boss1", expected = 86.1},
-            {phase = 1, time = 100, unit = "boss1", expected = 84.8},
-            {phase = 1, time = 110, unit = "boss1", expected = 83.4},
-            {phase = 1, time = 120, unit = "boss1", expected = 82.4},
-            {phase = 1, time = 130, unit = "boss1", expected = 81.5},
-            {phase = 1, time = 140, unit = "boss1", expected = 80.8},
-            {phase = 1, time = 145.5, unit = "boss1", expected = 80.4},
-            {phase = 1, time = 155.5, unit = "boss1", expected = 73.8},
-            {phase = 1, time = 165.5, unit = "boss1", expected = 66.1},
-            {phase = 1, time = 284.5, unit = "boss1", expected = 66.1},
-            {phase = 1, time = 294.5, unit = "boss1", expected = 65.3},
-            {phase = 1, time = 304.5, unit = "boss1", expected = 55.8},
-            {phase = 1, time = 314.5, unit = "boss1", expected = 44.5},
-            {phase = 1, time = 319, unit = "boss1", expected = 44},
-            {phase = 1, time = 375, unit = "boss1", expected = 44},
-            {phase = 1, time = 385, unit = "boss1", expected = 42.9},
-            {phase = 1, time = 395, unit = "boss1", expected = 41.3},
-            {phase = 1, time = 405, unit = "boss1", expected = 39.5},
-            {phase = 1, time = 415, unit = "boss1", expected = 38.1},
-            {phase = 1, time = 425, unit = "boss1", expected = 36.7},
-            {phase = 1, time = 435, unit = "boss1", expected = 35.3},
-            {phase = 1, time = 445, unit = "boss1", expected = 34.7},
-            {phase = 1, time = 455, unit = "boss1", expected = 33.2},
-            {phase = 1, time = 465, unit = "boss1", expected = 30.9},
-            {phase = 1, time = 475, unit = "boss1", expected = 28.8},
-            {phase = 1, time = 485, unit = "boss1", expected = 27.5},
-            {phase = 1, time = 495, unit = "boss1", expected = 26.6},
-            {phase = 1, time = 505, unit = "boss1", expected = 25.4},
-            {phase = 1, time = 515, unit = "boss1", expected = 23.8},
-            {phase = 1, time = 525, unit = "boss1", expected = 22.2},
-            {phase = 1, time = 535, unit = "boss1", expected = 20.4},
-            {phase = 1, time = 545, unit = "boss1", expected = 18.9},
-            {phase = 1, time = 555, unit = "boss1", expected = 18},
-            {phase = 1, time = 565, unit = "boss1", expected = 17.3},
-            {phase = 1, time = 575, unit = "boss1", expected = 15.6},
-            {phase = 1, time = 583.6, unit = "boss1", expected = 15.1},
-            {phase = 1, time = 593.6, unit = "boss1", expected = 8.7},
-            {phase = 1, time = 603.6, unit = "boss1", expected = 0},
-        },
-    },
-    [3429] = { -- The Coiled Altar
-        thresholds = {
-            {phase = 1, time = 0, unit = "boss1", expected = 100},
-            {phase = 1, time = 10, unit = "boss1", expected = 92.5},
-            {phase = 1, time = 20, unit = "boss1", expected = 79.5},
-            {phase = 1, time = 30, unit = "boss1", expected = 72.1},
-            {phase = 1, time = 40, unit = "boss1", expected = 66.6},
-            {phase = 1, time = 50, unit = "boss1", expected = 63.4},
-            {phase = 1, time = 60, unit = "boss1", expected = 59},
-            {phase = 1, time = 70, unit = "boss1", expected = 54.5},
-            {phase = 1, time = 80, unit = "boss1", expected = 49.5},
-            {phase = 1, time = 90, unit = "boss1", expected = 45.4},
-            {phase = 1, time = 100, unit = "boss1", expected = 41.3},
-            {phase = 1, time = 110, unit = "boss1", expected = 34.8},
-            {phase = 1, time = 120, unit = "boss1", expected = 30.8},
-            {phase = 1, time = 130, unit = "boss1", expected = 24.6},
-            {phase = 1, time = 140, unit = "boss1", expected = 17.7},
-            {phase = 1, time = 150, unit = "boss1", expected = 10.6},
-            {phase = 1, time = 160, unit = "boss1", expected = 5},
-            {phase = 1, time = 170, unit = "boss1", expected = 0},
-            {phase = 2, time = 0, unit = "boss2", expected = 100},
-            {phase = 2, time = 10, unit = "boss2", expected = 96},
-            {phase = 2, time = 20, unit = "boss2", expected = 89},
-            {phase = 2, time = 30, unit = "boss2", expected = 82.2},
-            {phase = 2, time = 40, unit = "boss2", expected = 75.8},
-            {phase = 2, time = 50, unit = "boss2", expected = 70.3},
-            {phase = 2, time = 60, unit = "boss2", expected = 64.4},
-            {phase = 2, time = 70, unit = "boss2", expected = 59.2},
-            {phase = 2, time = 80, unit = "boss2", expected = 59.2},
-            {phase = 2, time = 90, unit = "boss2", expected = 49.5},
-            {phase = 2, time = 100, unit = "boss2", expected = 43.8},
-            {phase = 2, time = 110, unit = "boss2", expected = 39.9},
-            {phase = 2, time = 120, unit = "boss2", expected = 34.5},
-            {phase = 2, time = 130, unit = "boss2", expected = 30},
-            {phase = 2, time = 140, unit = "boss2", expected = 25.1},
-            {phase = 2, time = 150, unit = "boss2", expected = 20.3},
-            {phase = 2, time = 155, unit = "boss2", expected = 18},
-            {phase = 2, time = 165, unit = "boss2", expected = 18},
-            {phase = 2, time = 170, unit = "boss2", expected = 15.7},
-            {phase = 2, time = 180, unit = "boss2", expected = 10.3},
-            {phase = 2, time = 190, unit = "boss2", expected = 5.9},
-            {phase = 2, time = 200, unit = "boss2", expected = 3.3},
-            {phase = 2, time = 210, unit = "boss2", expected = 1.6},
-            {phase = 2, time = 214, unit = "boss2", expected = 0},
-            {phase = 2.5, time = 0, unit = "boss1", expected = 0},
-            {phase = 2.5, time = 5, unit = "boss1", expected = 8},
-            {phase = 2.5, time = 10, unit = "boss1", expected = 11.6},
-            {phase = 2.5, time = 15, unit = "boss1", expected = 13.1},
-            {phase = 2.5, time = 20, unit = "boss1", expected = 16.1},
-            {phase = 2.5, time = 25, unit = "boss1", expected = 20},
-            {phase = 2.5, time = 30, unit = "boss1", expected = 24.7},
-            {phase = 2.5, time = 35, unit = "boss1", expected = 30.7},
-            {phase = 3, time = 0, unit = "boss1", expected = 30.7},
-            {phase = 3, time = 0, unit = "boss2", expected = 69.7},
-            {phase = 3, time = 10, unit = "boss1", expected = 28.3},
-            {phase = 3, time = 10, unit = "boss2", expected = 67.5},
-            {phase = 3, time = 20, unit = "boss1", expected = 26.5},
-            {phase = 3, time = 20, unit = "boss2", expected = 64.7},
-            {phase = 3, time = 30, unit = "boss1", expected = 25.1},
-            {phase = 3, time = 30, unit = "boss2", expected = 62.2},
-            {phase = 3, time = 40, unit = "boss1", expected = 23.8},
-            {phase = 3, time = 40, unit = "boss2", expected = 59.1},
-            {phase = 3, time = 50, unit = "boss1", expected = 22.5},
-            {phase = 3, time = 50, unit = "boss2", expected = 59},
-            {phase = 3, time = 60, unit = "boss1", expected = 21.5},
-            {phase = 3, time = 60, unit = "boss2", expected = 56.1},
-            {phase = 3, time = 70, unit = "boss1", expected = 20.6},
-            {phase = 3, time = 70, unit = "boss2", expected = 52.9},
-            {phase = 3, time = 80, unit = "boss1", expected = 19},
-            {phase = 3, time = 80, unit = "boss2", expected = 49.9},
-            {phase = 3, time = 90, unit = "boss1", expected = 17.1},
-            {phase = 3, time = 90, unit = "boss2", expected = 46.3},
-            {phase = 3, time = 100, unit = "boss1", expected = 14.9},
-            {phase = 3, time = 100, unit = "boss2", expected = 42.4},
-            {phase = 3, time = 110, unit = "boss1", expected = 12.8},
-            {phase = 3, time = 110, unit = "boss2", expected = 39.2},
-            {phase = 3, time = 120, unit = "boss1", expected = 11.2},
-            {phase = 3, time = 120, unit = "boss2", expected = 36.8},
-            {phase = 3, time = 130, unit = "boss1", expected = 9.7},
-            {phase = 3, time = 130, unit = "boss2", expected = 34.4},
-            {phase = 3, time = 140, unit = "boss1", expected = 8.2},
-            {phase = 3, time = 140, unit = "boss2", expected = 31.6},
-            {phase = 3, time = 150, unit = "boss1", expected = 6.3},
-            {phase = 3, time = 150, unit = "boss2", expected = 28.6},
-            {phase = 3, time = 160, unit = "boss1", expected = 5.3},
-            {phase = 3, time = 160, unit = "boss2", expected = 23.5},
-            {phase = 3, time = 170, unit = "boss1", expected = 4.1},
-            {phase = 3, time = 170, unit = "boss2", expected = 18.5},
-            {phase = 3, time = 180, unit = "boss1", expected = 2.7},
-            {phase = 3, time = 180, unit = "boss2", expected = 12.2},
-            {phase = 3, time = 190, unit = "boss1", expected = 1.6},
-            {phase = 3, time = 190, unit = "boss2", expected = 8.1},
-            {phase = 3, time = 200, unit = "boss1", expected = 0.2},
-            {phase = 3, time = 200, unit = "boss2", expected = 4.4},
-            {phase = 3, time = 205, unit = "boss1", expected = 0},
-            {phase = 3, time = 205, unit = "boss2", expected = 1.6},
-            {phase = 3, time = 208, unit = "boss1", expected = 0},
-            {phase = 3, time = 208, unit = "boss2", expected = 0},
-        },
-    },
-    [3421] = { -- The Twin Fangs
-        thresholds = {
-            {phase = 1, time = 0, unit = "boss1", expected = 100},
-            {phase = 1, time = 0, unit = "boss2", expected = 100},
-            {phase = 1, time = 10, unit = "boss1", expected = 94},
-            {phase = 1, time = 10, unit = "boss2", expected = 96.2},
-            {phase = 1, time = 20, unit = "boss1", expected = 86.2},
-            {phase = 1, time = 20, unit = "boss2", expected = 91.9},
-            {phase = 1, time = 30, unit = "boss1", expected = 80.7},
-            {phase = 1, time = 30, unit = "boss2", expected = 88.5},
-            {phase = 1, time = 40, unit = "boss1", expected = 77.9},
-            {phase = 1, time = 40, unit = "boss2", expected = 86.5},
-            {phase = 1, time = 50, unit = "boss1", expected = 76.5},
-            {phase = 1, time = 50, unit = "boss2", expected = 85.5},
-            {phase = 1, time = 60, unit = "boss1", expected = 73.9},
-            {phase = 1, time = 60, unit = "boss2", expected = 83.5},
-            {phase = 1, time = 70, unit = "boss1", expected = 71.1},
-            {phase = 1, time = 70, unit = "boss2", expected = 81.7},
-            {phase = 1, time = 80, unit = "boss1", expected = 67.9},
-            {phase = 1, time = 80, unit = "boss2", expected = 79.9},
-            {phase = 1, time = 90, unit = "boss1", expected = 65.5},
-            {phase = 1, time = 90, unit = "boss2", expected = 78.2},
-            {phase = 1, time = 100, unit = "boss1", expected = 63.9},
-            {phase = 1, time = 100, unit = "boss2", expected = 76.9},
-            {phase = 1, time = 110, unit = "boss1", expected = 62.3},
-            {phase = 1, time = 110, unit = "boss2", expected = 75.6},
-            {phase = 1, time = 120, unit = "boss1", expected = 59.8},
-            {phase = 1, time = 120, unit = "boss2", expected = 73.8},
-            {phase = 1, time = 130, unit = "boss1", expected = 57.2},
-            {phase = 1, time = 130, unit = "boss2", expected = 71.5},
-            {phase = 1, time = 140, unit = "boss1", expected = 53.8},
-            {phase = 1, time = 140, unit = "boss2", expected = 70.4},
-            {phase = 1, time = 150, unit = "boss1", expected = 50.4},
-            {phase = 1, time = 150, unit = "boss2", expected = 70.3},
-            {phase = 1, time = 160, unit = "boss1", expected = 48.6},
-            {phase = 1, time = 160, unit = "boss2", expected = 69},
-            {phase = 1, time = 170, unit = "boss1", expected = 46.5},
-            {phase = 1, time = 170, unit = "boss2", expected = 66},
-            {phase = 1, time = 180, unit = "boss1", expected = 45},
-            {phase = 1, time = 180, unit = "boss2", expected = 53.5},
-            {phase = 1, time = 190, unit = "boss1", expected = 43.4},
-            {phase = 1, time = 190, unit = "boss2", expected = 61.2},
-            {phase = 1, time = 200, unit = "boss1", expected = 42.1},
-            {phase = 1, time = 200, unit = "boss2", expected = 59.5},
-            {phase = 1, time = 210, unit = "boss1", expected = 40.6},
-            {phase = 1, time = 210, unit = "boss2", expected = 57.2},
-            {phase = 1, time = 220, unit = "boss1", expected = 38.8},
-            {phase = 1, time = 220, unit = "boss2", expected = 54.8},
-            {phase = 1, time = 230, unit = "boss1", expected = 36.9},
-            {phase = 1, time = 230, unit = "boss2", expected = 52.3},
-            {phase = 1, time = 240, unit = "boss1", expected = 35.7},
-            {phase = 1, time = 240, unit = "boss2", expected = 50.6},
-            {phase = 1, time = 250, unit = "boss1", expected = 34.4},
-            {phase = 1, time = 250, unit = "boss2", expected = 48.8},
-            {phase = 1, time = 260, unit = "boss1", expected = 33.5},
-            {phase = 1, time = 260, unit = "boss2", expected = 47.3},
-            {phase = 1, time = 270, unit = "boss1", expected = 31.77},
-            {phase = 1, time = 270, unit = "boss2", expected = 45.3},
-            {phase = 1, time = 280, unit = "boss1", expected = 29.8},
-            {phase = 1, time = 280, unit = "boss2", expected = 43},
-            {phase = 1, time = 290, unit = "boss1", expected = 27.9},
-            {phase = 1, time = 290, unit = "boss2", expected = 40.8},
-            {phase = 1, time = 300, unit = "boss1", expected = 25.6},
-            {phase = 1, time = 300, unit = "boss2", expected = 40.7},
-            {phase = 1, time = 310, unit = "boss1", expected = 23.7},
-            {phase = 1, time = 310, unit = "boss2", expected = 40.2},
-            {phase = 1, time = 320, unit = "boss1", expected = 21.5},
-            {phase = 1, time = 320, unit = "boss2", expected = 37.3},
-            {phase = 1, time = 330, unit = "boss1", expected = 19.1},
-            {phase = 1, time = 330, unit = "boss2", expected = 34},
-            {phase = 1, time = 340, unit = "boss1", expected = 17},
-            {phase = 1, time = 340, unit = "boss2", expected = 30.5},
-            {phase = 1, time = 350, unit = "boss1", expected = 15.6},
-            {phase = 1, time = 350, unit = "boss2", expected = 27.9},
-            {phase = 1, time = 360, unit = "boss1", expected = 14.4},
-            {phase = 1, time = 360, unit = "boss2", expected = 26.4},
-            {phase = 1, time = 370, unit = "boss1", expected = 12.5},
-            {phase = 1, time = 370, unit = "boss2", expected = 23.9},
-            {phase = 1, time = 380, unit = "boss1", expected = 9.8},
-            {phase = 1, time = 380, unit = "boss2", expected = 20.5},
-            {phase = 1, time = 390, unit = "boss1", expected = 7.8},
-            {phase = 1, time = 390, unit = "boss2", expected = 16.6},
-            {phase = 1, time = 400, unit = "boss1", expected = 5.9},
-            {phase = 1, time = 400, unit = "boss2", expected = 12.9},
-            {phase = 1, time = 410, unit = "boss1", expected = 4.2},
-            {phase = 1, time = 410, unit = "boss2", expected = 10.3},
-            {phase = 1, time = 420, unit = "boss1", expected = 3.2},
-            {phase = 1, time = 420, unit = "boss2", expected = 8.9},
-            {phase = 1, time = 430, unit = "boss1", expected = 1.1},
-            {phase = 1, time = 430, unit = "boss2", expected = 5.4},
-            {phase = 1, time = 440, unit = "boss1", expected = 0},
-            {phase = 1, time = 440, unit = "boss2", expected = 1.7},
-            {phase = 1, time = 446, unit = "boss1", expected = 0},
-            {phase = 1, time = 446, unit = "boss2", expected = 0},
-        },
-    },
-    [3445] = { -- Entombed Sentinels
-        thresholds = {
-            { phase = 1, time = 0, unit = "boss1", expected = 100 },
-            { phase = 1, time = 0, unit = "boss2", expected = 100 },
-            { phase = 1, time = 20, unit = "boss1", expected = 88 },
-            { phase = 1, time = 20, unit = "boss2", expected = 89 },
-            { phase = 1, time = 46, unit = "boss1", expected = 79 },
-            { phase = 1, time = 46, unit = "boss2", expected = 79 },
-            { phase = 2, time = 0, unit = "boss1", expected = 79 },
-            { phase = 2, time = 0, unit = "boss2", expected = 79 },
-            { phase = 2, time = 20, unit = "boss1", expected = 74 },
-            { phase = 2, time = 20, unit = "boss2", expected = 73 },
-            { phase = 2, time = 40, unit = "boss1", expected = 70 },
-            { phase = 2, time = 40, unit = "boss2", expected = 70 },
-            { phase = 2, time = 60, unit = "boss1", expected = 66 },
-            { phase = 2, time = 60, unit = "boss2", expected = 66 },
-            { phase = 2, time = 80, unit = "boss1", expected = 59 },
-            { phase = 2, time = 80, unit = "boss2", expected = 59 },
-            { phase = 2, time = 90, unit = "boss1", expected = 57 },
-            { phase = 2, time = 90, unit = "boss2", expected = 58 },
-            { phase = 3, time = 0, unit = "boss1", expected = 57 },
-            { phase = 3, time = 0, unit = "boss2", expected = 58 },
-            { phase = 3, time = 20, unit = "boss1", expected = 52 },
-            { phase = 3, time = 20, unit = "boss2", expected = 53 },
-            { phase = 3, time = 40, unit = "boss1", expected = 47 },
-            { phase = 3, time = 40, unit = "boss2", expected = 48 },
-            { phase = 3, time = 60, unit = "boss1", expected = 42 },
-            { phase = 3, time = 60, unit = "boss2", expected = 42 },
-            { phase = 3, time = 80, unit = "boss1", expected = 37 },
-            { phase = 3, time = 80, unit = "boss2", expected = 39 },
-            { phase = 3, time = 90, unit = "boss1", expected = 36 },
-            { phase = 3, time = 90, unit = "boss2", expected = 37 },
-            { phase = 4, time = 0, unit = "boss1", expected = 36 },
-            { phase = 4, time = 0, unit = "boss2", expected = 37 },
-            { phase = 4, time = 20, unit = "boss1", expected = 30 },
-            { phase = 4, time = 20, unit = "boss2", expected = 31 },
-            { phase = 4, time = 40, unit = "boss1", expected = 23 },
-            { phase = 4, time = 40, unit = "boss2", expected = 26 },
-            { phase = 4, time = 60, unit = "boss1", expected = 18 },
-            { phase = 4, time = 60, unit = "boss2", expected = 21 },
-            { phase = 4, time = 80, unit = "boss1", expected = 13 },
-            { phase = 4, time = 80, unit = "boss2", expected = 14 },
-            { phase = 4, time = 90, unit = "boss1", expected = 12 },
-            { phase = 4, time = 90, unit = "boss2", expected = 12 },
-            { phase = 5, time = 0, unit = "boss1", expected = 12 },
-            { phase = 5, time = 0, unit = "boss2", expected = 12 },
-            { phase = 5, time = 10, unit = "boss1", expected = 8 },
-            { phase = 5, time = 10, unit = "boss2", expected = 7 },
-            { phase = 5, time = 20, unit = "boss1", expected = 4 },
-            { phase = 5, time = 20, unit = "boss2", expected = 6 },
-            { phase = 5, time = 30, unit = "boss1", expected = 0 },
-            { phase = 5, time = 30, unit = "boss2", expected = 2 },
-        },
-    },
-}
+NSI.PaceComparisonDefaults = {}
 
 local function SortThresholds(a, b)
     local phaseA = tonumber(a.phase) or 1
@@ -615,6 +220,16 @@ function NSI:RefreshPaceComparisonColorCache()
             shown = CreateColor(color[1], color[2], color[3], 1),
         }
     end
+    if self:IsMidnightSeason3() then
+        local colors = C_CurveUtil.CreateColorCurve()
+        colors:SetType(Enum.LuaCurveType.Step)
+        colors:AddPoint(-100, cache.AheadColor.shown)
+        colors:AddPoint(-0.05, cache.CloseBehindColor.shown)
+        colors:AddPoint(0.55, cache.BehindColor.shown)
+        colors:AddPoint(1.55, cache.FarBehindColor.shown)
+        colors:AddPoint(100, cache.FarBehindColor.shown)
+        cache.colors = colors
+    end
     self.PaceComparisonColorCache = cache
 end
 
@@ -634,11 +249,79 @@ local function GetPaceComparisonDeltaStep()
     return math.floor(math.max(0.1, math.min(configuredStep, 1)) * 10 + 0.5) / 10
 end
 
-local function FormatPaceComparisonDeltaLabel(delta)
-    if delta == 0 then return "0%" end
+local function FormatPaceComparisonDelta(delta)
+    if delta == 0 then return "0" end
     local sign = delta > 0 and "+" or "-"
     local formatted = string.format("%.1f", math.abs(delta)):gsub("%.0$", "")
-    return sign .. formatted .. "%"
+    return sign .. formatted
+end
+
+local percentFormatter, healthFormatter
+
+local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealth, mode)
+    local cache = NSI.PaceComparisonColorCache
+    if not percentFormatter then
+        percentFormatter = C_StringUtil.CreateNumericRuleFormatter()
+        percentFormatter:SetBreakpoints({
+            {threshold = 0.05, format = "+%.1f"},
+            {threshold = -0.05, format = "0.0"},
+            {threshold = -100, format = "%.1f"},
+        })
+    end
+
+    -- Map the same secret health fraction to both differences before rounding either one.
+    if line.expected ~= sample.expected then
+        line.DeltaCurve:ClearPoints()
+        line.DeltaCurve:AddPoint(0, -sample.expected)
+        line.DeltaCurve:AddPoint(1, 100 - sample.expected)
+        line.expected = sample.expected
+    end
+    local health
+    if isPreview and sample.previewCurrent then
+        health = secretwrapwithcaps(bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format), sample.previewCurrent / 100)
+    else
+        health = UnitHealthPercent(unit, true, CurveConstants.ZeroToOne)
+    end
+    local value = line.DeltaCurve:Evaluate(health)
+    line.Delta:SetTextColor(cache.colors:Evaluate(value):GetRGBA())
+    if (mode ~= "Health" and mode ~= "Both") or not maxHealth or maxHealth <= 0 then
+        line.Delta:SetFormattedText("%s%%", percentFormatter:FormatNumber(value))
+        return
+    end
+
+    if not healthFormatter then
+        healthFormatter = C_StringUtil.CreateNumericRuleFormatter()
+        healthFormatter:SetBreakpoints({
+            {threshold = 999950000, format = "+%.1fB", components = {{div = 1e9}}},
+            {threshold = 999950, format = "+%.1fM", components = {{div = 1e6}}},
+            {threshold = 999.5, format = "+%.1fK", components = {{div = 1e3}}},
+            {threshold = 0.5, format = "+%.0f"},
+            {threshold = -0.5, format = "0"},
+            -- Lower bounds are inclusive. Promote exact negative ties to the larger unit as well.
+            {threshold = -999.5 + 0.001, format = "%.0f"},
+            {threshold = -999950 + 0.001, format = "%.1fK", components = {{div = 1e3}}},
+            {threshold = -999950000 + 0.001, format = "%.1fM", components = {{div = 1e6}}},
+            {threshold = -1e15, format = "%.1fB", components = {{div = 1e9}}},
+        })
+    end
+    if not line.HealthCurve then
+        line.HealthCurve = C_CurveUtil.CreateCurve()
+        line.HealthCurve:SetType(Enum.LuaCurveType.Linear)
+    end
+    if line.maxHealth ~= maxHealth or line.healthExpected ~= sample.expected then
+        local expectedHealth = sample.expected * maxHealth / 100
+        line.HealthCurve:ClearPoints()
+        line.HealthCurve:AddPoint(0, -expectedHealth)
+        line.HealthCurve:AddPoint(1, maxHealth - expectedHealth)
+        line.maxHealth = maxHealth
+        line.healthExpected = sample.expected
+    end
+    local difference = healthFormatter:FormatNumber(line.HealthCurve:Evaluate(health))
+    if mode == "Both" then
+        line.Delta:SetFormattedText("%s (%s%%)", difference, percentFormatter:FormatNumber(value))
+    else
+        line.Delta:SetFormattedText("%s", difference)
+    end
 end
 
 local function GetPaceComparisonDeltaAlphaCurve(expected, stepIndex)
@@ -741,7 +424,7 @@ local function CreatePaceComparisonSample(unit, expected)
     return sample
 end
 
-local function UpdatePaceComparisonDeltaLabels(line, unit, sample, isPreview)
+local function UpdateLegacyPaceComparisonDeltas(line, unit, sample, isPreview)
     if not line.Deltas then return end
     local current = sample and sample.previewCurrent
     local step = GetPaceComparisonDeltaStep()
@@ -796,20 +479,24 @@ end
 
 local function ApplyPaceComparisonLineStyle(line, fontPath, fontSize, fontFlags)
     line.Label:SetFont(fontPath, fontSize, fontFlags)
+    line.Label:SetTextColor(1, 1, 1, 1)
+    if line.Delta then
+        line.Delta:SetFont(fontPath, fontSize, fontFlags)
+        return
+    end
     local step = GetPaceComparisonDeltaStep()
     for stepIndex = -50, 50 do
         if line.Deltas and line.Deltas[stepIndex] then
             line.Deltas[stepIndex]:SetFont(fontPath, fontSize, fontFlags)
-            line.Deltas[stepIndex]:SetText(FormatPaceComparisonDeltaLabel(stepIndex * step))
+            line.Deltas[stepIndex]:SetText(FormatPaceComparisonDelta(stepIndex * step) .. "%")
         end
     end
     if line.OverflowDeltas then
         for _, data in ipairs(line.OverflowDeltas) do
             data.Label:SetFont(fontPath, fontSize, fontFlags)
-            data.Label:SetText("> " .. FormatPaceComparisonDeltaLabel((data.IsBehind and 1 or -1) * step * 50))
+            data.Label:SetText("> " .. FormatPaceComparisonDelta((data.IsBehind and 1 or -1) * step * 50) .. "%")
         end
     end
-    line.Label:SetTextColor(1, 1, 1, 1)
 end
 
 function NSI:UpdatePaceComparisonFrameStyle()
@@ -828,17 +515,10 @@ function NSI:UpdatePaceComparisonFrameStyle()
     end
 end
 
-function NSI:AcquirePaceComparisonLine(index)
-    local frame = self:CreatePaceComparisonFrame()
-    if frame.lines[index] then return frame.lines[index] end
-
-    local line = CreateFrame("Frame", nil, frame)
-    line:SetHeight(30)
-    line.Label = line:CreateFontString(nil, "OVERLAY")
+local function CreateLegacyPaceComparisonDeltas(line)
     line.Deltas = {}
     line.OverflowDeltas = {}
 
-    line.Label:SetPoint("LEFT", line, "LEFT", 0, 0)
     for stepIndex = -50, 50 do
         local label = line:CreateFontString(nil, "OVERLAY")
         label:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
@@ -854,6 +534,24 @@ function NSI:AcquirePaceComparisonLine(index)
     behindOverflow:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
     behindOverflow:SetTextColor(1, 1, 1, 0)
     line.OverflowDeltas[2] = { Label = behindOverflow, ColorKey = "FarBehindColor", IsBehind = true }
+end
+
+function NSI:AcquirePaceComparisonLine(index)
+    local frame = self:CreatePaceComparisonFrame()
+    if frame.lines[index] then return frame.lines[index] end
+
+    local line = CreateFrame("Frame", nil, frame)
+    line:SetHeight(30)
+    line.Label = line:CreateFontString(nil, "OVERLAY")
+    line.Label:SetPoint("LEFT", line, "LEFT", 0, 0)
+    if self:IsMidnightSeason3() then
+        line.Delta = line:CreateFontString(nil, "OVERLAY")
+        line.Delta:SetPoint("LEFT", line.Label, "RIGHT", 8, 0)
+        line.DeltaCurve = C_CurveUtil.CreateCurve()
+        line.DeltaCurve:SetType(Enum.LuaCurveType.Linear)
+    else
+        CreateLegacyPaceComparisonDeltas(line)
+    end
 
     if NSRT and NSRT.PaceComparison then
         local settings = NSRT.PaceComparison.Display
@@ -881,6 +579,10 @@ function NSI:RefreshPaceComparisonDisplay()
     end
     table.sort(units)
     local showUnitLabels = #units > 1
+    local width = showUnitLabels and 240 or 180
+    if display.Mode == "Both" and self:IsMidnightSeason3() then
+        width = math.max(width, fontSize * (showUnitLabels and 15 or 11) + 24)
+    end
     local shown = 0
 
     for _, unit in ipairs(units) do
@@ -889,15 +591,16 @@ function NSI:RefreshPaceComparisonDisplay()
             local line = self:AcquirePaceComparisonLine(shown)
             line:ClearAllPoints()
             line:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -((shown - 1) * (fontSize + lineSpacing)))
-            line:SetWidth(showUnitLabels and 240 or 180)
+            line:SetWidth(width)
 
             local sample = state.samples[unit]
             line.Label:SetText(showUnitLabels and (unit .. ":") or "")
             line.Label:Show()
-            if sample then
-                UpdatePaceComparisonDeltaLabels(line, unit, sample, self.PaceComparisonPreview)
+            if line.Delta then
+                UpdatePaceComparisonDelta(line, unit, sample, self.PaceComparisonPreview,
+                    state.maxHealth and state.maxHealth[unit], display.Mode)
             else
-                UpdatePaceComparisonDeltaLabels(line)
+                UpdateLegacyPaceComparisonDeltas(line, unit, sample, self.PaceComparisonPreview)
             end
             line:Show()
         end
@@ -907,7 +610,7 @@ function NSI:RefreshPaceComparisonDisplay()
         frame.lines[i]:Hide()
     end
 
-    frame:SetSize(showUnitLabels and 240 or 180, math.max(30, shown * (fontSize + lineSpacing)))
+    frame:SetSize(width, math.max(30, shown * (fontSize + lineSpacing)))
     frame:SetShown(shown > 0 or self.PaceComparisonPreview)
 end
 
@@ -932,6 +635,10 @@ function NSI:SchedulePaceComparisonPhase(phase, encID)
     self:CancelPaceComparisonTimers()
     local state = self.PaceComparisonState
     phase = tonumber(phase) or 1
+    local defaults = self.PaceComparisonDefaults[encID]
+    if defaults and not self.PaceComparisonPreview then
+        state.maxHealth = (defaults.maxHealthByPhase and defaults.maxHealthByPhase[phase]) or defaults.maxHealth
+    end
     state.phaseThresholds = {}
     state.phaseThresholdIndexes = {}
 
@@ -1062,6 +769,7 @@ function NSI:PreviewPaceComparison()
         self:RefreshPaceComparisonColorCache()
         self.PaceComparisonState = {
             encID = NSRT.PaceComparison.SelectedBoss or 0,
+            maxHealth = {boss1 = 200000000, boss2 = 50000000},
             thresholds = {
                 { phase = 1, time = 0, unit = "boss1", expected = 80 },
                 { phase = 1, time = 0, unit = "boss2", expected = 65 },

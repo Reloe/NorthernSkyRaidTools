@@ -1,15 +1,11 @@
 local World = {}
 World.__index = World
 
-local function secretError() error("attempt to use a secret value",2) end
-local Secret = {__lt=secretError, __le=secretError, __add=secretError, __sub=secretError,
-    __mul=secretError, __div=secretError, __mod=secretError, __unm=secretError, __pow=secretError,
-    __tostring=secretError, __concat=secretError, __index=secretError, __newindex=secretError,
-    __len=secretError, __pairs=secretError, __eq=secretError}
-function World:secret() return setmetatable({}, Secret) end
+local secrets = dofile("tools/sim/secrets.lua")
+World.secret = secrets.wrap
 
 local function copy(t)
-    if type(t) ~= "table" or getmetatable(t)==Secret then return t end
+    if type(t) ~= "table" or secrets.isSecret(t) then return t end
     local result = {}
     for key, value in pairs(t) do result[key] = copy(value) end
     return result
@@ -50,6 +46,7 @@ end
 local timelineSecrets = {"spellName","spellID","iconFileID","icons","severity","isApproximate"}
 local warningSecrets = {"text","casterGUID","casterName","targetGUID","targetName","iconFileID",
     "tooltipSpellID","isDeadly","color"}
+local warningCaps = {iconFileID=secrets.caps.Asset, isDeadly=secrets.caps.Toggle, color=secrets.caps.Color}
 
 function World:emit(event, ...)
     if event:match("^UNIT_SPELLCAST_") and self.env.C_Secrets.ShouldUnitSpellCastingBeSecret(...) then
@@ -60,7 +57,7 @@ function World:emit(event, ...)
         if event=="ENCOUNTER_WARNING" then
             local info=copy(...)
             if self.env.issecretvalue(info) then return self:dispatch(event,info) end
-            for i,key in ipairs(warningSecrets) do info[key]=self:secret() end
+            for i,key in ipairs(warningSecrets) do info[key]=self:secret(info[key],warningCaps[key]) end
             return self:dispatch(event,info)
         elseif event=="ENCOUNTER_TIMELINE_EVENT_ADDED" then
             local info=...
@@ -142,15 +139,48 @@ end
 function Frame:CreateFontString() return setmetatable({}, Frame) end
 Frame.CreateTexture = Frame.CreateFontString
 function Frame:SetFormattedText(format, ...)
-    for i=1,select("#",...) do
-        local value=select(i,...)
-        if getmetatable(value)==Secret then self.text=value return end
-    end
-    self.text=format:format(...)
+    self.text=secrets.formatText(format,...)
 end
-function Frame:SetTextColor(...) self.color={...} end
+function Frame:SetTextColor(...)
+    secrets.check("SetTextColor","Color",...)
+    self.color={...}
+end
+function Frame:SetStatusBarColor(...)
+    secrets.check("SetStatusBarColor","Color",...)
+    self.fill={...}
+end
+function Frame:SetSwipeColor(...)
+    secrets.check("SetSwipeColor","Color",...)
+    self.fill={...}
+end
+function Frame:SetColorTexture(...)
+    secrets.check("SetColorTexture","Color",...)
+    self.rgba={...}
+end
+function Frame:SetMinMaxValues(low,high)
+    secrets.check("SetMinMaxValues","Scalar",low,high)
+    self.low,self.high=low,high
+end
+function Frame:SetValue(value)
+    secrets.check("SetValue","Scalar",value)
+    self.value=value
+end
+function Frame:SetAlphaFromBoolean(value,yes,no)
+    secrets.check("SetAlphaFromBoolean","Toggle",value)
+    secrets.check("SetAlphaFromBoolean","Color",yes,no)
+end
+function Frame:SetSpriteSheetCell(cell,...)
+    secrets.check("SetSpriteSheetCell","Index",cell)
+    for i=1,select("#",...) do
+        assert(not secrets.isSecret(select(i,...)), "SetSpriteSheetCell requires public dimensions")
+    end
+end
+for method,cap in pairs({SetAlpha="Color",SetVertexColor="Color",SetTexCoord="Scalar",
+        SetTexture="Asset",SetAtlas="Asset",SetDrawSwipe="Toggle",SetDrawEdge="Toggle",SetDrawBling="Toggle"}) do
+    Frame[method] = function(self,...) secrets.check(method,cap,...) end
+end
 for method in ("SetFrameStrata SetSize SetScale SetPoint SetFont ClearAllPoints SetBackdrop "..
-    "SetBackdropColor SetBackdropBorderColor SetAllPoints SetColorTexture SetWidth SetHeight SetTexture"):gmatch("%S+") do
+    "SetBackdropColor SetBackdropBorderColor SetAllPoints SetWidth SetHeight"):gmatch("%S+") do
     Frame[method] = function() end
 end
 
@@ -192,7 +222,6 @@ return function(options)
         NewTimer=timer, NewTicker=function(d,f,n) return timer(d,f,n or math.huge) end,
         After=function(d,f) timer(d,function() f() end) end,
     }
-    env.issecretvalue = function(value) return getmetatable(value)==Secret end
     env.hasanysecretvalues = function(...)
         for i=1,select("#",...) do if env.issecretvalue(select(i,...)) then return true end end
         return false
@@ -248,33 +277,37 @@ return function(options)
     env.UnitInRaid = function(token) return token=="player" and 1 or tonumber(token:match("^raid(%d+)$")) end
     env.IsInRaid = function() return true end
     env.Enum = {EncounterTimelineEventSource={Encounter=0,Script=1,EditMode=2},
-        EncounterEventSeverity={Low=0,Medium=1,High=2}, PowerType={Energy=3}, LuaCurveType={Step=1},
+        EncounterEventSeverity={Low=0,Medium=1,High=2}, PowerType={Energy=3}, LuaCurveType={Linear=0,Step=1},
         EncounterTimelineEventState={Active=0,Paused=1,Finished=2,Canceled=3}}
+    secrets.install(sim)
     local function hiddenPower(token)
         local u=unit(token)
         return restricted() and u.exists==true and (u.secretPower==true or (token:match("^boss%d+$")~=nil and u.secretPower~=false))
     end
     env.C_Secrets.ShouldUnitPowerBeSecret=hiddenPower
     env.UnitPower = function(token)
-        if hiddenPower(token) then return sim:secret() end
-        return unit(token).power or 0
+        local value = unit(token).power or 0
+        if hiddenPower(token) then return sim:secret(value,secrets.numeric) end
+        return value
     end
-    env.CreateColor = function(r,g,b,a) return {GetRGBA=function() return r,g,b,a end} end
-    env.C_CurveUtil = {CreateColorCurve=function()
-        return {SetType=function() end, AddPoint=function(curve,x,color) curve[x]=color end}
-    end}
     env.UnitPowerPercent = function(token, kind, unmodified, curve)
-        if hiddenPower(token) then
-            if not curve then return sim:secret() end
-            return env.CreateColor(sim:secret(),sim:secret(),sim:secret(),sim:secret())
-        end
-        local x = env.UnitPower(token) / (unit(token).maxPower or 100)
-        if not curve then return 100*x end
-        local best = 0
-        for at in pairs(curve) do
-            if type(at)=="number" and at<=x and at>best then best=at end
-        end
-        return curve[best]
+        local u = unit(token)
+        local percent = (u.power or 0) / (u.maxPower or 100)
+        if hiddenPower(token) then percent=sim:secret(percent,secrets.numeric) end
+        if curve then return curve:Evaluate(percent) end
+        return percent
+    end
+    local function secretAmount(value)
+        if options.restricted ~= false then return sim:secret(value,secrets.numeric) end
+        return value
+    end
+    env.UnitGetTotalAbsorbs = function(token) return secretAmount(unit(token).absorbs or 0) end
+    env.UnitHealth = function(token) return secretAmount(unit(token).health or 0) end
+    env.UnitHealthPercent = function(token, predicted, curve)
+        local u = unit(token)
+        local percent = secretAmount((u.health or 0) / (u.maxHealth or 100))
+        if curve then return curve:Evaluate(percent) end
+        return percent
     end
     env.C_EncounterTimeline = {
         GetEventList=function()

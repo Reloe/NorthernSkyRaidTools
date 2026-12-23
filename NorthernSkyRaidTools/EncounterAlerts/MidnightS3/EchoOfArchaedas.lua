@@ -3,6 +3,11 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3546
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 1300055450 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1321541, sound = "Spread"}, -- Lockdown
     {spellID = 1335603, sound = "Spread"}, -- Umbral Grasp
@@ -17,6 +22,7 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
 }})
 
 local TransitionPuzzleTime = 211
+local WarderPreviewEnergy = {0, 19, 20, 50, 80, 81, 100}
 local MythicPhaseTwoDurations = {[30.5] = true, [16] = true, [22] = true}
 
 NSI:RegisterBuiltinAuraGlow("ArchaedasDirectiveEradicate", {
@@ -228,9 +234,7 @@ function NSI:UpdateArchaedasWarderEnergyStyle()
     frame:ClearAllPoints()
     frame:SetPoint(alert.Anchor, self.NSRTFrame, alert.relativeTo, alert.xOffset, alert.yOffset)
     local font = self.LSM:Fetch("font", alert.Font)
-    for _, label in ipairs(frame.Labels) do
-        label:SetFont(font, alert.FontSize, "OUTLINE")
-    end
+    frame.Label:SetFont(font, alert.FontSize, "OUTLINE")
 end
 
 function NSI:UpdateArchaedasWarderEnergy()
@@ -243,27 +247,18 @@ function NSI:UpdateArchaedasWarderEnergy()
         return
     end
 
-    local energy
-    local previewPercent
+    local energy, percent
     if preview then
-        local previewEnergy = math.random(0, 100)
-        previewPercent = previewEnergy / 100
-        energy = secretwrap(previewEnergy)
+        frame.previewIndex = frame.previewIndex % #WarderPreviewEnergy + 1
+        local previewEnergy = WarderPreviewEnergy[frame.previewIndex]
+        local caps = bit.bor(Enum.SecretCapability.Scalar, Enum.SecretCapability.Format)
+        energy, percent = secretwrapwithcaps(caps, previewEnergy, previewEnergy / 100)
     else
         energy = UnitPower("boss2", Enum.PowerType.Energy)
+        percent = UnitPowerPercent("boss2", Enum.PowerType.Energy, false, CurveConstants.ZeroToOne)
     end
-    for index, label in ipairs(frame.Labels) do
-        local color
-        if preview then
-            color = frame.Curves[index]:Evaluate(previewPercent)
-        else
-            color = UnitPowerPercent("boss2", Enum.PowerType.Energy, false, frame.Curves[index])
-        end
-        local r, g, b, alpha = color:GetRGBA()
-        if preview then alpha = secretwrap(alpha) end
-        label:SetFormattedText("%s: %d", alert.text, energy)
-        label:SetTextColor(r, g, b, alpha)
-    end
+    frame.Label:SetFormattedText("%s: %d", alert.text, energy)
+    frame.Label:SetTextColor(frame.ColorCurve:Evaluate(percent):GetRGBA())
     frame:Show()
 end
 
@@ -290,23 +285,16 @@ function NSI:StartArchaedasWarderEnergy(alert, preview)
     local frame = self.ArchaedasWarderEnergyFrame
     if not frame then
         frame = CreateFrame("Frame", "NSRTArchaedasWarderEnergy", self.NSRTFrame)
-        frame.Labels = {}
-        frame.Curves = {}
-        for index, rgb in ipairs({{1, 1, 1}, {1, 0, 0}}) do
-            local label = frame:CreateFontString(nil, "OVERLAY")
-            label:SetPoint("CENTER")
-            frame.Labels[index] = label
-            local shown = CreateColor(rgb[1], rgb[2], rgb[3], 1)
-            local hidden = CreateColor(rgb[1], rgb[2], rgb[3], 0)
-            local curve = C_CurveUtil.CreateColorCurve()
-            curve:SetType(Enum.LuaCurveType.Step)
-            curve:AddPoint(0, index == 1 and hidden or shown)
-            curve:AddPoint(0.2, index == 1 and shown or hidden)
-            -- Energy is integral; keep 20 and 80 white and switch to red above 80.
-            curve:AddPoint(0.80001, index == 1 and hidden or shown)
-            curve:AddPoint(1, index == 1 and hidden or shown)
-            frame.Curves[index] = curve
-        end
+        frame.Label = frame:CreateFontString(nil, "OVERLAY")
+        frame.Label:SetPoint("CENTER")
+        local red = CreateColor(1, 0, 0, 1)
+        frame.ColorCurve = C_CurveUtil.CreateColorCurve()
+        frame.ColorCurve:SetType(Enum.LuaCurveType.Step)
+        frame.ColorCurve:AddPoint(0, red)
+        frame.ColorCurve:AddPoint(0.2, CreateColor(1, 1, 1, 1))
+        -- Energy is integral. Keep 80 white and switch to red above it.
+        frame.ColorCurve:AddPoint(0.80001, red)
+        frame.ColorCurve:AddPoint(1, red)
         self.ArchaedasWarderEnergyFrame = frame
     end
     frame:SetFrameStrata("HIGH")
@@ -314,6 +302,7 @@ function NSI:StartArchaedasWarderEnergy(alert, preview)
     self.ArchaedasWarderEnergyPreview = preview == true
     self:UpdateArchaedasWarderEnergyStyle()
     if preview then
+        frame.previewIndex = 0
         self:MakeDraggable(frame, alert, true, false, function(display, settings)
             for difficultyID = 15, 16 do
                 local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)

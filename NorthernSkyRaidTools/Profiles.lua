@@ -474,6 +474,7 @@ function NSI:AddMissingDefaults()
                 FontFlags = "SLUG, OUTLINE",
                 LineSpacing = 4,
                 RefreshInterval = 1,
+                Mode = "Percentage",
                 DeltaStep = 0.5,
                 AheadColor = {0, 1, 0, 1},
                 CloseBehindColor = {1, 1, 0, 1},

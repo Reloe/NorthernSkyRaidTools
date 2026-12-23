@@ -2,6 +2,11 @@ local _, NSI = ... -- Internal namespace
 
 local encID = 3379
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 0 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1258901, sound = "Targeted"}, -- Water Jet
     {spellID = 1313393, sound = "Debuff"}, -- Chilling Frost

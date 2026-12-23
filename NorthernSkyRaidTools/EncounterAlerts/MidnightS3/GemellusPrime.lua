@@ -3,6 +3,11 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3545
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 1682424700 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1315808, sound = "Taunt", unit = "cotank"}, -- Galactic Blast
     {spellID = 1315863, sound = "Spread"}, -- Psychic Sear

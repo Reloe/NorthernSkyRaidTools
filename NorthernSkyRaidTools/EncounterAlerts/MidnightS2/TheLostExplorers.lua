@@ -2,6 +2,11 @@ local _, NSI = ... -- Internal namespace
 
 local encID = 3497
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 390400500, boss3 = 455467250, boss4 = 422933875 }, -- Trader, First Mate, Scrollsage. boss2 casts the empower.
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1295886, sound = "Fire"}, -- Frostfire Volley (Fire)
     {spellID = 1295935, sound = "Frost"}, -- Frostfire Volley (Frost)

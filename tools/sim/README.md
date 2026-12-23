@@ -83,17 +83,25 @@ Use `-Port` for a non-default port or `-SpellMisc` to reuse an exported CSV. The
 
 ## Combat secrets
 
-During simulated encounters the runner applies the following defaults on retail, PTR and Forever. The model follows the [XPTR API declarations](https://github.com/Gethe/wow-ui-source/tree/f12160a6075f3cb1620c0b7ec8fc22aa547398fa/Interface/AddOns/Blizzard_APIDocumentationGenerated) and [aura fields](https://warcraft.wiki.gg/wiki/AuraData).
+During simulated encounters the runner applies the following defaults on retail, PTR and Forever. The model follows the [XPTR 71601 API declarations](https://github.com/Gethe/wow-ui-source/tree/a8c7d2407d7189ef471eba5a8b6057f14c15d174/Interface/AddOns/Blizzard_APIDocumentationGenerated) and [aura fields](https://warcraft.wiki.gg/wiki/AuraData).
 
 | Input | Readable | Restricted by default |
 | --- | --- | --- |
 | Encounter timeline | ID, source, duration, queue duration, state and time remaining | Spell identity, icons, severity and approximation flag |
 | Encounter warning | Duration and severity | Text, identities, icon, tooltip spell, deadly flag and color |
 | Boss cast starts, channel starts and cast successes | Unit token only | All other payload fields, including cast GUID, spell ID and cast bar ID |
-| Units | Existence, reaction, attackability, player threat vs boss | Boss names and power, including power curve color components |
+| Units | Existence, reaction, attackability, player threat vs boss | Boss names and power, health, absorb amounts and derived curve colors |
 | Auras | Instance ID, helpful, harmful, player or pet source flag, nameplate-only and raid flags | Other fields, including spell ID, names, source unit, stacks and timing |
 
 Aura filtering and expiry use underlying data. Restricted name and spell queries return zero values. Synthetic cases can set `restricted=false` and change `secretName`, `secretPower` or `secretThreat` through `s:unit`. Boss casts stay masked even with that option. Player and pet casts stay readable. Lua sentinels detect many invalid operations, including arithmetic and string conversion. Stock Lua cannot reliably trap truthiness, equality with ordinary values or use as table keys. Confirm sensitive behavior in game.
+
+### Capability checks
+
+Interface 120200 and later enable checks for Scalar, Format, Color, Toggle, Asset and Index on the modeled APIs. Earlier clients use ordinary secret values. In a synthetic scenario, use `env.secretwrapwithcaps(mask, ...)` to create typed test values. Wrapping an existing secret preserves its permissions. Use `sim:matchesSecret(value, expected)` in a test to check a synthetic result. Addon code cannot call this assertion.
+
+`lua tools/sim/run.lua test` exercises both individual alert previews and their encounter paths. Warder Energy cycles once per second through 0, 19, 20, 50, 80, 81 and 100. White covers 20 through 80 inclusive. Eternal Nightfall checks bar limits, progress, formatting and cleanup on 12.1 and 12.2. In town, use the individual alert's **Preview** button under Encounter Alerts.
+
+The Pace Comparison tests exercise the 12.1 multi-label display and the 12.2 single-label display. They cover full-range percentages, abbreviated HP differences, combined output, missing maximum HP, per-unit targets, colors and the town preview. The simulator models step color curves, linear two-point curves on the 0–1 interval and numeric formatter rules with a single divisor. Verify signed thresholds, rounding and rendering on the target client as well.
 
 ## Replay a recording
 

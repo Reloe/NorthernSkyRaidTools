@@ -2,6 +2,11 @@ local _, NSI = ... -- Internal namespace
 
 local encID = 3470
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 697143750 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1306666, sound = "Targeted"}, -- Hungering Pyre
     {spellID = 1294933, sound = "Clear"}, -- Slithering Flame

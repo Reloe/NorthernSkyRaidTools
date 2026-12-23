@@ -3,6 +3,11 @@ if NSI.CurrentMidnightSeason ~= 3 then return end
 
 local encID = 3543
 
+NSI.PaceComparisonDefaults[encID] = {
+    maxHealth = { boss1 = 1835372400 },
+    thresholds = {},
+}
+
 NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1307527, sound = "Taunt", unit = "cotank"}, -- Umbral Formation
     {spellID = 1307527, sound = "Pillar"}, -- Umbral Formation
