@@ -513,7 +513,9 @@ function NSUI:Init()
     coroutine.yield()
     NSUI.auraglows_frame = BuildAuraGlowsUI(auraglows_tab)
     coroutine.yield()
-    NSUI.pacecomparison_frame = BuildPaceComparisonEditorUI(pacecomparison_tab)
+    if not isForever then
+        NSUI.pacecomparison_frame = BuildPaceComparisonEditorUI(pacecomparison_tab)
+    end
     if QoL_options1_table then
         BuildMenu(QoL_tab, QoL_options1_table, QoL_callback)
         coroutine.yield()

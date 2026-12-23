@@ -175,6 +175,18 @@ return function(test)
         end
     end)
 
+    test("Boss reset handles hidden spell IDs and mixed aura additions and removals", function()
+        local s, stats, n = raid()
+        s.env.NSRT.QoL.ResetBossDisplay = true
+        local secret = s.env.secretwrap(57724)
+        n:QoLEvents("UNIT_AURA", "player", {addedAuras={{spellId=secret}}})
+        assert(not n.QoLTextDisplays.ResetBoss)
+        n:QoLEvents("UNIT_AURA", "player", {addedAuras={{spellId=57724}}})
+        assert(n.QoLTextDisplays.ResetBoss)
+        n:QoLEvents("UNIT_AURA", "player", {addedAuras={{spellId=42}},removedAuraInstanceIDs={1}})
+        assert(not n.QoLTextDisplays.ResetBoss)
+    end)
+
     test("QoL announces each placement once and Wrapped counts only personal Mythic placements", function()
         local s, db, n = raid()
         n:QoLOnZoneSwap()

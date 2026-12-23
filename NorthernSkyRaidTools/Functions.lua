@@ -67,9 +67,11 @@ function NSI:Restricted()
     return C_Secrets.ShouldAurasBeSecret()
 end
 
+local interfaceVersion = select(4, GetBuildInfo())
+local IsForever = interfaceVersion > 16000 and interfaceVersion < 20000
+
 function NSI:IsForever()
-    local interfaceVersion = select(4, GetBuildInfo())
-    return interfaceVersion > 16000 and interfaceVersion < 20000
+    return IsForever
 end
 
 function NSI:GetPrimaryPhase(phase)
@@ -226,7 +228,6 @@ function NSI:GetNote() -- simply for note comparison now
     return _G.VMRT.Note.Text1 or ""
 end
 
-local IsForever = NSI:IsForever()
 local RaidDifficulties = IsForever and {243, 256, 242, 255, 9, 186} or {14, 15, 16}
 local RetailEncounterDifficulties = {14, 15, 16, 220}
 local TimelineDifficulties = IsForever and RaidDifficulties or {8, 14, 15, 16}
@@ -387,7 +388,7 @@ end
 function NSI:UnitAura(unit, spell) -- simplify aura checking for myself
     if self:Restricted() then return "" end
     if unit and UnitExists(unit) and spell then
-        if type(spell) == "string" or not C_UnitAuras.GetUnitAuraBySpellID then
+        if type(spell) == "string" then
             local spelltable = C_Spell.GetSpellInfo(spell)
             return spelltable and C_UnitAuras.GetAuraDataBySpellName(unit, spelltable.name)
         elseif type(spell) == "number" then

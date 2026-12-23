@@ -65,13 +65,13 @@ local ConsumableSpeech = {
 local LastConsumableSpeech = {}
 
 local LustDebuffs = {
-    57723, -- Exhaustion
-    57724, -- Sated
-    80354, -- Time Warp
-    264689, -- Fatigued
-    390435, -- Exhaustion
-    95809, -- Insanity
-    160455, -- Fatigued
+    [57723] = true, -- Exhaustion
+    [57724] = true, -- Sated
+    [80354] = true, -- Time Warp
+    [264689] = true, -- Fatigued
+    [390435] = true, -- Exhaustion
+    [95809] = true, -- Insanity
+    [160455] = true, -- Fatigued
 }
 
 function NSI:QoLEvents(e, ...)
@@ -125,26 +125,17 @@ function NSI:QoLEvents(e, ...)
         if self:Restricted() then return end -- shouldn't happen because we unregister but just a safety check
         local unit, updateInfo = ...
         if NSRT.QoL.ResetBossDisplay and unit == "player" then
-            if updateInfo.isFullUpdate then
-                local debuff = self:HasLustDebuff()
-                if debuff then
-                    self.QoLTextDisplays.ResetBoss = {SettingsName = "ResetBossDisplay", text = TextDisplays.ResetBoss}
-                else
-                    self.QoLTextDisplays.ResetBoss = nil
-                end
-                self:UpdateQoLTextDisplay()
-            elseif updateInfo.addedAuras then
+            if not updateInfo.isFullUpdate and updateInfo.addedAuras then
                 for _, auraData in ipairs(updateInfo.addedAuras) do
-                    for _, spellID in ipairs(LustDebuffs) do
-                        -- idk how this can ever be secret because I'm checking that at the very start but it can
-                        if (not issecretvalue(auraData.spellId)) and auraData.spellId == spellID then
-                            self.QoLTextDisplays.ResetBoss = {SettingsName = "ResetBossDisplay", text = TextDisplays.ResetBoss}
-                            self:UpdateQoLTextDisplay()
-                            return
-                        end
+                    local spellID = auraData.spellId
+                    if not issecretvalue(spellID) and LustDebuffs[spellID] then
+                        self.QoLTextDisplays.ResetBoss = {SettingsName = "ResetBossDisplay", text = TextDisplays.ResetBoss}
+                        self:UpdateQoLTextDisplay()
+                        return
                     end
                 end
-            elseif updateInfo.removedAuraInstanceIDs and self.QoLTextDisplays.ResetBoss then
+            end
+            if updateInfo.isFullUpdate or (updateInfo.removedAuraInstanceIDs and self.QoLTextDisplays.ResetBoss) then
                 if self:HasLustDebuff() then
                     self.QoLTextDisplays.ResetBoss = {SettingsName = "ResetBossDisplay", text = TextDisplays.ResetBoss}
                 else
@@ -255,7 +246,7 @@ end
 function NSI:HasLustDebuff()
     if self:Restricted() then return false end
     if not self:DifficultyCheck({14, 15, 16}) then return false end
-    for _, spellID in ipairs(LustDebuffs) do
+    for spellID in pairs(LustDebuffs) do
         local debuff = self:UnitAura("player", spellID)
         if (not issecretvalue(debuff)) and debuff then
             return true

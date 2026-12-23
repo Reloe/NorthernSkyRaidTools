@@ -290,19 +290,6 @@ local function UpdatePaceComparisonDelta(line, unit, sample, isPreview, maxHealt
     end
 end
 
-local function CreatePaceComparisonSample(unit, expected)
-    local sample = {
-        expected = tonumber(expected) or 100,
-    }
-
-    if not UnitExists(unit) then
-        local current = unit == "boss1" and 78.5 or 66.0
-        sample.previewCurrent = current
-    end
-
-    return sample
-end
-
 local function ApplyPaceComparisonLineStyle(line, fontPath, fontSize, fontFlags)
     line.Label:SetFont(fontPath, fontSize, fontFlags)
     line.Label:SetTextColor(1, 1, 1, 1)
@@ -358,51 +345,48 @@ function NSI:RefreshPaceComparisonDisplay()
     local display = NSRT.PaceComparison.Display
     local fontSize = display.FontSize
     local lineSpacing = display.LineSpacing
-    local units = {}
-    for unit in pairs(state.samples) do
-        units[#units + 1] = unit
+    local shown = 0
+    for _, unit in ipairs(state.units) do
+        if self.PaceComparisonPreview or UnitExists(unit) then
+            shown = shown + 1
+            state.visibleUnits[shown] = unit
+        end
     end
-    table.sort(units)
-    local showUnitLabels = #units > 1
+    local showUnitLabels = shown > 1
     local width = showUnitLabels and 240 or 180
     if display.Mode == "Both" then
         width = math.max(width, fontSize * (showUnitLabels and 15 or 11) + 24)
     end
-    local shown = 0
-
-    for _, unit in ipairs(units) do
-        if UnitExists(unit) or self.PaceComparisonPreview then
-            shown = shown + 1
-            local line = self:AcquirePaceComparisonLine(shown)
+    local lineHeight = fontSize + lineSpacing
+    local layoutChanged = frame.lineCount ~= shown or frame.lineWidth ~= width or frame.lineHeight ~= lineHeight
+    for index = 1, shown do
+        local unit = state.visibleUnits[index]
+        local line = frame.lines[index] or self:AcquirePaceComparisonLine(index)
+        if layoutChanged then
             line:ClearAllPoints()
-            line:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -((shown - 1) * (fontSize + lineSpacing)))
+            line:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -((index - 1) * lineHeight))
             line:SetWidth(width)
-
-            local sample = state.samples[unit]
-            line.Label:SetText(showUnitLabels and (unit .. ":") or "")
-            line.Label:Show()
-            UpdatePaceComparisonDelta(line, unit, sample, self.PaceComparisonPreview,
-                state.maxHealth and state.maxHealth[unit], display.Mode)
             line:Show()
         end
+        if layoutChanged or line.unit ~= unit then
+            line.unit = unit
+            line.Label:SetText(showUnitLabels and (unit .. ":") or "")
+        end
+        UpdatePaceComparisonDelta(line, unit, state.samples[unit], self.PaceComparisonPreview,
+            state.maxHealth and state.maxHealth[unit], display.Mode)
     end
 
-    for i = shown + 1, #frame.lines do
-        frame.lines[i]:Hide()
+    if layoutChanged then
+        frame.lineCount, frame.lineWidth, frame.lineHeight = shown, width, lineHeight
+        for i = shown + 1, #frame.lines do
+            frame.lines[i]:Hide()
+        end
+        frame:SetSize(width, math.max(30, shown * lineHeight))
     end
-
-    frame:SetSize(width, math.max(30, shown * (fontSize + lineSpacing)))
     frame:SetShown(shown > 0 or self.PaceComparisonPreview)
 end
 
 function NSI:CancelPaceComparisonTimers()
-    if self.PaceComparisonTimers then
-        for _, timer in ipairs(self.PaceComparisonTimers) do
-            timer:Cancel()
-        end
-    end
-    self.PaceComparisonTimers = {}
-
     if self.PaceComparisonTicker then
         self.PaceComparisonTicker:Cancel()
         self.PaceComparisonTicker = nil
@@ -410,51 +394,48 @@ function NSI:CancelPaceComparisonTimers()
 end
 
 function NSI:SchedulePaceComparisonPhase(phase, encID)
-    if not self.PaceComparisonActive or not self.PaceComparisonState then
+    if self.PaceComparisonPreview or not self.PaceComparisonActive or not self.PaceComparisonState then
         return
     end
     self:CancelPaceComparisonTimers()
     local state = self.PaceComparisonState
     phase = tonumber(phase) or 1
     local defaults = self.PaceComparisonDefaults[encID]
-    if defaults and not self.PaceComparisonPreview then
+    if defaults then
         state.maxHealth = (defaults.maxHealthByPhase and defaults.maxHealthByPhase[phase]) or defaults.maxHealth
     end
-    state.phaseThresholds = {}
-    state.phaseThresholdIndexes = {}
+    state.samples = {}
+    state.units = {}
 
-    -- Index the active phase once. The refresh ticker only needs to advance
-    -- each unit's cursor instead of rebuilding previous/next tables every tick.
     for _, entry in ipairs(state.thresholds) do
-        if (tonumber(entry.phase) or 1) == phase then
-            local unit = entry.unit or "boss1"
-            local thresholds = state.phaseThresholds[unit]
-            if not thresholds then
-                thresholds = {}
-                state.phaseThresholds[unit] = thresholds
+        if entry.phase == phase then
+            local unit = entry.unit
+            local sample = state.samples[unit]
+            if not sample then
+                sample = {thresholds = {}, index = 0}
+                state.samples[unit] = sample
+                state.units[#state.units + 1] = unit
             end
-            thresholds[#thresholds + 1] = entry
+            sample.thresholds[#sample.thresholds + 1] = entry
         end
     end
-
-    state.samples = state.samples or {}
-    state.sampleCache = state.sampleCache or {}
+    if #state.units == 0 then
+        self.PaceComparisonFrame:Hide()
+        return
+    end
+    table.sort(state.units)
 
     local function RefreshPhaseSamples()
         if self.PaceComparisonState ~= state then return end
         local now = GetTime()
         local phaseStart = self.PhaseSwapTime or now
         local elapsed = now - phaseStart
-        for unit in pairs(state.samples) do
-            state.samples[unit] = nil
-        end
-
-        for unit, thresholds in pairs(state.phaseThresholds) do
-            local index = state.phaseThresholdIndexes[unit] or 0
-            while index < #thresholds and (tonumber(thresholds[index + 1].time) or 0) <= elapsed do
+        for _, sample in pairs(state.samples) do
+            local thresholds, index = sample.thresholds, sample.index
+            while index < #thresholds and thresholds[index + 1].time <= elapsed do
                 index = index + 1
             end
-            state.phaseThresholdIndexes[unit] = index
+            sample.index = index
 
             local previous = thresholds[index]
             local nextThreshold = thresholds[index + 1]
@@ -464,21 +445,10 @@ function NSI:SchedulePaceComparisonPhase(phase, encID)
                 expected = previous.expected + ((nextThreshold.expected - previous.expected) * progress)
             elseif previous then
                 expected = previous.expected
-            elseif nextThreshold then
+            else
                 expected = nextThreshold.expected
             end
-
-            if expected and (UnitExists(unit) or self.PaceComparisonPreview) then
-                expected = math.max(0, math.min(expected, 100))
-                local sample = state.sampleCache[unit]
-                if sample then
-                    sample.expected = expected
-                else
-                    sample = CreatePaceComparisonSample(unit, expected)
-                    state.sampleCache[unit] = sample
-                end
-                state.samples[unit] = sample
-            end
+            sample.expected = math.max(0, math.min(expected, 100))
         end
 
         self:RefreshPaceComparisonDisplay()
@@ -514,7 +484,7 @@ function NSI:StartPaceComparison(encID, diff)
     self.PaceComparisonState = {
         encID = encID,
         thresholds = thresholds,
-        samples = {},
+        visibleUnits = {},
     }
     self:RefreshPaceComparisonColorCache()
 
@@ -551,13 +521,11 @@ function NSI:PreviewPaceComparison()
         self.PaceComparisonState = {
             encID = NSRT.PaceComparison.SelectedBoss or 0,
             maxHealth = {boss1 = 200000000, boss2 = 50000000},
-            thresholds = {
-                { phase = 1, time = 0, unit = "boss1", expected = 80 },
-                { phase = 1, time = 0, unit = "boss2", expected = 65 },
-            },
+            units = {"boss1", "boss2"},
+            visibleUnits = {},
             samples = {
-                boss1 = CreatePaceComparisonSample("boss1", 80),
-                boss2 = CreatePaceComparisonSample("boss2", 65),
+                boss1 = {expected = 80, previewCurrent = not UnitExists("boss1") and 78.5},
+                boss2 = {expected = 65, previewCurrent = not UnitExists("boss2") and 66},
             },
         }
         self:UpdatePaceComparisonFrameStyle()
