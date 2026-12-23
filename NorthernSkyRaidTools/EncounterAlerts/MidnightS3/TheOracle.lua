@@ -15,6 +15,7 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
 
 local ConsumeShatteredMindGlowKey = "TheOracleConsumeShatteredMind"
 local DevourSoulGlowKey = "TheOracleDevourSoul"
+local DevourSoulPhaseTwoTimes = {50.0, 120.0, 190.0}
 local UmbralCollapseFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}}
 local PhaseTransitions = {
     [1] = {nextPhase = 1.5, durations = {64, 18, 5, 13}},
@@ -35,7 +36,7 @@ NSI:RegisterBuiltinAuraGlow(ConsumeShatteredMindGlowKey, {
 
 NSI:RegisterBuiltinAuraGlow(DevourSoulGlowKey, {
     name = NSI:Loc("The Oracle: Devour Soul"),
-    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."),
+    triggerDescription = NSI:Loc("Glows on boss debuffs with a maximum total duration of 20 seconds. Active in Phase 1 and during Devour Soul in Phase 2."),
     encounterID = encID,
     difficulties = {[15] = true, [16] = true},
     group = "Season 3",
@@ -121,8 +122,8 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "DevourSoul", name = "Devour Soul", text = "Interrupt Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1317648,
         phaseTimers = {
-            [15] = {[1] = {28.0, 88.0}, [2] = {50.0, 120.0}},
-            [16] = {[1] = {16.0, 66.0}, [2] = {50.0, 120.0}},
+            [15] = {[1] = {28.0, 88.0}, [2] = CopyTable(DevourSoulPhaseTwoTimes)},
+            [16] = {[1] = {16.0, 66.0}, [2] = CopyTable(DevourSoulPhaseTwoTimes)},
         },
     })
 
@@ -342,6 +343,18 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
             self.Phase = 2
             self.PhaseSwapTime = GetTime()
             self:StartReminders(self.Phase)
+            if not self:DifficultyCheck({15, 16}) then return end
+
+            -- StartReminders replaces the phase timer list, including on a pull with no alerts.
+            for index, impact in ipairs(DevourSoulPhaseTwoTimes) do
+                local start = impact - 5
+                table.insert(self.ReminderTimer, C_Timer.NewTimer(start, function()
+                    self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, true)
+                end))
+                table.insert(self.ReminderTimer, C_Timer.NewTimer(start + 30, function()
+                    self:SetBuiltinAuraGlowActive(DevourSoulGlowKey, false)
+                end))
+            end
         end)
         self:EncounterRegister("OracleCosmicRelease", "UNIT_SPELLCAST_START", true, "boss1")
     end

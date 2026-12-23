@@ -13,7 +13,7 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
 
 local MatrixTime = 13.0
 local ForgeOrderWarningTime = 111
-local ForgeOrderDuration = 35
+local ForgeOrderDuration = 45
 local WeaponTimes = {20.0, 50.0, 78.0}
 local AlignmentBladeFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 11, DispelTypes = {Magic = "Enabled"}}
 
@@ -48,20 +48,20 @@ NSI:RegisterBuiltinAuraTracking("ForgewatcherDispel", {
 NSI.EncounterPreviewTimings[encID] = function(difficultyID)
     if difficultyID == 15 then
         return {
-            phases = {[1.5] = 112.81, [2] = 147.83, [2.5] = 260.34, [3] = 295.35, [3.5] = 408},
+            phases = {[1.5] = 112.81, [2] = 157.83, [2.5] = 270.34, [3] = 315.35, [3.5] = 428},
             alerts = {
-                MatrixTargeted = {17.8, 165.63, 313.15},
-                ArrowsTargeted = {177.83, 207.83, 235.83},
-                StaffTargeted = {327.15, 357.15, 385.15},
+                MatrixTargeted = {17.8, 175.63, 333.15},
+                ArrowsTargeted = {187.83, 217.83, 245.83},
+                StaffTargeted = {347.15, 377.15, 405.15},
             },
         }
     elseif difficultyID == 16 then
         return {
-            phases = {[1.5] = 122.76, [2] = 157.78, [2.5] = 280.54, [3] = 315.56, [3.5] = 438.22},
+            phases = {[1.5] = 122.76, [2] = 167.78, [2.5] = 290.54, [3] = 335.56, [3.5] = 458.22},
             alerts = {
-                MatrixTargeted = {17.8, 147.56, 175.58, 305.34, 333.36, 463.02},
-                ArrowsTargeted = {187.78, 217.78, 245.78},
-                StaffTargeted = {347.36, 377.36, 405.36},
+                MatrixTargeted = {17.8, 147.56, 185.58, 315.34, 353.36, 483.02},
+                ArrowsTargeted = {197.78, 227.78, 255.78},
+                StaffTargeted = {367.36, 397.36, 425.36},
             },
         }
     end
@@ -163,6 +163,7 @@ NSI.InitializeAlerts[encID] = function(self)
     })
 
     self:AddEncounterAlert({group = "Forgewatcher Eccutus", internalID = "DmgAmpTimer", name = "Protocol: Forge Order duration", text = "Dmg amp", DisplayType = "Bar", encID = encID, TTS = false, dur = ForgeOrderDuration, spellID = 1321646,
+        Version = {versionNumber = 1, [1] = {dur = ForgeOrderDuration}},
         phaseTimers = {
             [15] = {[1.5] = {ForgeOrderDuration}, [2.5] = {ForgeOrderDuration}, [3.5] = {27}},
             [16] = {[1.5] = {ForgeOrderDuration}, [2.5] = {ForgeOrderDuration}, [3.5] = {ForgeOrderDuration}},

@@ -19,17 +19,6 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
 local TransitionPuzzleTime = 211
 local MythicPhaseTwoDurations = {[30.5] = true, [16] = true, [22] = true}
 
-NSI:RegisterBuiltinAuraGlow("ArchaedasTitanicBarrage", {
-    name = NSI:Loc("Archaedas: Titanic Barrage"),
-    triggerDescription = NSI:Loc("Glows on Magic debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."),
-    encounterID = encID,
-    difficulties = {[15] = true, [16] = true},
-    group = "Season 3",
-    menuIcon = 1319739,
-    color = {0.10, 0.74, 0.61, 1},
-    candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 20, DispelTypes = {Magic = "Enabled"}},
-})
-
 NSI:RegisterBuiltinAuraGlow("ArchaedasDirectiveEradicate", {
     name = NSI:Loc("Archaedas: Directive: Eradicate"),
     triggerDescription = NSI:Loc("Glows on crowd control debuffs with a maximum total duration of 6 seconds. Only active in Phase 2."),
@@ -132,7 +121,8 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
-    self:AddEncounterAlert({group = phaseOneGroup, internalID = "TransitionPuzzle", name = "Transition Puzzle", text = "Transition Puzzle", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1335607,
+    self:AddEncounterAlert({group = phaseOneGroup, internalID = "TransitionPuzzle", name = "Eclipsed Lattice", text = "Transition Puzzle", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1336589,
+        Version = {versionNumber = 1, [1] = {spellID = 1336589}},
         phaseTimers = {
             [16] = {[1] = {TransitionPuzzleTime}},
         },
@@ -378,7 +368,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
 
         self:EncounterFunction("ArchaedasCustodianWaves", function(frame, event, unit)
             local now = GetTime()
-            -- The Warder can remain active after Dark Tethers lands.
+            -- The Warder can remain active after Eclipsed Lattice lands.
             if now - self.PhaseSwapTime < TransitionPuzzleTime or UnitExists("boss2") or not UnitCanAttack("player", unit) then return end
             frame:UnregisterEvent(event)
 
@@ -434,7 +424,6 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
     self:StopArchaedasWarderEnergy()
     self.PhaseSwapTime = events.startTime
     self.ArchaedasPhaseEvents = nil
-    self:SetBuiltinAuraGlowActive("ArchaedasTitanicBarrage", false)
     self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", true)
     self:UpdateAuraTrackingEncounterVisibility()
     self:StartReminders(self.Phase)

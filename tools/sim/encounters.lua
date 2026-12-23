@@ -45,6 +45,19 @@ return function(test, new)
                     assert(n.PhaseSwapTime == release)
                     sim:advance(release + 21)
                     checkAlerts(sim, "DesolationBeam", difficulty == 15 and {{release + 7.6, 8}} or {})
+                    local lastGlow = #sim.glows
+                    sim:advance(release + 216)
+                    local offsets = {45, 75, 115, 145, 185, 215}
+                    local changes = 0
+                    for row = lastGlow + 1, #sim.glows do
+                        local glow = sim.glows[row]
+                        if glow.key == "TheOracleDevourSoul" then
+                            changes = changes + 1
+                            assert(glow.active == (changes % 2 == 1))
+                            assert(math.abs(glow.time - release - offsets[changes]) < 0.001)
+                        end
+                    end
+                    assert(changes == #offsets)
                 end
                 sim:stop(false)
                 assert(not n.EncounterFrames.OracleCosmicRelease:IsEventRegistered("UNIT_SPELLCAST_START"))

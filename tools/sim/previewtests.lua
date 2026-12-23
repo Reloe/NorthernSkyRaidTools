@@ -11,7 +11,7 @@ local function PreviewWorld(new, options)
 end
 
 return function(test, new)
-    test("Oracle preview enters P2 at Cosmic Release without moving the first beam", function()
+    test("Oracle preview anchors the first beam and all three Interrupt Adds warnings to Cosmic Release", function()
         for difficulty, release in pairs({[15] = 234.65, [16] = 248}) do
             for index, speed in ipairs({1, 8}) do
                 local s, n = PreviewWorld(new, {encounter = 3544, difficulty = difficulty})
@@ -23,6 +23,18 @@ return function(test, new)
                 s:advance((release + 8) / speed)
                 local beam = s.alerts[#s.alerts]
                 assert(beam.id == "DesolationBeam" and math.abs(beam.time * speed - release - 7.6) < 0.001)
+                s:advance((release + 191) / speed)
+                local waves = 0
+                for row, alert in ipairs(s.alerts) do
+                    if alert.id == "DevourSoul" and alert.time * speed > release then
+                        local impact = release + 50 + waves * 70
+                        assert(alert.text == "Interrupt Adds" and not alert.tts)
+                        assert(math.abs(alert.time * speed - impact + 8) < 0.001)
+                        assert(math.abs(alert.hide * speed - impact) < 0.001)
+                        waves = waves + 1
+                    end
+                end
+                assert(waves == 3)
                 n:StopEncounterPreview()
             end
         end
@@ -416,22 +428,48 @@ return function(test, new)
         end
     end)
 
-    test("Archaedas preview uses former end times for Bait without a separate Bait End default", function()
+    test("Forge Order preview keeps the full damage window except for the final Heroic bar", function()
+        for difficulty = 15, 16 do
+            local s, n = PreviewWorld(new, {encounter = 3542, difficulty = difficulty})
+            local starts = difficulty == 15 and {112.81, 270.34, 428} or {122.76, 290.54, 458.22}
+            assert(n:StartEncounterPreview(3542, difficulty, 8))
+            s:advance(510 / 8)
+            local count = 0
+            for row, alert in ipairs(s.alerts) do
+                if alert.id == "DmgAmpTimer" then
+                    count = count + 1
+                    local duration = difficulty == 15 and count == 3 and 27 or 45
+                    assert(alert.kind == "Bar" and math.abs(alert.time * 8 - starts[count]) < 0.001)
+                    assert(math.abs((alert.hide - alert.time) * 8 - duration) < 0.001)
+                end
+            end
+            assert(count == 3)
+            n:StopEncounterPreview()
+        end
+    end)
+
+    test("Archaedas preview uses the Bait end times and warns for Eclipsed Lattice on Mythic only", function()
         for difficulty = 15, 16 do
             local s, n = PreviewWorld(new, {encounter = 3546, difficulty = difficulty})
             local alerts = n:GetEncounterAlertsForDifficulty(3546, difficulty)
             assert(not alerts.DirectiveWhirlwindEnd)
+            if difficulty == 16 then assert(alerts.TransitionPuzzle.name == "Eclipsed Lattice") end
             assert(n:StartEncounterPreview(3546, difficulty, 8))
-            s:advance(200 / 8)
+            s:advance(212 / 8)
             local impacts = difficulty == 15 and {49.3, 97.6, 144.8, 193.2} or {49.3, 97.3, 144.8, 192.8}
             local count = 0
+            local puzzle = false
             for row, alert in ipairs(s.alerts) do
                 if alert.id == "DirectiveWhirlwindStart" then
                     count = count + 1
                     assert(alert.text == "Bait" and math.abs(alert.time * 8 + 6 - impacts[count]) < 0.001)
+                elseif alert.id == "TransitionPuzzle" then
+                    assert(not puzzle and alert.spell == 1336589 and alert.text == "Transition Puzzle" and not alert.tts)
+                    assert(alert.time * 8 == 205 and alert.hide * 8 == 211)
+                    puzzle = true
                 end
             end
-            assert(count == 4)
+            assert(count == 4 and puzzle == (difficulty == 16))
             n:StopEncounterPreview()
         end
     end)
