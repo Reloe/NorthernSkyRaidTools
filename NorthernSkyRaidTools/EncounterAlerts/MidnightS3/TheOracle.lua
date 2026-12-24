@@ -14,6 +14,7 @@ NSI:RegisterAuraSoundCategory("Raid", {key = encID, entries = {
     {spellID = 1317910, sound = "Targeted"}, -- Devour Soul
     {spellID = 1317648, sound = "Targeted"}, -- Devour Soul
     {spellID = 1317861, sound = "Targeted"}, -- Devour Soul
+    {spellID = 1317594, sound = "DropPool"}, -- Light's Hammer
     {spellID = 1335119, sound = "empty"}, -- Umbral Collapse
 }})
 
@@ -119,8 +120,8 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "Riftshred", name = "Riftshred", text = "Soaks", DisplayType = "Text", encID = encID, TTS = true, dur = 8, spellID = 1318075,
         phaseTimers = {
-            [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {28.0, 63.0, 98.0}},
-            [16] = {[1] = {7.0, 32.0, 57.0, 82.0}, [2] = {28.0, 63.0, 98.0}},
+            [15] = {[1] = {8.0, 38.0, 68.0, 98.0}, [2] = {28.0, 63.0, 98.0, 133.0, 168.0, 203.0}},
+            [16] = {[1] = {7.0, 32.0, 57.0, 82.0}, [2] = {28.0, 63.0, 98.0, 133.0, 168.0, 203.0}},
         },
     })
 
@@ -133,8 +134,8 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = "The Oracle", internalID = "RavenousShade", name = "Ravenous Shade", text = "Fixate Adds", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1326654,
         phaseTimers = {
-            [15] = {[1] = {48.0, 108.0}, [2] = {68.0}},
-            [16] = {[1] = {36.0, 86.0}, [2] = {68.0}},
+            [15] = {[1] = {48.0, 108.0}, [2] = {68.0, 138.0, 208.0}},
+            [16] = {[1] = {36.0, 86.0}, [2] = {68.0, 138.0, 208.0}},
         },
     })
 

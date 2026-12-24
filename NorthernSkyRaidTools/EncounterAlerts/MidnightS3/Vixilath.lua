@@ -45,6 +45,17 @@ NSI:RegisterBuiltinAuraGlow("VixilathFranticLeap", {
     candidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 2},
 })
 
+NSI:RegisterBuiltinAuraGlow("VixilathVoidSpit", {
+    name = NSI:Loc("Vixilath: Void Spit"),
+    triggerDescription = NSI:Loc("Glows on Magic debuffs."),
+    menuIcon = 1312261,
+    encounterID = encID,
+    difficulties = {[15] = true, [16] = true},
+    group = "Season 3",
+    color = {0.10, 0.74, 0.61, 1},
+    candidateFilters = {isFromPlayerOrPlayerPet = false, DispelTypes = {Magic = "Enabled"}},
+})
+
 local bossBuffedSettings = NSI:CreateAuraTrackingSettingsDefaults({
     Unit = "boss1", UnitType = "Enemy", SpellIDs = {1308611}, Limit = 1,
     CandidateFilters = {isFromPlayerOrPlayerPet = false},
@@ -86,7 +97,7 @@ local pillarSettings = NSI:CreateAuraTrackingSettingsDefaults({
     AuraFilters = {Harmful = "Enabled", CrowdControl = "Inverted"}, CandidateFilters = {isFromPlayerOrPlayerPet = false, MaxDuration = 6},
     Width = 200, Height = 200, Anchor = "CENTER", relativeTo = "CENTER", xOffset = 0, yOffset = 0,
     RingColor = {1, 0, 0, 1}, HideDurationText = false, HideStackText = true,
-    DurationColor = {1, 1, 1, 1},
+    DurationColor = {1, 1, 1, 1}, DurationFontSize = 24,
     DurationAnchorPoint = "CENTER", DurationXOffset = 0, DurationYOffset = 0,
 })
 pillarSettings.CustomTexts[1].Enabled = true
@@ -113,7 +124,7 @@ targetedSettings.CustomTexts[1].Enabled = true
 targetedSettings.CustomTexts[1].Text = NSI:Loc("Targeted") .. " -"
 NSI:RegisterBuiltinAuraTracking("VixilathTargeted", {
     name = NSI:Loc("Vixilath: Cosmic Collision (Targeted)"),
-    encounterID = encID, group = "Season 3", defaults = targetedSettings, centerDurationLabel = true,
+    encounterID = encID, group = "Season 3", defaults = targetedSettings,
 })
 
 local soakSettings = NSI:CreateAuraTrackingSettingsDefaults({

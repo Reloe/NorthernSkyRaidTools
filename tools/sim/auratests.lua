@@ -1,4 +1,42 @@
 return function(test, new)
+    test("Archaedas can show orb above Lightning before switching to P2 Cosmos without imported alerts", function()
+        for difficulty = 15, 16 do
+            local sim = new{encounter=3546, difficulty=difficulty, defaults=false}
+            local n = sim.nsi
+            sim.env.NSRT.AuraTrackingSettings = {UseBuiltinAuraTrackings=true}
+            local lightning = n:CreateBuiltinAuraTrackingSettings("ArchaedasDarkLightning")
+            local cosmos = n:CreateBuiltinAuraTrackingSettings("ArchaedasDarkenedCosmos")
+            local orb = n:CreateBuiltinAuraTrackingSettings("ArchaedasMainframeComponent")
+            assert(lightning.CandidateFilters.isBossAura == false and lightning.CandidateFilters.MaxDuration == 5)
+            assert(cosmos.CandidateFilters.isBossAura and cosmos.CandidateFilters.MaxDuration == 6)
+            assert(orb.CandidateFilters.isBossAura and not orb.CandidateFilters.MaxDuration)
+            assert(orb.CustomTexts[1].Enabled and not orb.AuraNameEnabled and orb.HideDurationText and orb.HideStackText)
+            assert(orb.yOffset - orb.Height/2 > lightning.yOffset + lightning.Height/2)
+            local function checkTrackings(spread, drop)
+                assert(n:EvaluateAuraTrackingLoad(lightning) == spread)
+                assert(n:EvaluateAuraTrackingLoad(orb) == (spread and difficulty == 16))
+                assert(n:EvaluateAuraTrackingLoad(cosmos) == drop)
+            end
+            sim:start()
+            checkTrackings(false, false)
+            sim:timeline(1, 210)
+            sim:advance(210)
+            sim:state(1, 3)
+            sim:advance(212)
+            checkTrackings(false, false)
+            sim:advance(216)
+            checkTrackings(true, false)
+            sim:advance(250)
+            local durations = difficulty == 15 and {32.5, 18, 24.5} or {30.5, 16, 22}
+            for index, duration in ipairs(durations) do sim:timeline(index+1, duration) end
+            checkTrackings(false, true)
+            sim:stop(false)
+            sim:start()
+            checkTrackings(false, false)
+            sim:stop(false)
+        end
+    end)
+
     test("Restricted aura snapshots preserve public fields, filters and expiry", function()
         local sim = new{encounter=3540, interface=120200}
         local env = sim.env

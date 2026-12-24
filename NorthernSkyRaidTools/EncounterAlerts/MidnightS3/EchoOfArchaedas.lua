@@ -58,6 +58,61 @@ NSI:RegisterBuiltinAuraTracking("ArchaedasStellarMight", {
     },
 })
 
+local function IsArchaedasTransitionActive(self)
+    return self.ArchaedasTransitionActive == true
+end
+
+local circles = {
+    {
+        key = "ArchaedasDarkenedCosmos", name = NSI:Loc("Archaedas: Darkened Cosmos"),
+        spellID = 1330866, text = NSI:Loc("Drop Star"), ringColor = {1, 0, 0, 1},
+        filters = {isFromPlayerOrPlayerPet = false, isBossAura = true, MaxDuration = 6},
+        isActive = function(self) return self.Phase == 2 end,
+    },
+    {
+        key = "ArchaedasDarkLightning", name = NSI:Loc("Archaedas: Dark Lightning"),
+        spellID = 1325254, text = NSI:Loc("Spread"),
+        filters = {isFromPlayerOrPlayerPet = false, isBossAura = false, MaxDuration = 5, DispelTypes = {Magic = "Inverted"}},
+        isActive = IsArchaedasTransitionActive,
+    },
+}
+for index, circle in ipairs(circles) do
+    NSI:RegisterBuiltinAuraTracking(circle.key, {
+        name = circle.name, encounterID = encID, group = "Season 3",
+        isActive = circle.isActive, previewSpellIDs = {circle.spellID},
+        defaults = {
+            DisplayType = "Circle", Unit = "player", Limit = 1,
+            TrackingMode = "Filters", PreviewSpellID = circle.spellID,
+            AuraFilters = {Harmful = "Enabled"}, CandidateFilters = circle.filters,
+            CircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_5px.png]],
+            ShowBackgroundRing = true, RingColor = circle.ringColor, Width = 200, Height = 200, xOffset = 0, yOffset = 0,
+            HideStackText = true, HideTooltip = true, DurationFontSize = 24, DurationColor = {1, 1, 1, 1},
+            CustomTexts = {
+                {Enabled = true, Text = circle.text, FontSize = 24, Color = {1, 1, 1, 1}, Anchor = "CENTER", relativeTo = "CENTER", XOffset = 0, YOffset = 18},
+            },
+            loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[15] = true, [16] = true}},
+        },
+    })
+end
+
+NSI:RegisterBuiltinAuraTracking("ArchaedasMainframeComponent", {
+    name = NSI:Loc("Archaedas: Mainframe Component"),
+    encounterID = encID, group = "Season 3",
+    isActive = IsArchaedasTransitionActive, previewSpellIDs = {1324619},
+    defaults = {
+        DisplayType = "Text", Unit = "player", Limit = 1,
+        TrackingMode = "Filters", PreviewSpellID = 1324619,
+        AuraFilters = {Harmful = "Enabled"},
+        CandidateFilters = {isFromPlayerOrPlayerPet = false, isBossAura = true},
+        AuraNameEnabled = false, HideTooltip = true,
+        Width = 400, Height = 70, xOffset = 0, yOffset = 350,
+        CustomTexts = {
+            {Enabled = true, Text = NSI:Loc("Carrying Orb"), FontSize = 44, Color = {0, 1, 0, 1}, Anchor = "CENTER", relativeTo = "CENTER", XOffset = 0, YOffset = 0},
+        },
+        loadConditions = {Roles = {}, Classes = {}, SpecIDs = {}, Names = {}, Difficulties = {[16] = true}},
+    },
+})
+
 NSI.EncounterPreviewTimings[encID] = function(difficultyID)
     if difficultyID == 15 then
         return {
@@ -141,7 +196,7 @@ NSI.InitializeAlerts[encID] = function(self)
             func = [[return function() local threat = UnitThreatSituation("player", "boss1") return threat and threat >= 2 end]],
         },
         phaseTimers = {
-            [15] = {[1] = {33.7, 59.4, 90.7, 122.4, 153.7, 185.4, 200.8}},
+            [15] = {[1] = {27.7, 59.4, 90.7, 122.4, 153.7, 185.4, 200.8}},
             [16] = {[1] = {27.7, 59.4, 90.7, 122.4, 153.7, 185.4, 200.8}},
         },
     })
@@ -172,7 +227,7 @@ NSI.InitializeAlerts[encID] = function(self)
 
     self:AddEncounterAlert({group = phaseOneGroup, internalID = "DarkLightning", name = "Dark Lightning", text = "Debuffs", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1325258,
         phaseTimers = {
-            [15] = {[1] = {216.0, 226.0, 236.0}},
+            [15] = {[1] = {216.0, 226.0, 236.0, 246.0}},
             [16] = {[1] = {216, 226, 236, 246, 256, 266, 276, 286, 296, 306, 316, 326, 336}},
         },
     })
@@ -329,6 +384,7 @@ end
 NSI.EncounterAlertStart[encID] = function(self, id)
     self.ArchaedasPhaseEvents = nil
     self.ArchaedasTransitionEventID = nil
+    self.ArchaedasTransitionActive = nil
     self:SetBuiltinAuraGlowActive("ArchaedasDirectiveEradicate", false)
     id = id or self:DifficultyCheck({15, 16})
     self.ArchaedasMythic = id == 16
@@ -339,6 +395,7 @@ end
 NSI.EncounterAlertStop[encID] = function(self)
     self.ArchaedasPhaseEvents = nil
     self.ArchaedasTransitionEventID = nil
+    self.ArchaedasTransitionActive = nil
     self.ArchaedasMythic = nil
     local waveFrame = self.EncounterFrames and self.EncounterFrames.ArchaedasCustodianWaves
     if waveFrame then waveFrame:UnregisterEvent("NAME_PLATE_UNIT_ADDED") end
@@ -351,6 +408,12 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
     if event == "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED" then
         if not self.ArchaedasTransitionEventID or eventID ~= self.ArchaedasTransitionEventID or state ~= Enum.EncounterTimelineEventState.Canceled then return end
         self.ArchaedasTransitionEventID = nil
+        -- Let the last short Bulwark debuffs expire before the first Lightning wave at 216s.
+        table.insert(self.ReminderTimer, C_Timer.NewTimer(4, function()
+            self.ArchaedasTransitionActive = true
+            self:UpdateAuraTrackingEncounterVisibility()
+        end))
+        if not self.ArchaedasMythic then return end
         local alerts = self:GetEncounterAlertsForDifficulty(encID, 16)
         if not alerts or not alerts.CorruptedCustodian or not alerts.CorruptedCustodian.enabled then return end
 
@@ -387,7 +450,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
     local duration = info.duration
     local now = GetTime()
     if now < self.PhaseSwapTime + 10 then
-        if isMythic and duration == 210 then
+        if duration == 210 then
             self.ArchaedasTransitionEventID = info.id
         end
         return
@@ -407,6 +470,7 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
     if events.count < 3 or (not isMythic and not events.durationMatched) then return end
 
     self.Phase = 2
+    self.ArchaedasTransitionActive = nil
     local waveFrame = self.EncounterFrames and self.EncounterFrames.ArchaedasCustodianWaves
     if waveFrame then waveFrame:UnregisterEvent("NAME_PLATE_UNIT_ADDED") end
     self:StopArchaedasWarderEnergy()

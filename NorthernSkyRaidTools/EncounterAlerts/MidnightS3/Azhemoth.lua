@@ -58,6 +58,7 @@ NSI:RegisterBuiltinAuraTracking("AzhemothRupturingSpikes", {
         yOffset = 0,
         HideStackText = true,
         RingColor = {1, 1, 1, 1},
+        DurationFontSize = 24,
         DurationColor = {1, 1, 1, 1},
         TrackingMode = "Filters",
         PreviewSpellID = 1310959,

@@ -2336,7 +2336,7 @@ function NSI:GetAuraTrackingNameAnchors(settings)
     return anchor, anchor
 end
 
-local function ConfigureAuraTrackingVisual(self, parent, regions, settings, width, height, spellLabel, definition)
+local function ConfigureAuraTrackingVisual(self, parent, regions, settings, width, height, spellLabel)
     local displayType = settings.DisplayType or "Icon"
     local showIcon = displayType == "Icon" or (displayType == "Bar" and settings.BarShowIcon ~= false)
     local iconWidth = showIcon and math.min(height, math.max(0, width - 1)) or 0
@@ -2420,9 +2420,9 @@ local function ConfigureAuraTrackingVisual(self, parent, regions, settings, widt
 
     local durationPrefix
     local primaryText = settings.CustomTexts and settings.CustomTexts[1]
-    if definition and definition.centerDurationLabel and not settings.HideDurationText
+    if displayType == "Circle" and not settings.HideDurationText
         and primaryText and primaryText.Enabled and primaryText.Text and primaryText.Text ~= "" then
-        durationPrefix = primaryText.Text .. " "
+        durationPrefix = primaryText.Text:gsub(" %-%s*$", "") .. " - "
     end
     for index = 1, 2 do
         local textSettings = settings.CustomTexts and settings.CustomTexts[index]
@@ -2548,7 +2548,7 @@ local function ConfigureAuraTrackingButton(self, state, button, width, height, s
         button:ClearDispelTypeText()
     end
 
-    local showIcon, useSwipe, durationPrefix = ConfigureAuraTrackingVisual(self, button, regions, settings, width, height, spellLabel, state.definition)
+    local showIcon, useSwipe, durationPrefix = ConfigureAuraTrackingVisual(self, button, regions, settings, width, height, spellLabel)
     if settings.HideStackText then
         button:ClearApplicationCount()
         if regions.count then
@@ -4285,6 +4285,11 @@ local function BuildAuraTrackingPreviewEntries(settings, key, fallbackTexture)
         or (definition and definition.previewSpellIDs)
         or (previewData and previewData.previewSpellIDs or GetAuraTrackingSpellIDs(settings, key))
     local limit = math.min(spellLabels and #spellIDs or GetAuraTrackingDisplayLimit(settings), 20)
+    local circleDuration
+    if settings.DisplayType == "Circle" then
+        local maxDuration = settings.TrackingMode == "Filters" and settings.CandidateFilters and settings.CandidateFilters.MaxDuration
+        circleDuration = type(maxDuration) == "number" and maxDuration > 0 and math.min(maxDuration, 20) or math.random(5, 20)
+    end
     if not spellLabels then
         spellIDs = CopyTable(spellIDs)
         for i = #spellIDs, 2, -1 do
@@ -4308,7 +4313,7 @@ local function BuildAuraTrackingPreviewEntries(settings, key, fallbackTexture)
         local spellLabel = spellLabels and spellLabels[spellID]
         entries[#entries + 1] = {
             index = i,
-            duration = math.random(10, 120),
+            duration = circleDuration or math.random(10, 120),
             texture = texture,
             name = spellLabel or (spellID and C_Spell.GetSpellName(spellID) or NSI:Loc("Aura Name")),
             spellLabel = spellLabel,
@@ -4449,8 +4454,7 @@ local function UpdateAuraTrackingPreviewFrame(self, frame, settings, key, entry,
     end
     frame.TextOverlay:SetFrameLevel(frame:GetFrameLevel() + 3)
     frame.visualRegions = frame.visualRegions or {icon = frame.Icon, textOverlay = frame.TextOverlay}
-    local definition = self.AuraTrackingBossBuiltins[settings.builtin]
-    local useSwipe, durationPrefix = select(2, ConfigureAuraTrackingVisual(self, frame, frame.visualRegions, settings, settings.Width, settings.Height, spellLabel, definition))
+    local useSwipe, durationPrefix = select(2, ConfigureAuraTrackingVisual(self, frame, frame.visualRegions, settings, settings.Width, settings.Height, spellLabel))
     frame.PreviewDurationPrefix = durationPrefix
     if settings.HideStackText then
         if frame.Stack then
