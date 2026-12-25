@@ -22,8 +22,12 @@ end
 local function BuildPreview(encID, difficultyID, speed)
     local alerts = NSI:GetEncounterAlertsForDifficulty(encID, difficultyID)
     if not alerts then return end
+    local loaded = {}
+    for key, alert in pairs(alerts) do
+        if type(alert) == "table" and MatchesLoad(alert, encID, difficultyID) then loaded[key] = alert end
+    end
     local getTimings = NSI.EncounterPreviewTimings and NSI.EncounterPreviewTimings[encID]
-    local estimates = getTimings and getTimings(difficultyID)
+    local estimates = getTimings and getTimings(difficultyID, loaded)
     local timeline = NSI:GetBossTimeline(encID, NSI.DifficultyNames[difficultyID])
     local phases, starts = {[1] = {}}, {[1] = 0}
     for phase in pairs(timeline and timeline.phases or {}) do
@@ -113,7 +117,7 @@ local function BuildPreview(encID, difficultyID, speed)
     end
 
     for key, alert in pairs(alerts) do
-        if type(alert) == "table" and MatchesLoad(alert, encID, difficultyID) then
+        if loaded[key] then
             alertKeys[alert] = key
             local duration = tonumber(alert.dur) or (alert.spellID and NSRT.ReminderSettings.SpellDuration or NSRT.ReminderSettings.TextDuration)
             local impacts = estimates and estimates.alerts[key]
