@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 local caps = {Scalar=2, Index=4, Format=8, Toggle=16, Color=32, Asset=64}
 local numeric = caps.Scalar | caps.Format
 local valid = {number=numeric | caps.Index | caps.Color | caps.Asset, string=caps.Format | caps.Asset, boolean=caps.Toggle}

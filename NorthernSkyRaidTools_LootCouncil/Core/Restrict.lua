@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Core/Restrict.lua - "may we send", "is this usable", keyed deferral
 --

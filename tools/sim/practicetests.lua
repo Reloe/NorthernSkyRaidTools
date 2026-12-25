@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 local function PracticeWorld(new, forever)
     local s = new{encounter=forever and 1084 or 3540, interface=forever and 16002 or nil, defaults=false, size=4, role="HEALER"}
     local env, n = s.env, s.nsi

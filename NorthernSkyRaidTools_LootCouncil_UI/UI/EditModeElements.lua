@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  UI/EditModeElements.lua - lets the layout editor move the loot council windows
 --  Registers only when the NSRT UI addon's EditMode exists. Positions are stored in the

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Core/Comms.lua - the only file that sends or receives the module's addon messages (C-2)
 --

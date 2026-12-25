@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 local recordings = {}
 local difficulties = {Normal=14, Heroic=15, Mythic=16}
 local states = {Active=0, Paused=1, Finished=2, Canceled=3}

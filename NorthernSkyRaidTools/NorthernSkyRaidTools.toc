@@ -4,6 +4,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo.blp
 ## Author: Reloe, Rav
+## X-License: All Rights Reserved
 ## DefaultState: Enable
 ## SavedVariables: NSRT, NSRTTimelineData, NSRTWrapped
 ## OptionalDeps: Grid2, ElvUI, Cell, DandersFrames, VuhDo, UnhaltedUnitFrames, MRT, Blizzard_CompactRaidFrames

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- Pure-logic specs for the Loot Council. Run from the repo root: lua tools/lc-tests/run.lua
 -- Lua 5.4 host: shims below stand in for the WoW globals the pure files touch at load time.
 unpack = unpack or table.unpack

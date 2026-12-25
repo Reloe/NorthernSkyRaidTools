@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Frames/LeadPrompt.lua - the one prompt a new raid leader sees (D-13)
 --  Uses the kit dialog (never StaticPopup). Built lazily on first show.

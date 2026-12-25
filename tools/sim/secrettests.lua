@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 local function rejects(capability, fn, ...)
     local ok, message = pcall(fn, ...)
     assert(not ok and message:find("requires "..capability, 1, true), message or "expected "..capability.." check")

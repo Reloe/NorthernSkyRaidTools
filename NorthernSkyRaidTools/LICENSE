@@ -1,6 +1,35 @@
-All Rights Reserved
+Northern Sky Raid Tools (NSRT)
+Copyright (c) 2026 Reloe. All Rights Reserved.
 
-Copyright (c) 2026 Reloe
+These terms cover the original NSRT addon, its modules and its development
+tools. Third-party libraries and other separately licensed material remain
+subject to their own licenses.
+
+Permitted use
+
+You may download, install and run NSRT for personal use in World of Warcraft.
+You may run the included development tools to test NSRT. Other addons may
+call NSRT's public API (NSAPI). You may independently implement similar
+features without copying NSRT code.
+
+Copying and redistribution
+
+Except as permitted above, you need prior written permission from the
+relevant copyright holder to do any of the following:
+
+- Copy or incorporate NSRT code, in whole or in part, into another project.
+- Adapt NSRT code for another project, including by translating, refactoring,
+  restructuring or renaming parts of the code.
+- Redistribute NSRT or any part of it, with or without modifications.
+
+These restrictions apply whether you work manually or use AI assistants,
+code generators or other automated tools. Public access to the source code
+and giving credit to the authors do not grant permission to reuse it.
+
+Nothing in these terms limits rights under applicable law or the hosting
+platform's terms.
+
+Disclaimer
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

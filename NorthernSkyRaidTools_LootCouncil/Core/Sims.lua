@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Core/Sims.lua - sim import (P-3): paste a per-player upgrade table, keep it with an age.
 --  Format, one player per line: Name-Realm: itemID=percent itemID=percent

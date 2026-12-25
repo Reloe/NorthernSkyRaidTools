@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 return function(test, new)
     test("Archaedas can show orb above Lightning before switching to P2 Cosmos without imported alerts", function()
         for difficulty = 15, 16 do

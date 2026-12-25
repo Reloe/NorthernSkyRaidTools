@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Core/Trade.lua - trade engine (T-1..T-8, port of bird per bird-loot-and-trade Appendix A)
 --

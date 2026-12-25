@@ -2,6 +2,7 @@
 ## Title: |cFF00FFFFNorthern Sky Raid Tools - Loot Council|r
 ## Notes: Loot council for raid groups. Turn it on or off in the AddOns list.
 ## Author: Reloe, Rav
+## X-License: All Rights Reserved
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo.blp
 ## Dependencies: NorthernSkyRaidTools

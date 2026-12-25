@@ -2,4 +2,6 @@
 .DS_Store
 .claude/
 AGENTS.md
+!/NorthernSkyRaidTools*/AGENTS.md
+!/tools/AGENTS.md
 /NSRTTestCombatTimer/

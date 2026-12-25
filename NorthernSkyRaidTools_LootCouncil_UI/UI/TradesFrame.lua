@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  UI/TradesFrame.lua - items you hold that still have to be traded (T-1, T-6)
 --  Rows come from LC.Trade.queue. Right click a row to remove it. Import accepts a bird-compatible trade

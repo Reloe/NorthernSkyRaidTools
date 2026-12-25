@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  UI/ResponseEditor.lua - edit the response buttons raiders see (V-4)
 --  The raid leader decides the labels, the order, and which buttons need a note. Edits are saved to the

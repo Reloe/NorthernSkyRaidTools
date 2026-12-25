@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- Smoke harness: loads the whole logic folder against a universal stub of the WoW API and drives the
 -- slash-command paths. It cannot prove the UI looks right, but it catches nil globals and call errors.
 unpack = unpack or table.unpack

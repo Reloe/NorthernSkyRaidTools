@@ -2,6 +2,8 @@ package-as: NorthernSkyRaidTools
 
 ignore:
     - LICENSE
+    - README.md
+    - CLAUDE.md
     - CHANGELOG.md
     - tools
 

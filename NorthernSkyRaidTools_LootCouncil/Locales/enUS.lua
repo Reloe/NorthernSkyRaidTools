@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Locales/enUS.lua - English is the key (NSI:Loc). Listed so translators and the locale
 --  check can find every string this module uses. Values equal keys.

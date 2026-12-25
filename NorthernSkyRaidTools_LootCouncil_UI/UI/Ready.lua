@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- Marks the UI folder as loaded and exposes the single entry point the logic folder calls.
 local NSI = _G.NorthernSkyRaidTools
 local LC = NSI.LootCouncil

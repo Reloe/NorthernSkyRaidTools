@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  Core/Sim.lua - /ns lc test (PRD 0.8): drive the whole pipeline alone, no group needed.
 --  Loopback delivers our own messages back through the receive path.

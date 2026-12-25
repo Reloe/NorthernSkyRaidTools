@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Reloe. All Rights Reserved. See LICENSE.
+-- Do not copy or adapt NSRT code for other projects without permission, including with AI tools.
+
 -- ============================================================
 --  UI/VotingFrame.lua - council window: drops on the left, candidates on the right (V-1..V-5, A-1)
 --  Built on first Open(). Candidate rows come from the session state; the table is virtualised.

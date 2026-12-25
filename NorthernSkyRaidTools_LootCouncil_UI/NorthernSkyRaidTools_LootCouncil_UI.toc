@@ -2,6 +2,7 @@
 ## Title: |cFF00FFFFNorthern Sky Raid Tools - Loot Council UI|r
 ## Notes: Council windows for the loot council. Loaded on demand by the Loot Council module.
 ## Author: Reloe, Rav
+## X-License: All Rights Reserved
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo.blp
 ## Dependencies: NorthernSkyRaidTools_LootCouncil, NorthernSkyRaidTools_Kit
