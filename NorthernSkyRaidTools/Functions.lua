@@ -337,13 +337,9 @@ function NSAPI:TTS(sound, voice) -- NSAPI:TTS("Bait Frontal")
 end
 
 function NSI:GetSubGroup(unit)
-    for i=1, 40 do
-        local name, _, subgroup = GetRaidRosterInfo(i)
-        if name and UnitIsUnit(name, unit) then
-            return subgroup
-        end
-    end
-    return 1 -- fallback to 1 if not in raid
+    local index = UnitInRaid(unit)
+    if issecretvalue(index) or not index then return 1 end
+    return select(3, GetRaidRosterInfo(index)) or 1
 end
 
 function NSI:SpecToName(specid)
@@ -449,7 +445,7 @@ local SharedAlertDataKeys = {
     loadConditions = true,
 }
 
-function NSI:SaveAlertData(alert, dataKey, newData, encID, diffID, internalID)
+function NSI:SaveAlertData(alert, dataKey, newData, encID, diffID, internalID, difficultyOnly)
     if not alert then return false end
     if not encID then
         for encounterID, encounterAlerts in pairs(NSRT.EncounterAlerts) do
@@ -468,7 +464,7 @@ function NSI:SaveAlertData(alert, dataKey, newData, encID, diffID, internalID)
     if not encID then return false end
 
     local changedAlerts = {[diffID] = {[internalID] = alert}}
-    if alert.internalID and SharedAlertDataKeys[dataKey] and (dataKey ~= "enabled" or newData ~= false) then
+    if not difficultyOnly and alert.internalID and SharedAlertDataKeys[dataKey] and (dataKey ~= "enabled" or newData ~= false) then
         for difficultyID, difficultyAlerts in pairs(NSRT.EncounterAlerts[encID]) do
             for alertKey, sibling in pairs(difficultyAlerts) do
                 if sibling.internalID == alert.internalID then
@@ -511,7 +507,20 @@ function NSI:SaveAlertData(alert, dataKey, newData, encID, diffID, internalID)
         local encounterChanges = pendingChanges[encID]
         encounterChanges[difficultyID] = encounterChanges[difficultyID] or {}
         for alertKey, changedAlert in pairs(difficultyAlerts) do
-            changedAlert[dataKey] = changedAlert ~= alert and type(newData) == "table" and CopyTable(newData) or newData
+            local value = newData
+            if changedAlert ~= alert then
+                if type(newData) == "table" then value = CopyTable(newData) end
+                if dataKey == "loadConditions" then
+                    -- Keep this difficulty's groups even when clearing the shared filters.
+                    local groups = changedAlert.loadConditions and changedAlert.loadConditions.Groups
+                    if value then
+                        value.Groups = groups
+                    elseif groups then
+                        value = {Groups = groups}
+                    end
+                end
+            end
+            changedAlert[dataKey] = value
             if changedAlert.ReloeReminder == true then
                 if dataKey == "text" then changedAlert.UserModifiedText = true end
                 if dataKey == "enabled" then changedAlert.UserModifiedEnabled = true end

@@ -3189,7 +3189,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     -- ── Main scroll (classes + specs), fills loadF above the names section ───
     -- Height = panel height - rightPanel margins(20) - inner-tab header(68) - names section(NAMES_SEC_H+4)
     local rolesCard = Components.CreateSectionCard(loadF, rightW, true)
-    SetLocalizedText(rolesCard.title, "Roles, Classes & Specs")
+    SetLocalizedText(rolesCard.title, "Raid Groups, Roles, Classes & Specs")
     rolesCard:SetPoint("TOPLEFT", loadF, "TOPLEFT", 0, 0)
     rolesCard:SetPoint("BOTTOMRIGHT", loadF, "BOTTOMRIGHT", 0, NAMES_SEC_H)   -- fills the space above the names card
     rolesCard.content:SetPoint("BOTTOMRIGHT", rolesCard, "BOTTOMRIGHT", -CARD_PAD, CARD_PAD)
@@ -3213,7 +3213,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     loadScroll:SetScrollChild(loadScrollChild)
 
     -- Collapse state per section (persists across Rebuild calls)
-    local sectionCollapsed = { Roles = true, Classes = true, Specs = true }
+    local sectionCollapsed = { Groups = false, Roles = true, Classes = true, Specs = true }
     local RebuildLoadTab  -- forward declaration
 
     local function MakeSectionHdr(label, sectionKey)
@@ -3234,7 +3234,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         NSI:SetUIFont(btn.textLbl, "tiny", "")
         btn.textLbl:SetTextColor(unpack(STYLE.text_muted))
         btn.textLbl:SetPoint("LEFT", btn, "LEFT", 16, 0)
-        btn.textLbl:SetText(label)
+        SetLocalizedText(btn.textLbl, label)
         btn:SetScript("OnClick", function()
             sectionCollapsed[sectionKey] = not sectionCollapsed[sectionKey]
             if RebuildLoadTab then RebuildLoadTab() end
@@ -3310,8 +3310,21 @@ local function BuildEncounterAlertsUI(parentFrame)
     end
 
     -- Section header buttons (repositioned and arrow updated in RebuildLoadTab)
-    local classSecHdr = MakeSectionHdr(NSI:Loc("Classes (leave all unchecked for any class)"), "Classes")
-    local specSecHdr  = MakeSectionHdr(NSI:Loc("Specializations (leave all unchecked for any spec)"), "Specs")
+    local groupSecHdr = MakeSectionHdr("Raid Groups (limit to checked groups or leave empty for all)", "Groups")
+    local classSecHdr = MakeSectionHdr("Classes (leave all unchecked for any class)", "Classes")
+    local specSecHdr  = MakeSectionHdr("Specializations (leave all unchecked for any spec)", "Specs")
+
+    local groupNumbers = {1, 2, 3, 4, 5, 6}
+    local groupRowFrames = {}
+    for i, group in ipairs(groupNumbers) do
+        local row = MakeCheckRow(loadScrollChild)
+        row.nameLbl:SetTextColor(unpack(STYLE.text_color))
+        Components.RegisterLocalizedText(row.nameLbl, "Group %d", function()
+            return string.format(NSI:Loc("Group %d"), group)
+        end)
+        groupRowFrames[i] = row
+        row:Hide()
+    end
 
     -- Pre-create class rows (one per class, fixed set)
     local classRowFrames = {}
@@ -3355,7 +3368,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         RANGED  = { 0.9, 0.8, 0.2 },
     }
 
-    local rolesSecHdr = MakeSectionHdr(NSI:Loc("Roles (leave all unchecked for any role)"), "Roles")
+    local rolesSecHdr = MakeSectionHdr("Roles (leave all unchecked for any role)", "Roles")
 
     local roleRowFrames = {}
     for i, rd in ipairs(ROLE_DATA) do
@@ -3531,6 +3544,17 @@ local function BuildEncounterAlertsUI(parentFrame)
             y = y + gapH
         end
 
+        LayoutSection(groupSecHdr, groupRowFrames, groupNumbers, "Groups",
+            function(group) return cond.Groups and (cond.Groups[group] or cond.Groups[tostring(group)]) end,
+            function(group, c)
+                c.Groups = c.Groups or {}
+                local selected = c.Groups[group] or c.Groups[tostring(group)]
+                c.Groups[tostring(group)] = nil
+                c.Groups[group] = not selected or nil
+                NSI:SaveAlertData(alert, "loadConditions", c, selectedEncID, selectedDiffID, selectedKey, true)
+            end,
+            function() return Accent() end)
+
         LayoutSection(rolesSecHdr, roleRowFrames, ROLE_DATA, "Roles",
             function(d) return cond.Roles[d.key] end,
             function(d, c)
@@ -3580,8 +3604,10 @@ local function BuildEncounterAlertsUI(parentFrame)
         loadListW = w
         loadScrollChild:SetWidth(w - 18)
         namesChild:SetWidth(w - 18)
-        classSecHdr:SetWidth(w - 18); specSecHdr:SetWidth(w - 18); rolesSecHdr:SetWidth(w - 18)
-        for _, set in ipairs({ roleRowFrames, classRowFrames, specRowFrames }) do
+        for _, header in ipairs({ groupSecHdr, rolesSecHdr, classSecHdr, specSecHdr }) do
+            header:SetWidth(w - 18)
+        end
+        for _, set in ipairs({ groupRowFrames, roleRowFrames, classRowFrames, specRowFrames }) do
             for _, r in ipairs(set) do r:SetWidth(w - 18) end
         end
         for _, r in ipairs(nameRows) do r:SetWidth(w - 18) end
@@ -3595,7 +3621,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     sndF.lockOverlay = MakeLockOverlay(sndF,
         "Sound settings are fixed\nfor this alert.")
 
-    Reg("Load", "Load", "Roles, Classes & Specs", rolesCard)
+    Reg("Load", "Load", "Raid Groups, Roles, Classes & Specs", rolesCard)
     Reg("Load", "Load", "Character Names (no server name)", namesCard)
     end -- LOAD TAB
 

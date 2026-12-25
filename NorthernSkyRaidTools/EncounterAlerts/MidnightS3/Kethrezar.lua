@@ -31,63 +31,72 @@ local P2SlamDuration = 6
 local FirstAssaultImpact = 14.5
 local AssaultInterval = 7
 
-NSI.EncounterPreviewTimings[encID] = function(difficultyID)
-    if difficultyID == 15 then
-        return {
-            phases = {[2] = 160.96},
-            alerts = {
-                LinesTargeted = {LineTimes[15][1][1]},
-                SlamDirection = {
-                    21.5, 26.2, 31, 35.7, 61.5, 66.2, 71, 75.7, 121.5, 126.2, 131, 135.7,
-                    175.46, 189.56, 196.46, 210.66, 217.46, 231.66, 238.46, 252.66, 259.46, 273.66, 280.46,
-                },
-            },
-        }
-    elseif difficultyID == 16 then
-        local phaseTwo = 182.26
-        local targeted = {LineTimes[16][1][1]}
-        for index, time in ipairs(LineTimes[16][2]) do targeted[#targeted+1] = phaseTwo + time end
-        return {
-            phases = {[2] = phaseTwo},
-            alerts = {
-                LinesTargeted = targeted,
-                SlamDirection = {
-                    21.5, 24.5, 29.2, 32.2, 37, 40, 61.9, 64.9, 69.6, 72.6, 77.4, 80.4,
-                    121.8, 124.8, 129.5, 132.5, 137.3, 140.3, 162.1, 165.1, 169.9, 172.9, 177.6, 180.7,
-                    196.76, 203.76, 210.76, 217.76, 224.76, 231.76, 238.76, 245.76, 252.76, 259.76,
-                    266.76, 273.76, 280.76,
-                },
-            },
-        }
+NSI.EncounterPreviewTimings[encID] = function(difficultyID, loaded)
+    if not LineTimes[difficultyID] then return end
+    local phaseTwo = difficultyID == 16 and 182.26 or 160.96
+    local targeted = {LineTimes[difficultyID][1][1]}
+    for index, time in ipairs(LineTimes[difficultyID][2] or {}) do targeted[#targeted+1] = phaseTwo + time end
+    local directions = {}
+    for key in pairs(SlamTimerAlerts) do
+        local alert = loaded[key]
+        if alert and alert.phaseTimers then
+            for phase, times in pairs(alert.phaseTimers) do
+                for index, time in ipairs(times) do
+                    if phase == 2 or time < phaseTwo then
+                        directions[#directions+1] = phase == 2 and phaseTwo + time or time
+                    end
+                end
+            end
+        end
     end
+    table.sort(directions)
+    return {
+        phases = {[2] = phaseTwo},
+        alerts = {LinesTargeted = targeted, SlamDirection = directions},
+    }
 end
 
 NSI.InitializeAlerts[encID] = function(self)
     NSRT.EncounterAlerts[encID] = NSRT.EncounterAlerts[encID] or {}
 
-    self:AddEncounterAlert({group = "Keth'rezar", internalID = "FirstSoak", name = "Abyssal Domain (First Soak)", text = "First Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1306631,
+    local function AddSoak(data, groups)
+        local timers = data.phaseTimers
+        data.phaseTimers = {[15] = timers[15]}
+        self:AddEncounterAlert(data)
+
+        data.phaseTimers = {[16] = timers[16]}
+        data.loadConditions = {Groups = groups}
+        if not SlamTimerAlerts[data.internalID] then
+            data.text = "Soak"
+            data.textKey = "Soak"
+            data.textColors = {0, 1, 0, 1}
+        end
+        self:AddEncounterAlert(data)
+    end
+
+    AddSoak({group = "Keth'rezar", internalID = "FirstSoak", name = "Abyssal Domain (First Soak)", text = "First Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1306631,
         textColors = {0, 1, 0, 1},
         phaseTimers = {
             [15] = {[1] = {17.0, 117.0}},
             [16] = {[1] = {17.0, 117.0}},
         },
-    })
+    }, {[1] = true, [2] = true})
 
-    self:AddEncounterAlert({group = "Keth'rezar", internalID = "SecondSoak", name = "Abyssal Domain (Second Soak)", text = "Second Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1306631,
+    AddSoak({group = "Keth'rezar", internalID = "SecondSoak", name = "Abyssal Domain (Second Soak)", text = "Second Soak", DisplayType = "Text", encID = encID, TTS = false, dur = 10, spellID = 1306631,
         textColors = {1, 0, 0, 1},
         phaseTimers = {
             [15] = {[1] = {57.0, 157.0}},
             [16] = {[1] = {57.0, 157.0}},
         },
-    })
+    }, {[3] = true, [4] = true})
 
-    self:AddEncounterAlert({group = "Keth'rezar", internalID = "FirstTankSoak", name = "Abyssal Domain (First Tank-Soak)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = SlamDuration, spellID = 1325041,
+    AddSoak({group = "Keth'rezar", internalID = "FirstTankSoak", name = "Abyssal Domain (First Tank-Soak)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = SlamDuration, spellID = 1325041,
         phaseTimers = FirstCrushTimes,
-    })
+    }, {[1] = true, [2] = true})
 
-    self:AddEncounterAlert({group = "Keth'rezar", internalID = "SecondTankSoak", name = "Abyssal Domain (Second Tank-Soak)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = SlamDuration, spellID = 1325041,
+    AddSoak({group = "Keth'rezar", internalID = "SecondTankSoak", name = "Abyssal Domain (Second Tank-Soak)", text = "Slam", DisplayType = "Text", encID = encID, TTS = false, dur = SlamDuration, spellID = 1325041,
         phaseTimers = SecondCrushTimes,
-    })
+    }, {[3] = true, [4] = true})
 
     self:AddEncounterAlert({group = "Keth'rezar", internalID = "AddSpawns", name = "Phantasmal Echoes", text = "Add Spawns", DisplayType = "Text", encID = encID, TTS = false, dur = 6, spellID = 1308191,
         phaseTimers = {
@@ -202,7 +211,7 @@ NSI.EncounterAlertStart[encID] = function(self)
         local function GetEnabledDirectionAlert(alerts, slamAlertID)
             local slamAlert = alerts and alerts[slamAlertID]
             local alert = slamAlert and slamAlert.enabled and alerts.SlamDirection
-            if alert and alert.enabled and self:EvaluateLoad(alert) then return alert end
+            if alert and alert.enabled and self:EvaluateLoad(slamAlert) and self:EvaluateLoad(alert) then return alert end
         end
 
         local function ShowSlamDirection(alert, slamAlertID, impact, isRight, speakAfter)
