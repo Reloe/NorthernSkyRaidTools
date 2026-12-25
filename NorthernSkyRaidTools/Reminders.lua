@@ -179,22 +179,8 @@ function NSI:CreateReminder(info)
     return info
 end
 
-function NSI:ProcessReminder()
+local function GetReminderInput(self)
     local str = ""
-    self.ProcessedReminder = {}
-    local remindertable = {}
-    local addedreminders = {}
-    local personalremindertable = {}
-    local addedpersonalreminders = {}
-    local addedPrePullReminders = {}
-    self.PrePullReminders = {}
-    self.DisplayedReminder = ""
-    self.DisplayedPersonalReminder = ""
-    self.DisplayedExtraReminder = ""
-    self.ReadyCheckAssignments = {}
-    self.ReadyCheckAssignmentMap = {}
-    local pers = NSRT.ReminderSettings.PersonalReminderFrame.enabled
-    local shared = NSRT.ReminderSettings.ReminderFrame.enabled
     -- self:IsUsingTLReminders() makes it process the note but then stops the display at a later point. This allows still displaying the note.
     if (NSRT.ReminderSettings.enabled or self:IsUsingTLReminders()) and self.Reminder then str = self.Reminder end
     if NSRT.ReminderSettings.MRTNote or (self:IsUsingTLReminders() and LiquidRemindersSaved.settings.timeline.mrtNote) then
@@ -214,14 +200,12 @@ function NSI:ProcessReminder()
         if not subgroup then subgroup = 1 end
         subgroup = "group"..subgroup
         local specid = self:GetMySpecID()
-        local pos = self.spectable[specid]
-        local encID = 0
         local mynickname = strlower(NSAPI:GetName("player", "GlobalNickNames"))
         local myname = strlower(UnitName("player"))
         local myrole = strlower(UnitGroupRolesAssigned("player"))
         local myclass = select(3, UnitClass("player"))
         local specTag = specid and tostring(specid)
-        pos = (self.meleetable[specid] or myrole == "tank") and "melee" or "ranged"
+        local pos = (self.meleetable[specid] or myrole == "tank") and "melee" or "ranged"
         local function TagMatchesPlayer(tagText, requireTag)
             if not tagText or tagText == "" then return not requireTag end
             tagText = strlower(tagText)
@@ -238,12 +222,59 @@ function NSI:ProcessReminder()
                 tags[subgroup] or
                 (pos and tags[pos])
         end
-        local extranote = ""
         if not str:match('\n$') then
             str = str..'\n'
         end
+        return str, TagMatchesPlayer
+    end
+end
+
+local function ReminderLine(line, encID)
+    if line:find("EncounterID:") then
+        local id = line:match("EncounterID:(%d+)")
+        return tonumber(id), id ~= nil
+    elseif line:match("^Name:[^;]+") then
+        return 0, true
+    end
+    return encID, false, line:match("tag:([^;]+)"), line:match("time:(%-?%d*%.?%d+)"), line:match("spellid:(%d+)")
+end
+
+function NSI:GetAssignedReminderSpells()
+    local str, TagMatchesPlayer = GetReminderInput(self)
+    if not str or not str:find("spellid:", 1, true) then return end
+    local encID, firstline, tag, time, spellID = 0
+    local spells = {}
+    for line in str:gmatch('([^\n]*)\n') do
+        encID, firstline, tag, time, spellID = ReminderLine(line, encID)
+        if encID and encID ~= 0 and not firstline and spellID and time and tag
+            and not line:match("assign:([^;]+)") and TagMatchesPlayer(tag) then
+            spells[tonumber(spellID)] = true
+        end
+    end
+    return spells
+end
+
+function NSI:ProcessReminder()
+    self.ProcessedReminder = {}
+    local remindertable = {}
+    local addedreminders = {}
+    local personalremindertable = {}
+    local addedpersonalreminders = {}
+    local addedPrePullReminders = {}
+    self.PrePullReminders = {}
+    self.DisplayedReminder = ""
+    self.DisplayedPersonalReminder = ""
+    self.DisplayedExtraReminder = ""
+    self.ReadyCheckAssignments = {}
+    self.ReadyCheckAssignmentMap = {}
+    local pers = NSRT.ReminderSettings.PersonalReminderFrame.enabled
+    local shared = NSRT.ReminderSettings.ReminderFrame.enabled
+    local str, TagMatchesPlayer = GetReminderInput(self)
+    if str then
+        local encID, firstline, tag, time, spellID = 0
+        local extranote = ""
         for line in str:gmatch('([^\n]*)\n') do
-            local firstline = false
+            encID, firstline, tag, time, spellID = ReminderLine(line, encID)
             local assignText = line:match("assign:([^;]+)")
             if assignText then
                 assignText = assignText:gsub("||c(%x%x%x%x%x%x%x%x)", "|c%1"):gsub("||r", "|r"):gsub("||T", "|T"):gsub("||t", "|t")
@@ -259,21 +290,8 @@ function NSI:ProcessReminder()
                 end
                 firstline = true
             end
-            if line:find("EncounterID:") then
-                encID = line:match("EncounterID:(%d+)")
-                if encID then
-                    encID = tonumber(encID)
-                    firstline = true
-                end
-            elseif line:match("^Name:[^;]+") then
-                encID = 0
-                firstline = true
-            end
-            local tag = line:match("tag:([^;]+)")
             local DisplayType = line:match("DisplayType:([^;]+)")
-            local time = line:match("time:(%-?%d*%.?%d+)")
             local text = line:match("text:([^;]+)")
-            local spellID = line:match("spellid:(%d+)")
             local phase = line:match("ph:(%d*%.?%d+)")
             local dur = line:match("dur:(%d*%.?%d+)")
             local TTS = line:match("TTS:([^;]+)")
@@ -294,7 +312,8 @@ function NSI:ProcessReminder()
             local glowunit = line:match("glowunit:([^;]+)")
             local bossSpellID = line:match("bossSpell:(%d+)")
             local colors = line:match("colors:([^;]+)")
-            if time and tag and (text or spellID) and encID and encIDs ~= 0 and not firstline then
+            local timed = time and tag and (text or spellID)
+            if timed and encID and encID ~= 0 and not firstline then
                 local displayLine = line
                 local phaseText = phase
                 phase = phase and tonumber(phase) or 1
@@ -409,7 +428,7 @@ function NSI:ProcessReminder()
                         end
                     end
                 end
-            else
+            elseif not timed then
                 if (not firstline) and (not line:find("invitelist:")) then
                     -- Restore WoW color and icon escape sequences that get doubled when passing through an EditBox
                     line = RestoreWoWEscapeSequences(line)
@@ -3052,6 +3071,10 @@ function NSI:EvaluateLoad(info, ignoreEncounter, ignoreDifficulty, encounterID)
         encounterID = encounterID or self.EncounterID
         local encounterMatches = encounterID and (cond.EncounterIDs[encounterID] or cond.EncounterIDs[tostring(encounterID)])
         if not encounterMatches then return false end
+    end
+    if cond.Groups and next(cond.Groups) then
+        local group = self:GetSubGroup("player")
+        if not (cond.Groups[group] or cond.Groups[tostring(group)]) then return false end
     end
     local shouldLoad = true
     if cond.Roles and next(cond.Roles) then

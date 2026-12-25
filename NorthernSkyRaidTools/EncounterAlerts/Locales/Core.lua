@@ -21,8 +21,8 @@ function NSI:GetEncounterAlertLanguage(locale)
     return self.EncounterAlertLocales[locale] and locale or "enUS"
 end
 
-function NSI:EncounterAlertLoc(key)
-    local locale = self:GetEncounterAlertLanguage()
+function NSI:EncounterAlertLoc(key, locale)
+    locale = self:GetEncounterAlertLanguage(locale)
     if locale == "enUS" then return key end
 
     local languageTable = DF.Language.GetLanguageTable("NorthernSkyRaidTools", locale)
@@ -93,6 +93,7 @@ function NSI:TranslateEncounterAlert(encID, internalID, alert, locale)
         local userModified = (field == "group" and alert.UserModifiedGroup) or (field == "text" and alert.UserModifiedText)
         if not userModified and english[field] then
             local value = translation and translation[field] or english[field]
+            if field == "text" and alert.textKey then value = self:EncounterAlertLoc(alert.textKey, locale) end
             if alert[field] ~= value then alert[field] = value end
         end
     end

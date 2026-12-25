@@ -34,6 +34,23 @@ local function UpdateText(text, newString)
     return text
 end
 
+function NSI:AssignedSpellCheck(text)
+    local spells = self:GetAssignedReminderSpells()
+    if not spells then return text end
+    local missing = {}
+    for id in pairs(spells) do
+        local name = C_Spell.GetSpellName(id)
+        if name and not C_Spell.IsConsumableSpell(id) and not C_Spell.IsSpellPassive(id)
+            and not C_SpellBook.IsSpellKnownOrInSpellBook(id, Enum.SpellBookSpellBank.Player, true)
+            and not C_SpellBook.IsSpellKnownOrInSpellBook(id, Enum.SpellBookSpellBank.Pet, true) then
+            missing[#missing + 1] = name
+        end
+    end
+    if #missing == 0 then return text end
+    table.sort(missing)
+    return UpdateText(text, "|cFFFF0000"..self:Loc("Assigned but not learned").."|r  "..table.concat(missing, ", "))
+end
+
 function NSI:CheckRaidBuff(text)
     if self:Restricted() then return text end
     local zoneID = select(8, GetInstanceInfo())

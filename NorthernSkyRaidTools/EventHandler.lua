@@ -342,7 +342,8 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
     elseif e == "NSI_READY_CHECK" and internal then
         self:InitAuraSystem()
         self:RebuildAuraSounds()
-        if self:GetRaidDifficulty() then
+        local raidDifficulty = self:GetRaidDifficulty()
+        if raidDifficulty then
             self:CacheUnitFrames()
             self:RefreshDebuffOverviewContainers()
         end
@@ -375,6 +376,9 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
                     text = text.."\n"..groupText
                 end
             end
+        end
+        if raidDifficulty and NSRT.ReadyCheckSettings.AssignedSpellCheck and not self:Restricted() then
+            text = self:AssignedSpellCheck(text)
         end
         if self.ReadyCheckAssignments then
             for _, assignText in ipairs(self.ReadyCheckAssignments) do

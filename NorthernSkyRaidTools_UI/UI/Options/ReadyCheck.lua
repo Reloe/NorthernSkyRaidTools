@@ -122,6 +122,17 @@ local function BuildReadyCheckOptions()
             nocombat = true,
         },
         {
+            type = "toggle",
+            boxfirst = true,
+            name = "Check Assigned Spells",
+            desc = "Warns you on ready check if a timed reminder assigns you a spell you haven't learned.",
+            get = function() return NSRT.ReadyCheckSettings.AssignedSpellCheck end,
+            set = function(self, fixedparam, value)
+                NSRT.ReadyCheckSettings.AssignedSpellCheck = value
+            end,
+            nocombat = true,
+        },
+        {
             type = "button",
             name = "Move Text Display",
             desc = "This lets you move the generic text display used for example the ready check module or the assignments on pull.",

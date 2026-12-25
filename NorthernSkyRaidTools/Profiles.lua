@@ -485,6 +485,7 @@ function NSI:AddMissingDefaults()
 
         -- Ready Check Settings
         ReadyCheckSettings = {
+            AssignedSpellCheck = false,
             RaidBuffCheck = false,
             SoulstoneCheck = false,
             CraftedCheck = false,
