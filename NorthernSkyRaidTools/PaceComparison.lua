@@ -413,6 +413,9 @@ function NSI:SchedulePaceComparisonPhase(phase, encID)
             local sample = state.samples[unit]
             if not sample then
                 sample = {thresholds = {}, index = 0}
+                if phase == 1 and entry.time > 0 then
+                    sample.thresholds[1] = {time = 0, expected = 100}
+                end
                 state.samples[unit] = sample
                 state.units[#state.units + 1] = unit
             end
