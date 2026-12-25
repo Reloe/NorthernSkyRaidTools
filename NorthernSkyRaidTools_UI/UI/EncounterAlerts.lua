@@ -42,137 +42,6 @@ local BuildPhaseTimersFromFlatTimers = Helpers.BuildPhaseTimersFromFlatTimers
 local ShowExportPopup                = Parts.Popups.ShowExportPopup
 local ShowImportPopup                = Parts.Popups.ShowImportPopup
 
-local function CreateBossPreviewStatus(buildSpeedOptions, getSpeedLabel)
-    local status = NSI.UI.Pixel.CreateBoxFrame("Frame", nil, UIParent)
-    NSI.UI.Pixel.PixelSpace(status, 1)
-    status:SetSize(356, 76)
-    status:SetPoint("TOP", UIParent, "TOP", 0, -18)
-    status:SetFrameStrata("HIGH")
-    NSI.UI.Components.StyleRow(status, STYLE.surface_panel)
-
-    local boss = CreateLabel(status, "", 222, 18, nil, true)
-    boss:SetPoint("TOPLEFT", status, "TOPLEFT", 10, -6)
-    boss.label:SetWordWrap(false)
-    local clock = CreateLabel(status, "", 154, 18, nil, false, STYLE.text_color)
-    clock:SetPoint("TOPLEFT", boss.frame, "BOTTOMLEFT", 0, -2)
-    clock.label:SetWordWrap(false)
-    local speedDD = CreateDropdown(status, nil, buildSpeedOptions, getSpeedLabel, 60, 18, nil, "Preview Speed")
-    speedDD:SetPoint("LEFT", clock.frame, "RIGHT", 8, 0)
-    local stop = CreateLocalizedButton(status, "Stop Preview", function()
-        NSI:StopEncounterPreview()
-    end, 110, 28, nil, nil, "small")
-    stop:SetPoint("TOPRIGHT", status, "TOPRIGHT", -8, -11)
-
-    local dragging, editing
-    local hint = "Enter m:ss or seconds and press Enter to jump."
-    local entry = CreateTextEntry(status, nil, nil, nil, 74, 22, nil, nil, nil, nil, hint)
-    entry:SetPoint("BOTTOMRIGHT", status, "BOTTOMRIGHT", -8, 6)
-    local edit = entry.editBox
-    edit:SetJustifyH("CENTER")
-    edit:SetMaxLetters(16)
-    edit:HookScript("OnEditFocusGained", function()
-        editing = NSI.EncounterPreview
-        edit:SetText("")
-    end)
-    edit:HookScript("OnEditFocusLost", function()
-        editing = nil
-        edit:SetText(NSI:Loc("Jump to"))
-    end)
-    edit:SetScript("OnEnterPressed", function()
-        if not editing or editing ~= NSI.EncounterPreview then return end
-        local text = edit:GetText()
-        local sign, minutes, seconds = text:match("^%s*([+-]?)(%d+):([0-5]%d)%s*$")
-        local target
-        if minutes then
-            target = (tonumber(minutes) * 60 + tonumber(seconds)) * (sign == "-" and -1 or 1)
-        elseif text:match("^%s*[+-]?%d+%.?%d*%s*$") then
-            target = tonumber(text)
-        end
-        if not target then
-            NSI:Print(NSI:Loc(hint), "warn")
-            edit:HighlightText()
-            return
-        end
-        edit:ClearFocus()
-        NSI:SeekEncounterPreview(target)
-    end)
-
-    local width = 256
-    local bar = NSI.UI.Components.CreateProgressBar(status, width, 14)
-    bar:SetPoint("RIGHT", entry.frame, "LEFT", -8, 0)
-    local track = bar.frame
-    local thumb = track:CreateTexture(nil, "OVERLAY")
-    thumb:SetSize(4, 18)
-    thumb:SetColorTexture(unpack(STYLE.text_color))
-    local function CursorTime(preview)
-        local x = GetCursorPosition() / track:GetEffectiveScale() - track:GetLeft()
-        return preview.first + (preview.duration - preview.first) * math.max(0, math.min(1, x / width))
-    end
-    local function CommitDrag()
-        local preview = dragging
-        dragging = nil
-        if not preview or preview ~= NSI.EncounterPreview then return end
-        edit:SetText(NSI:Loc("Jump to"))
-        NSI:SeekEncounterPreview(CursorTime(preview))
-    end
-    track:EnableMouse(true)
-    track:SetScript("OnMouseDown", function(frame, button)
-        if button ~= "LeftButton" then return end
-        edit:ClearFocus()
-        dragging = NSI.EncounterPreview
-    end)
-    track:SetScript("OnMouseUp", function(frame, button)
-        if button == "LeftButton" then CommitDrag() end
-    end)
-    status:HookScript("OnHide", function()
-        dragging, editing = nil, nil
-        edit:ClearFocus()
-        edit:SetText(NSI:Loc("Jump to"))
-    end)
-
-    function status:Start(preview)
-        local function FormatTime(seconds)
-            return (seconds < 0 and "-" or "") .. NSI.UI.Components.FormatDuration(math.abs(seconds))
-        end
-        local duration = FormatTime(math.ceil(preview.duration))
-        local pixelsPerSecond = width / (preview.duration - preview.first)
-        local lastSecond, lastPhase, lastPixel, lastTarget
-        local function UpdateClock()
-            local elapsed = (GetTime() - preview.startTime) * preview.speed
-            local position = elapsed
-            if dragging == preview then
-                if not IsMouseButtonDown("LeftButton") then CommitDrag() return end
-                position = CursorTime(preview)
-                local target = math.floor(position)
-                if target ~= lastTarget then
-                    edit:SetText(FormatTime(target))
-                    lastTarget = target
-                end
-            else
-                lastTarget = nil
-            end
-            local pixel = math.floor((position - preview.first) * pixelsPerSecond + 0.5)
-            if pixel ~= lastPixel then
-                bar:SetFraction(pixel / width, true)
-                thumb:SetPoint("CENTER", track, "LEFT", pixel, 0)
-                lastPixel = pixel
-            end
-            local second = math.floor(elapsed)
-            if second == lastSecond and preview.phase == lastPhase then return end
-            lastSecond, lastPhase = second, preview.phase
-            clock:SetText(string.format(NSI:Loc("Phase %s    %s / %s"),
-                FormatPhaseValue(preview.phase), FormatTime(second), duration))
-        end
-        boss:SetLocaleKey(NSI.BossNames[preview.encID] or tostring(preview.encID))
-        speedDD:Refresh()
-        edit:SetText(NSI:Loc("Jump to"))
-        UpdateClock()
-        self:SetScript("OnUpdate", UpdateClock)
-        self:Show()
-    end
-    return status
-end
-
 -- ============================================================================
 -- BuildEncounterAlertsUI
 -- ============================================================================
@@ -267,89 +136,17 @@ local function BuildEncounterAlertsUI(parentFrame)
         diffDD:SetPoint("TOPLEFT", filterDD.frame, "TOPRIGHT", 6, 0)
     end
 
-    local bossPreviewBtn
-    do
-        local status, speedDD
-        local speed, generation = 1, 0
-        local icons = [[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\]]
-        local function GetSpeedLabel()
-            return string.format(NSI:Loc("%dx"), speed)
-        end
-        local function BuildSpeedOptions()
-            -- Kit reuses popup rows. Invalidate old selections without retaining the preview queue.
-            local opened = generation
-            local options = {}
-            for index, value in ipairs({1, 2, 4, 8}) do
-                options[index] = {
-                    label = string.format(NSI:Loc("%dx"), value), value = value,
-                    onclick = function()
-                        if opened ~= generation or value == speed then return end
-                        if NSI.EncounterPreview then
-                            NSI:SetEncounterPreviewSpeed(value)
-                            if opened ~= generation then return end
-                            speed = NSI.EncounterPreview.speed
-                            speedDD:Refresh()
-                        else
-                            speed = value
-                        end
-                    end,
-                }
-            end
-            return options
-        end
-        speedDD = CreateDropdown(screen, nil, BuildSpeedOptions, GetSpeedLabel,
-            60, 22, "NSUIEncAlertPreviewSpeed", "Preview Speed")
-
-        local function RefreshBossPreview()
-            local playing = NSI.EncounterPreview ~= nil
-            if bossPreviewBtn:IsSelected() == playing then return end
-            generation = generation + 1
-            bossPreviewBtn.frame.icon:SetTexture(icons .. (playing and "stop_icon.png" or "play_icon.png"))
-            bossPreviewBtn:SetLocaleKey(playing and "Stop Boss Preview" or "Preview Boss")
-            if playing then
-                bossPreviewBtn:Select()
-                speedDD:Disable()
-                status = status or CreateBossPreviewStatus(BuildSpeedOptions, GetSpeedLabel)
-                status:Start(NSI.EncounterPreview)
-            else
-                bossPreviewBtn:Deselect()
-                speedDD:Enable()
-                status:SetScript("OnUpdate", nil)
-                status:Hide()
-            end
-        end
-
-        bossPreviewBtn = CreateLocalizedButton(screen, "Preview Boss", function()
-            if NSI.EncounterPreview then
-                NSI:StopEncounterPreview()
-                return
-            end
-            if not filterEncID or filterEncID == 0 then
-                NSI:Print(NSI:Loc("Select a boss first."), "warn")
-                return
-            end
-            local started, reason = NSI:StartEncounterPreview(filterEncID, filterDiffID, speed, RefreshBossPreview)
-            if started then
-                RefreshBossPreview()
-            else
-                NSI:Print(reason, "warn")
-            end
-        end, listW - speedDD:GetWidth() - 6, 22, "NSUIEncAlertBossPreview", icons .. "play_icon.png", "small", {
-            title = "Preview Boss",
-            desc = "Plays enabled alerts for the selected boss. Load rules apply, trigger conditions are skipped, and timings are estimates. You can close this window during playback.",
-        })
-        bossPreviewBtn.frame.icon:SetTexCoord(0, 1, 0, 1)
-        bossPreviewBtn:SetPoint("TOPLEFT", filterDD.frame, "BOTTOMLEFT", 0, -4)
-        speedDD:SetPoint("LEFT", bossPreviewBtn.frame, "RIGHT", 6, 0)
-        bossPreviewBtn.frame:HookScript("OnShow", RefreshBossPreview)
-    end
+    local practice = CreateLocalizedButton(screen, "Practice", function()
+        Parts.OpenPractice(screen, filterEncID or selectedEncID, filterDiffID)
+    end, listW, 22, "NSUIEncAlertPractice", nil, "small", "Practice reminders and encounter alerts solo or with your raid.")
+    practice:SetPoint("TOPLEFT", filterDD.frame, "BOTTOMLEFT", 0, -4)
 
     -- ── List filter: narrows the alerts you can select from ─────────────────
     local searchEntry = NSI.UI.Components.CreateSearchBox(screen, listW, 22, "NSUIEncAlertSearch", function(text)
         searchText = text
         if screen.RebuildList then screen.RebuildList() end
     end)
-    searchEntry:SetPoint("TOPLEFT", bossPreviewBtn.frame, "BOTTOMLEFT", 0, -4)
+    searchEntry:SetPoint("TOPLEFT", practice.frame, "BOTTOMLEFT", 0, -4)
 
     local reloeImportCB = CreateCheckButton(screen, NSI:Loc("Automatically Enable New Alerts"),
         function() return NSRT.Alerts.ReloeReminders end,
@@ -1820,6 +1617,10 @@ local function BuildEncounterAlertsUI(parentFrame)
     previewBtn = CreateLocalizedButton(rightPanel, "Preview", function() PreviewAlert() end, 80, 18,
         "NSUIEncAlertPreview")
     previewBtn:SetPoint("TOPRIGHT", rightPanel, "TOPRIGHT", 0, tabRowY)
+    Parts.SetPracticeActive = function(active)
+        if active then previewBtn:Disable() else previewBtn:Enable() end
+    end
+    if NSI.Practice then Parts.SetPracticeActive(true) end
 
     -- Separator below tabs
     tabSep = rightPanel:CreateTexture(nil, "ARTWORK")
@@ -3971,8 +3772,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     -- PreviewAlert ── fire the current alert visually without a trigger
     -- ================================================================
     PreviewAlert = function()
-        if not dispF._alert then return end
-        if NSI.EncounterPreview then NSI:StopEncounterPreview() end
+        if NSI.Practice or not dispF._alert then return end
         if NSI:RunCustomAlertPreview(dispF._alert, selectedEncID, selectedKey) then return end
         if dispF._alert.Preview then -- allow custom preview functions
             local preview = dispF._alert.Preview

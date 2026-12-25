@@ -382,6 +382,26 @@ local function BuildReminderOptions()
         },
         {
             type = "button",
+            name = "Practice",
+            desc = "Open practice with the boss from your active shared or personal note.",
+            func = function()
+                local encID, difficulty
+                -- A received note can replace the active text without changing the saved note name.
+                for index, note in ipairs({NSI.Reminder or "", NSI.PersonalReminder or ""}) do
+                    local id = tonumber(note:match("EncounterID:(%d+)"))
+                    if id and id > 0 and NSI.BossNames[id] then
+                        encID = id
+                        difficulty = note:match("Difficulty:(%a+)")
+                        break
+                    end
+                end
+                local difficultyID = difficulty == "Normal" and 14 or difficulty == "Heroic" and 15 or 16
+                NSI.UI.EncounterAlertParts.OpenPractice(NSUI.MenuFrame:GetTabFrameByName("Reminders"), encID, difficultyID)
+            end,
+            nocombat = true,
+        },
+        {
+            type = "button",
             name = "Preview Alerts",
             desc = "Preview Reminders and unlock their anchors to move them around",
             func = function(self)
@@ -499,25 +519,9 @@ local function BuildReminderOptions()
             end,
             nocombat = true,
         },
-        {
-            type = "button",
-            name = "Test Active Reminder",
-            desc = "Runs a test for the currently active reminder. This will only show phase 1 timers. Press again to cancel the test. This button does nothing if you are using TimelineReminders to display Reminders.",
-            func = function(self)
-                if not NSI.TestingReminder then
-                    NSI.TestingReminder = true
-                    NSI:StartReminders(1, true)
-                else
-                    NSI.TestingReminder = false
-                    NSI:HideAllReminders()
-                end
-            end,
-            nocombat = true,
-            spacement = true
-        },
     }
     if not NSI:IsForever() then
-        table.insert(options, #options, {
+        options[#options + 1] = {
             type = "toggle",
             boxfirst = true,
             name = "Automatically Enable New Alerts",
@@ -531,7 +535,7 @@ local function BuildReminderOptions()
                 end
             end,
             nocombat = true,
-        })
+        }
     end
     return options
 end

@@ -14,17 +14,17 @@ The driver loads selected NSRT sources in a fresh Lua environment and dispatches
 
 The clock jumps between callbacks. Timers due at the same time run in creation order before the next external event. Tests and replays run the addon's reminder constructors, SetProperties, AddTickToBar, ArrangeStates, UpdateReminderDisplay, sound timers and hide handlers. The simulated frames invoke the addon's OnUpdate every 25 ms while each reminder is visible. The browser draws the resulting text, timers, tick textures and positions, interpolating progress between recorded changes. Only the performance benchmarks retain the lightweight display recorder for comparable workloads. The sandbox omits protected calls, group communications and the full login path.
 
-## In-game boss preview
+## In-game encounter practice
 
-Open **Encounter Alerts**, select a boss and difficulty, choose **1x**, **2x**, **4x** or **8x**, then click **Preview Boss**. Use the speed dropdown beside the clock at the top of the screen to change speed during playback. You can close the menu and keep using the floating controls. Changing speed keeps your current position and adjusts active alerts and upcoming audio.
+Open **Reminders → Practice** to start with the boss and difficulty from your active shared note, falling back to your personal note. You can also open **Encounter Alerts → Practice**. Practice starts in **Solo** mode by default. Choose **Raid** to start a group session as leader or assistant. Pick a boss and difficulty, adjust the suggested time range if needed, then click **Start Practice**. The host can pause, resume, jump or change speed between 1× and 8× using the floating controls, even after closing the menu.
 
-Enabled alerts use the character's load settings and the selected encounter. The preview skips trigger conditions and custom hooks. Use **Test Active Reminder** separately for notes.
+Use **Show reminders** and **Show encounter alerts** to practice either one or both. The host sets the starting choices for the raid. Each player can change either setting for themselves during the session, including while paused. Practice uses your active personal note if it matches the boss and spec. Otherwise it looks up the boss’s assigned note for your spec, then your character, without switching your live note. Enabled alerts respect load settings and skip trigger conditions and custom hooks.
 
 Click or drag the timeline, or enter a time like `1:30` or `90` in **Jump to** and press Enter. Playback continues at the selected speed. Seeking restores active alerts and skips earlier audio. Jump back before a cue to hear it again. Jumping to the end stops the preview.
 
-Timed alerts from older seasons work when imported. User-created alerts without a usable timer get a sample display. Built-in displays without timers or preview estimates are skipped. Use the individual preview to position Warder Energy. Keth'rezar's preview randomizes slam directions and keeps Mythic pairs opposite. Targeted takes priority over Lines for the same hit.
+Timed alerts from older seasons work when imported. Solo practice samples user-created alerts without a usable timer. Built-in displays without timers or preview estimates are skipped. Use the individual preview to position Warder Energy. Keth'rezar's preview randomizes slam directions and keeps Mythic pairs opposite. Targeted takes priority over Lines for the same hit.
 
-For each new alert, test the encounter trigger, display, audio and cleanup in the sandbox. Cover Preview Boss at normal and accelerated speed, including role restrictions. Highly custom displays may keep a dedicated preview.
+For each new alert, test the encounter trigger, display, audio and cleanup in the sandbox. Cover Solo practice at normal and accelerated speed, including role restrictions. Highly custom displays may keep a dedicated preview.
 
 The simulator reads `NSI.CurrentEncounterIDList` for start, cleanup and 8× preview checks on Heroic and Mythic. Each boss gets a row with unique alerts shown across all roles, total definitions and the number of roles that could start playback. Keth’rezar’s Lines yields to Targeted, and Warder Energy uses a separate preview. An `EMPTY` row means no alerts were tested for that difficulty. Only unfinished bosses listed in `previewtests.lua` can be empty. Remove the exemption when both difficulties have alerts. Coverage starts as soon as definitions exist.
 

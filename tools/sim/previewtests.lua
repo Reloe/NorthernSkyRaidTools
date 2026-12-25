@@ -6,16 +6,72 @@ local function PreviewWorld(new, options)
     addon("NorthernSkyRaidTools/BossTimelines/BossTimelines.lua")
     if options.encounter == 3177 then addon("NorthernSkyRaidTools/BossTimelines/MidnightS1/Vorasius.lua") end
     if options.encounter == 3470 then addon("NorthernSkyRaidTools/BossTimelines/MidnightS2/NekzaliTheSoulcoiler.lua") end
+    local env, n = sim.env, sim.nsi
+    local lib = env.LibStub
+    env.LibStub = function(name)
+        if name == "AceComm-3.0" then return {RegisterComm=function() end} end
+        return lib(name)
+    end
+    env.C_InstanceEncounter = {IsEncounterInProgress=function() return false end}
+    env.GetServerTime = function() return math.floor(sim.now) end
+    addon("NorthernSkyRaidTools/Practice.lua")
     addon("NorthernSkyRaidTools_UI/UI/EncounterAlerts/Preview.lua")
-    return sim, sim.nsi
+    function n:GetProfileKey() end
+    function n:ShowPracticeStatus() end
+    n:SetPracticeDisplayEnabled("PracticeReminders", false)
+    return sim, n
+end
+
+local function StartPreview(n, encID, difficulty, speed, onStop)
+    local first, last = n:GetPracticeRange(encID, difficulty, false)
+    n.HidePracticeStatus = onStop or function() end
+    return n:StartPractice(encID, difficulty, first or 0, last or 180, speed, false)
 end
 
 return function(test, new, bosses)
+    test("Solo alerts-only practice pauses displays and audio, seeks and changes speed", function()
+        for index, options in ipairs({{encounter=3540, defaults=false}, {encounter=1084, interface=16001, difficulty=9}}) do
+            local s, n = PreviewWorld(new, options)
+            local difficulty = n.ForeverEncounterAlertDifficulty or 16
+            local stops = 0
+            local function Stopped() stops = stops + 1 end
+            s.env.NSRT.ReminderSettings.TTSOverSoundfile = true
+            s.env.NSRT.EncounterAlerts[options.encounter] = {[difficulty]={
+                marker={enabled=true, timers={10,20}, dur=8, sticky=0, DisplayType="Circle",
+                    text="Move", TTS="Move", TTSTimer=4, countdown=2},
+            }}
+            assert(StartPreview(n, options.encounter, difficulty, 1, Stopped))
+            n:SetEncounterPreviewPaused(true)
+            s:advance(10)
+            assert(n.EncounterPreview.pausedAt == 0 and not n.Practice.raid and #s.alerts == 0)
+            n:SeekEncounterPreview(4)
+            local info, frame = next(n.EncounterPreview.frames)
+            assert(info and frame.Swipe:IsPaused())
+            n:SetEncounterPreviewSpeed(4)
+            s:advance(30)
+            assert(n.EncounterPreview.pausedAt == 4 and not s.alerts[1].hide and #s.sounds == 0)
+            n:SetEncounterPreviewPaused(false)
+            s:advance(30.5)
+            assert(not frame.Swipe:IsPaused() and #s.sounds == 1 and s.sounds[1].text == "Move")
+            n:SetEncounterPreviewPaused(true)
+            n:SeekEncounterPreview(15)
+            n:StopPractice()
+            s:advance(50)
+            assert(not n.EncounterPreview and stops == 1 and #s.sounds == 1 and not frame.Swipe:IsPaused())
+            assert(StartPreview(n, options.encounter, difficulty, 8, Stopped))
+            s:advance(50.5)
+            assert(not n.EncounterPreview.pausedAt and #s.alerts == 3)
+            n:SetEncounterPreviewPaused(true)
+            n:SeekEncounterPreview(20)
+            assert(not n.EncounterPreview and stops == 2)
+        end
+    end)
+
     test("Oracle preview anchors the first beam and all three Interrupt Adds warnings to Cosmic Release", function()
         for difficulty, release in pairs({[15] = 234.65, [16] = 248}) do
             for index, speed in ipairs({1, 8}) do
                 local s, n = PreviewWorld(new, {encounter = 3544, difficulty = difficulty})
-                assert(n:StartEncounterPreview(3544, difficulty, speed))
+                assert(StartPreview(n, 3544, difficulty, speed))
                 s:advance((release - 0.1) / speed)
                 assert(n.EncounterPreview.phase == 1.6)
                 s:advance((release + 0.1) / speed)
@@ -35,7 +91,7 @@ return function(test, new, bosses)
                     end
                 end
                 assert(waves == 3)
-                n:StopEncounterPreview()
+                n:StopPractice()
             end
         end
     end)
@@ -55,14 +111,14 @@ return function(test, new, bosses)
         s.env.NSRT.ReminderSettings.UseTLAlerts = true
         s.env.C_AddOns.IsAddOnLoaded = function() return true end
         local stops = 0
-        assert(n:StartEncounterPreview(3540, 16, 1, function() stops = stops + 1 end))
+        assert(StartPreview(n, 3540, 16, 1, function() stops = stops + 1 end))
         s:advance(7)
         assert(#s.alerts == 1 and s.alerts[1].id == "pass" and s.alerts[1].time == 2)
         assert(stops == 1 and not n.EncounterPreview and not n.EncounterID and not n.Phase and not n.ProcessedReminder)
         assert(alerts.pass.isConditional and not alerts.pass.previewSpeed and not alerts.pass.time)
         alerts.pass.enabled = false
-        assert(not n:StartEncounterPreview(3540, 16, 1))
-        assert(not n:StartEncounterPreview(3540, 15, 1))
+        assert(not StartPreview(n, 3540, 16, 1))
+        assert(not StartPreview(n, 3540, 15, 1))
     end)
 
     test("Boss preview scales frame clocks, bar ticks, TTS and spoken countdown at all four speeds", function()
@@ -72,7 +128,7 @@ return function(test, new, bosses)
             local bar = {enabled = true, internalID = "bar", text = "Dodge", timers = {10}, dur = 8,
                 DisplayType = "Bar", Ticks = {4}, TTS = "Move", TTSTimer = 6, countdown = 2, sticky = 0}
             s.env.NSRT.EncounterAlerts[3540] = {[16] = {bar = bar}}
-            assert(n:StartEncounterPreview(3540, 16, speed))
+            assert(StartPreview(n, 3540, 16, speed))
             s:advance(6.3 / speed)
             local a = s.alerts[1]
             assert(a.time == 2 / speed and a.duration == 8 / speed and a.lines[1][3] == "8")
@@ -92,7 +148,7 @@ return function(test, new, bosses)
             Ticks = {4}, TTS = "Move", TTSTimer = 6, countdown = 2, sticky = 0}
         s.env.NSRT.EncounterAlerts[3540] = {[16] = {bar = bar}}
         local stops = 0
-        assert(n:StartEncounterPreview(3540, 16, 1, function() stops = stops + 1 end))
+        assert(StartPreview(n, 3540, 16, 1, function() stops = stops + 1 end))
         local preview = n.EncounterPreview
         s:advance(3)
         n:SetEncounterPreviewSpeed(4)
@@ -123,7 +179,7 @@ return function(test, new, bosses)
             local alert = {enabled = true, text = "Go", dur = 4, sticky = 0, DisplayType = kind, spellID = 123,
                 HideSwipe = false, phaseTimers = {[1] = {-2, 6}, [2] = {6}}, loadConditions = {Difficulties = {[9] = true}}}
             s.env.NSRT.EncounterAlerts[1084] = {[0] = {test = alert}}
-            assert(n:StartEncounterPreview(1084, 0, 1))
+            assert(StartPreview(n, 1084, 0, 1))
             s:advance(1)
             n:SetEncounterPreviewSpeed(8)
             assert((s.now - n.EncounterPreview.startTime) * 8 == -5)
@@ -146,7 +202,7 @@ return function(test, new, bosses)
     test("Changing speed during Get Safe keeps its waiting display until descent", function()
         local s, n = PreviewWorld(new, {encounter = 3540})
         for key, alert in pairs(n:GetEncounterAlertsForDifficulty(3540, 16)) do alert.enabled = key == "GetSafe" end
-        assert(n:StartEncounterPreview(3540, 16, 1))
+        assert(StartPreview(n, 3540, 16, 1))
         n:SeekEncounterPreview(164)
         s:advance(1)
         n:SetEncounterPreviewSpeed(8)
@@ -156,7 +212,7 @@ return function(test, new, bosses)
         n:SetEncounterPreviewSpeed(1)
         s:advance(7.1)
         assert(math.abs(s.alerts[2].hide - 7) < 0.026 and #s.sounds == 1)
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Seeking restores bar progress and replays only future cues at every speed", function()
@@ -168,7 +224,7 @@ return function(test, new, bosses)
                 Ticks = {4}, TTS = "Move", TTSTimer = 6, countdown = 2, sticky = 0}
             s.env.NSRT.EncounterAlerts[3540] = {[16] = {bar = bar}}
             local stops = 0
-            assert(n:StartEncounterPreview(3540, 16, speed, function() stops = stops + 1 end))
+            assert(StartPreview(n, 3540, 16, speed, function() stops = stops + 1 end))
             s:advance(3 / speed)
             n:SeekEncounterPreview(28)
             local a = s.alerts[2]
@@ -194,21 +250,40 @@ return function(test, new, bosses)
     test("Seeking exactly to a fractional speech cue still plays it", function()
         local s, n = PreviewWorld(new, {encounter = 3540, difficulty = 15, role = "TANK"})
         for key, alert in pairs(n:GetEncounterAlertsForDifficulty(3540, 15)) do alert.enabled = key == "Taunt" end
-        assert(n:StartEncounterPreview(3540, 15, 8))
+        assert(StartPreview(n, 3540, 15, 8))
         n:SeekEncounterPreview(335.22)
         s:advance(0.01)
         assert(#s.sounds == 1)
         n:SeekEncounterPreview(335.23)
         s:advance(0.02)
         assert(#s.sounds == 1)
-        n:StopEncounterPreview()
+        n:StopPractice()
+    end)
+
+    test("Enabling alerts mid-descent restores the waiting Get Safe and its timed phase without replaying speech", function()
+        local s, n = PreviewWorld(new, {encounter = 3540})
+        for key, alert in pairs(n:GetEncounterAlertsForDifficulty(3540, 16)) do alert.enabled = key == "GetSafe" end
+        n:SetPracticeDisplayEnabled("PracticeAlerts", false)
+        assert(StartPreview(n, 3540, 16, 8))
+        n:SeekEncounterPreview(170)
+        assert(#s.alerts == 0)
+        n:SetPracticeDisplayEnabled("PracticeAlerts", true)
+        assert(#s.alerts == 1 and s.alerts[1].duration == 0)
+        n:SetPracticeDisplayEnabled("PracticeAlerts", false)
+        s:advance(12 / 8)
+        assert(s.alerts[1].hide and #s.alerts == 1 and n.EncounterPreview.phase == 2)
+        n:SetPracticeDisplayEnabled("PracticeAlerts", true)
+        assert(#s.alerts == 2 and s.alerts[2].duration == 3 / 8)
+        s:advance(16 / 8)
+        assert(s.alerts[2].hide and #s.sounds == 0)
+        n:StopPractice()
     end)
 
     test("Seeking through Azhemoth descent restores waiting and timed Get Safe without stale speech", function()
         local s, n = PreviewWorld(new, {encounter = 3540})
         local alerts = n:GetEncounterAlertsForDifficulty(3540, 16)
         for key, alert in pairs(alerts) do alert.enabled = key == "GetSafe" end
-        assert(n:StartEncounterPreview(3540, 16, 8))
+        assert(StartPreview(n, 3540, 16, 8))
         n:SeekEncounterPreview(182)
         assert(n.EncounterPreview.phase == 2 and s.alerts[1].duration == 3 / 8)
         n:SeekEncounterPreview(170)
@@ -220,7 +295,7 @@ return function(test, new, bosses)
         n:SeekEncounterPreview(164)
         s:advance(34 / 8)
         assert(#s.sounds == 1 and s.sounds[1].text == "Get Safe" and s.alerts[6].hide)
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Forever seeking respects pre-pull, sticky phase boundaries and current load", function()
@@ -228,7 +303,7 @@ return function(test, new, bosses)
         local alert = {enabled = true, text = "Go", dur = 4, sticky = 5, phaseTimers = {[1] = {-2, 6}, [2] = {6}},
             loadConditions = {Difficulties = {[9] = true}}}
         s.env.NSRT.EncounterAlerts[1084] = {[0] = {test = alert}}
-        assert(n:StartEncounterPreview(1084, 0, 8))
+        assert(StartPreview(n, 1084, 0, 8))
         n:SeekEncounterPreview(12)
         assert(n.EncounterPreview.phase == 2 and s.alerts[2].duration == 2 / 8)
         n:SeekEncounterPreview(7)
@@ -254,23 +329,23 @@ return function(test, new, bosses)
             s.env.NSRT.EncounterAlerts[3540] = {[16] = {test = {enabled = true, internalID = "test", text = "Go",
                 timers = {6, 32}, dur = 6, TTS = "Stale", TTSTimer = 0, countdown = 3}}}
             local stops = 0
-            assert(n:StartEncounterPreview(3540, 16, 1, function() stops = stops + 1 end))
+            assert(StartPreview(n, 3540, 16, 1, function() stops = stops + 1 end))
             s:advance(3)
             assert(#s.sounds == 1)
-            if event == "stop" then n:StopEncounterPreview()
+            if event == "stop" then n:StopPractice()
             elseif event == "pull" then n:HideAllReminders()
             elseif event == "ENCOUNTER_START" then
                 s.env.NSRT.EncounterAlerts[3540] = nil
                 s:start()
-                assert(not n:StartEncounterPreview(3540, 16, 1))
+                assert(not StartPreview(n, 3540, 16, 1))
                 s:stop(false)
             else s:emit(event) end
-            n:StopEncounterPreview()
+            n:StopPractice()
             s:advance(40)
             assert(stops == 1 and not n.EncounterPreview and s.alerts[1].hide == 3)
             assert(#s.sounds == 1 and #s.alerts == 1)
             n.PrePullTimerEndTime = 45
-            assert(not n:StartEncounterPreview(3540, 16, 8))
+            assert(not StartPreview(n, 3540, 16, 8))
         end
     end)
 
@@ -279,7 +354,7 @@ return function(test, new, bosses)
         s.env.NSRT.EncounterAlerts[3470] = {[16] = {test = {enabled = true, internalID = "test", dur = 6, text = "Go",
             phaseTimers = {[1] = {-2, 10}, [1.5] = {8}, [2] = {10}}}}}
         s.env.NSRT.PhaseTimings = {[3470] = {[1.5] = 100, [2] = 200}}
-        assert(n:StartEncounterPreview(3470, 16, 8))
+        assert(StartPreview(n, 3470, 16, 8))
         assert(n.EncounterPreview.startTime == 1)
         s:advance(15)
         assert(n.EncounterPreview.phase == 1.5)
@@ -291,10 +366,10 @@ return function(test, new, bosses)
     test("Previous seasons preview ordinary imported timers without special estimates", function()
         for index, case in ipairs({{id = 3177, key = "Knock", start = 7}, {id = 3470, key = "Debuffs", start = 6.5}}) do
             local s, n = PreviewWorld(new, {encounter = case.id, difficulty = 16})
-            assert(n:StartEncounterPreview(case.id, 16, 8))
+            assert(StartPreview(n, case.id, 16, 8))
             s:advance(1)
             assert(s.alerts[1].id == case.key and s.alerts[1].time == case.start / 8)
-            n:StopEncounterPreview()
+            n:StopPractice()
         end
     end)
 
@@ -318,7 +393,7 @@ return function(test, new, bosses)
                     end
                     function n:StartArchaedasWarderEnergy() error("positioning widget opened during playback") end
                     local loaded = next(expected) ~= nil
-                    assert(n:StartEncounterPreview(id, difficulty, 8) == loaded, name .. " " .. role)
+                    assert(StartPreview(n, id, difficulty, 8) == loaded, name .. " " .. role)
                     if loaded then
                         previews = previews + 1
                         s:advance(n.EncounterPreview.duration / 8 + 1)
@@ -351,7 +426,7 @@ return function(test, new, bosses)
         for index, speed in ipairs({1, 8}) do
             local s, n = PreviewWorld(new, {encounter = 3540, difficulty = 15, role = "DAMAGER"})
             local alert = n:GetEncounterAlertsForDifficulty(3540, 15).CrystalTargeted
-            assert(n:StartEncounterPreview(3540, 15, speed))
+            assert(StartPreview(n, 3540, 15, speed))
             s:advance(420 / speed)
             local count = 0
             local impacts = {24.2, 56, 88, 179.28, 211.08, 243.08, 354.47, 386.27, 418.27}
@@ -364,19 +439,19 @@ return function(test, new, bosses)
                 end
             end
             assert(count == #impacts)
-            n:StopEncounterPreview()
+            n:StopPractice()
             alert.loadConditions = {Roles = {TANK = true}}
             local previous = #s.alerts
-            assert(n:StartEncounterPreview(3540, 15, speed))
+            assert(StartPreview(n, 3540, 15, speed))
             s:advance(s.now + 25 / speed)
             for i = previous + 1, #s.alerts do assert(s.alerts[i].id ~= "CrystalTargeted") end
-            n:StopEncounterPreview()
+            n:StopPractice()
         end
     end)
 
     test("Azhemoth holds Get Safe until the estimated descent, then resumes without speaking twice", function()
         local s, n = PreviewWorld(new, {encounter = 3540})
-        assert(n:StartEncounterPreview(3540, 16, 8))
+        assert(StartPreview(n, 3540, 16, 8))
         s:advance(170 / 8)
         assert(n.EncounterPreview.phase == 1)
         s:advance(186 / 8)
@@ -391,14 +466,14 @@ return function(test, new, bosses)
         assert(#seen == 2 and spoken == 1)
         assert(seen[1].time == 164.56 / 8 and seen[1].hide == seen[2].time and seen[2].time == 180.4 / 8)
         assert(math.abs(seen[2].hide - 185 / 8) < 0.026)
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Keth'rezar previews only the assigned slams and their directions, including at 8x", function()
         for index, speed in ipairs({1, 8}) do
             for group = 1, 6 do
                 local s, n = PreviewWorld(new, {encounter = 3541, group = group})
-                assert(n:StartEncounterPreview(3541, 16, speed))
+                assert(StartPreview(n, 3541, 16, speed))
                 s:advance(82 / speed)
                 local first, second = group <= 2, group == 3 or group == 4
                 local directions, soaks = 0, 0
@@ -417,7 +492,7 @@ return function(test, new, bosses)
                 end
                 assert(soaks == (group <= 4 and 1 or 0))
                 assert(directions == (group <= 4 and 6 or 0) and #s.sounds == directions)
-                n:StopEncounterPreview()
+                n:StopPractice()
                 s:advance(300)
                 assert(#s.sounds == directions and not n.EncounterPreview)
             end
@@ -432,7 +507,7 @@ return function(test, new, bosses)
             rolls = rolls + 1
             return rolls == 1 and 2 or 1
         end}, {__index = math})
-        assert(n:StartEncounterPreview(3541, 16, 8))
+        assert(StartPreview(n, 3541, 16, 8))
         s:advance(31 / 8)
         assert(s.alerts[2].id == "FirstTankSoak" and s.alerts[2].hide == s.alerts[3].time)
         assert(s.alerts[3].text == "Left" and s.alerts[5].text == "Right")
@@ -441,7 +516,7 @@ return function(test, new, bosses)
         local originalRolls = rolls
         n:SeekEncounterPreview(19)
         assert(rolls == originalRolls and s.alerts[#s.alerts].text == "Left")
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Keth'rezar preview inverts direction and suppresses a shorter generic slam", function()
@@ -450,10 +525,10 @@ return function(test, new, bosses)
         alerts.FirstTankSoak.dur = 2
         alerts.SlamDirection.ShowOppositeDirection = true
         s.env.math = setmetatable({random = function() return 1 end}, {__index = math})
-        assert(n:StartEncounterPreview(3541, 16, 1))
+        assert(StartPreview(n, 3541, 16, 1))
         s:advance(20)
         assert(#s.alerts == 2 and s.alerts[2].id == "SlamDirection" and s.alerts[2].text == "Left")
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Keth'rezar preview keeps Lines if Targeted is disabled and replaces longer Lines on targeting", function()
@@ -463,7 +538,7 @@ return function(test, new, bosses)
             alerts.Lines.dur = 12
             alerts.Lines.sticky = 3
             alerts.LinesTargeted.enabled = enabled
-            assert(n:StartEncounterPreview(3541, 16, 8))
+            assert(StartPreview(n, 3541, 16, 8))
             s:advance(100 / 8)
             local lines, targeted
             for row, alert in ipairs(s.alerts) do
@@ -478,7 +553,7 @@ return function(test, new, bosses)
                 if info.internalID == "Lines" and frame.info == info and frame:IsShown() then visible = true end
             end
             assert(visible == not enabled)
-            n:StopEncounterPreview()
+            n:StopPractice()
         end
     end)
 
@@ -486,7 +561,7 @@ return function(test, new, bosses)
         for difficulty = 15, 16 do
             local s, n = PreviewWorld(new, {encounter = 3542, difficulty = difficulty})
             local starts = difficulty == 15 and {112.81, 270.34, 428} or {122.76, 290.54, 458.22}
-            assert(n:StartEncounterPreview(3542, difficulty, 8))
+            assert(StartPreview(n, 3542, difficulty, 8))
             s:advance(510 / 8)
             local count = 0
             for row, alert in ipairs(s.alerts) do
@@ -498,7 +573,7 @@ return function(test, new, bosses)
                 end
             end
             assert(count == 3)
-            n:StopEncounterPreview()
+            n:StopPractice()
         end
     end)
 
@@ -508,7 +583,7 @@ return function(test, new, bosses)
             local alerts = n:GetEncounterAlertsForDifficulty(3546, difficulty)
             assert(not alerts.DirectiveWhirlwindEnd)
             if difficulty == 16 then assert(alerts.TransitionPuzzle.name == "Eclipsed Lattice") end
-            assert(n:StartEncounterPreview(3546, difficulty, 8))
+            assert(StartPreview(n, 3546, difficulty, 8))
             s:advance(212 / 8)
             local impacts = difficulty == 15 and {49.3, 97.6, 144.8, 193.2} or {49.3, 97.3, 144.8, 192.8}
             local count = 0
@@ -524,27 +599,27 @@ return function(test, new, bosses)
                 end
             end
             assert(count == 4 and puzzle == (difficulty == 16))
-            n:StopEncounterPreview()
+            n:StopPractice()
         end
     end)
 
     test("Gemellus preview rechecks disabled and deleted alerts before displaying them", function()
         local s, n = PreviewWorld(new, {encounter = 3545})
         local alerts = n:GetEncounterAlertsForDifficulty(3545, 16)
-        assert(n:StartEncounterPreview(3545, 16, 8))
+        assert(StartPreview(n, 3545, 16, 8))
         alerts.GravityPulse.enabled = false
         alerts.GravityPulseChannel = nil
         s:advance(30 / 8)
         for index, alert in ipairs(s.alerts) do assert(not alert.id:find("GravityPulse")) end
         assert(#s.sounds == 0)
-        n:StopEncounterPreview()
+        n:StopPractice()
     end)
 
     test("Forever boss preview uses shared custom alerts and separates unknown phases", function()
         local s, n = PreviewWorld(new, {encounter = 1084, interface = 16001, difficulty = 9})
         s.env.NSRT.EncounterAlerts[1084] = {[0] = {test = {enabled = true, internalID = "test", dur = 4, text = "Go",
             phase = {1, 2}, timers = {6}, loadConditions = {Difficulties = {[9] = true}}}}}
-        assert(n:StartEncounterPreview(1084, 0, 8))
+        assert(StartPreview(n, 1084, 0, 8))
         s:advance(3)
         assert(#s.alerts == 2 and s.alerts[1].time == 0.25 and s.alerts[2].time > s.alerts[1].hide)
     end)

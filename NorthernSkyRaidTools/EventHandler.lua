@@ -180,7 +180,6 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         if not self.ProcessedReminder then -- should only happen if there was never a ready check, good to have this fallback though in case the user connected/zoned in after a ready check or they never did a ready check
             self:ProcessReminder()
         end
-        self.TestingReminder = false
         self.IsInPreview = false
         self:InitAuraTracking(true)
         self.AuraGlowManualState = {}
@@ -457,6 +456,10 @@ function NSI:EventHandler(e, wowevent, internal, ...) -- internal checks whether
         end
     elseif e == "ADDON_RESTRICTION_STATE_CHANGED" and wowevent then
         local restrictionType, restrictionState = ...
+        if self.Practice and restrictionState == Enum.AddOnRestrictionState.Activating
+            and (restrictionType == Enum.AddOnRestrictionType.Combat or restrictionType == Enum.AddOnRestrictionType.Encounter) then
+            self:StopPractice(true)
+        end
         if self.BreakTimerSyncPending and not C_ChatInfo.InChatMessagingLockdown() then
             self:RequestBreakTimerSync()
         end

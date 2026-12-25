@@ -44,6 +44,7 @@ BossTimelines\BossTimelines.lua
 BossTimelines\BossTimelines.xml [AllowLoadGameType standard]
 Media.lua
 Comms.lua
+Practice.lua
 NickNames.lua
 EventHandler.lua
 VersionCheck.lua

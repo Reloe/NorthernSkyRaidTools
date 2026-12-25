@@ -33,9 +33,21 @@ return function(sim)
     end
     function frame:GetObjectType() return self.kind end
     function frame:SetParent(parent) self.parent=parent end
+    local function StartUpdates(f)
+        local origin, step = sim.now, 1
+        f.updateTimer=env.C_Timer.NewTicker(0.025,function(timer)
+            step=step+1
+            timer.at=origin+step/40
+            f:OnUpdate(0.025)
+        end)
+    end
+    function frame:GetScript(key) return self[key] end
     function frame:SetScript(key,fn)
         self[key]=fn
-        if key=="OnUpdate" and not fn and self.updateTimer then self.updateTimer:Cancel() end
+        if key=="OnUpdate" and self.entry then
+            self.updateTimer:Cancel()
+            if fn then StartUpdates(self) end
+        end
     end
     function frame:CreateTexture() return setmetatable({kind="Texture",parent=self},frame) end
     function frame:CreateFontString() return setmetatable({kind="FontString",parent=self,shown=true},frame) end
@@ -46,6 +58,12 @@ return function(sim)
     function frame:SetSize(width,height) self.width,self.height=width,height end
     function frame:GetWidth() return self.width end
     function frame:GetHeight() return self.height end
+    function frame:Pause() self.pausedAt = sim.now end
+    function frame:IsPaused() return self.pausedAt ~= nil end
+    function frame:Resume()
+        if self.pausedAt then self.start = self.start + sim.now - self.pausedAt end
+        self.pausedAt = nil
+    end
     function frame:SetCooldown(start,duration)
         self.start,self.duration=start,duration
         if self.parent.entry then
@@ -132,12 +150,7 @@ return function(sim)
         if self.Swipe then entry.progress[1]={sim.now,self.Swipe.start,self.Swipe.duration} end
         if self.value then self:SetValue(self.value) end
         -- Dispatch the addon's own throttled OnUpdate only while the reminder is visible.
-        local step=1
-        self.updateTimer=env.C_Timer.NewTicker(0.025,function(timer)
-            step=step+1
-            timer.at=entry.time+step/40
-            self:OnUpdate(0.025)
-        end)
+        StartUpdates(self)
     end
 
     function frame:Hide()

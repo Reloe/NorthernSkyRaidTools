@@ -179,7 +179,7 @@ function NSI:CreateReminder(info)
     return info
 end
 
-local function GetReminderInput(self)
+local function GetReminderInput(self, practiceEncounter)
     local str = ""
     -- self:IsUsingTLReminders() makes it process the note but then stops the display at a later point. This allows still displaying the note.
     if (NSRT.ReminderSettings.enabled or self:IsUsingTLReminders()) and self.Reminder then str = self.Reminder end
@@ -193,6 +193,14 @@ local function GetReminderInput(self)
     end
     if NSRT.ReminderSettings.PersNote or self:IsUsingTLReminders() then
         local note = self.PersonalReminder or ""
+        if practiceEncounter then
+            local spec = NSRT.PersonalReminderSpecs[self.LoadedPersonalReminder]
+            if tonumber(note:match("EncounterID:(%d+)")) ~= practiceEncounter or (spec and spec ~= self:GetMySpecID()) then
+                -- Resolve the pull assignment without switching the live note or its saved selection.
+                local name = self:GetPersonalReminderForEncounter(practiceEncounter)
+                note = NSRT.PersonalReminders[name] or ""
+            end
+        end
         str = (note == "" and str) or (str ~= "" and note.."\n"..str) or note
     end
     if str ~= "" then
@@ -254,6 +262,60 @@ function NSI:GetAssignedReminderSpells()
     return spells
 end
 
+local function ReminderFields(self, line)
+    local DisplayType = line:match("DisplayType:([^;]+)")
+    local text = line:match("text:([^;]+)")
+    local phase = line:match("ph:(%d*%.?%d+)")
+    local dur = line:match("dur:(%d*%.?%d+)")
+    local TTS = line:match("TTS:([^;]+)")
+    local TTSTimer = line:match("TTSTimer:(%d*%.?%d+)")
+    local countdown = line:match("countdown:(%d+)")
+    local sound = line:match("sound:([^;]+)")
+    local rawSound = sound
+    if sound then
+        local soundPath = self.LSM:Fetch("sound", rawSound)
+        if ((not soundPath) or soundPath == 1) then
+            local cleanSound = sound:gsub("|c%x%x%x%x%x%x%x%x", "")
+                                    :gsub("|r", "")
+                                    :match("^[%s|]*(.-)[%s|]*$")
+            sound = cleanSound
+        end
+    end
+    local glowunit = line:match("glowunit:([^;]+)")
+    local bossSpellID = line:match("bossSpell:(%d+)")
+    local colors = line:match("colors:([^;]+)")
+    return DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors
+end
+
+function NSI:GetPracticeReminders(target, includeAll)
+    local reminders = {}
+    local str, TagMatchesPlayer = GetReminderInput(self, target)
+    if not str then return reminders end
+    local encID, firstline, tag, time, spellID = 0
+    local added = {}
+    for line in str:gmatch('([^\n]*)\n') do
+        encID, firstline, tag, time, spellID = ReminderLine(line, encID)
+        if encID == target and not firstline and time and tag and not line:match("assign:([^;]+)")
+            and (includeAll or NSRT.ReminderSettings.ShowAllReminders or TagMatchesPlayer(tag)) then
+            local DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors = ReminderFields(self, line)
+            if text or spellID then
+                local seconds = tonumber(time)
+                phase = seconds < 0 and 1 or tonumber(phase) or 1
+                local key = phase..time..tag..(text or spellID)
+                if not added[key] then
+                    added[key] = true
+                    reminders[#reminders+1] = {
+                        practiceReminder = true, time = seconds, phase = phase, spellID = spellID, text = text,
+                        DisplayType = DisplayType, textColors = colors, countdown = countdown, glowunit = glowunit,
+                        sound = sound, dur = tonumber(dur), TTS = TTS, TTSTimer = TTSTimer,
+                    }
+                end
+            end
+        end
+    end
+    return reminders
+end
+
 function NSI:ProcessReminder()
     self.ProcessedReminder = {}
     local remindertable = {}
@@ -290,28 +352,7 @@ function NSI:ProcessReminder()
                 end
                 firstline = true
             end
-            local DisplayType = line:match("DisplayType:([^;]+)")
-            local text = line:match("text:([^;]+)")
-            local phase = line:match("ph:(%d*%.?%d+)")
-            local dur = line:match("dur:(%d*%.?%d+)")
-            local TTS = line:match("TTS:([^;]+)")
-            local TTSTimer = line:match("TTSTimer:(%d*%.?%d+)")
-            local countdown = line:match("countdown:(%d+)")
-            local sound = line:match("sound:([^;]+)")
-            local rawSound = sound
-             --FIX Remove color codes
-            if sound then
-                local soundPath = self.LSM:Fetch("sound", rawSound)
-                if ((not soundPath) or soundPath == 1) then
-                    local cleanSound = sound:gsub("|c%x%x%x%x%x%x%x%x", "")
-                                            :gsub("|r", "")
-                                            :match("^[%s|]*(.-)[%s|]*$")
-                    sound = cleanSound
-                end
-            end
-            local glowunit = line:match("glowunit:([^;]+)")
-            local bossSpellID = line:match("bossSpell:(%d+)")
-            local colors = line:match("colors:([^;]+)")
+            local DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors = ReminderFields(self, line)
             local timed = time and tag and (text or spellID)
             if timed and encID and encID ~= 0 and not firstline then
                 local displayLine = line
@@ -795,6 +836,10 @@ function NSI:SetProperties(F, info, s)
     end)
     F.info = info
     F:SetScript("OnHide", function()
+        if F.practiceUpdate then
+            F.practiceUpdate = nil
+            if F.Swipe and F.Swipe:IsPaused() then F.Swipe:Resume() end
+        end
         local timers = self.ReminderSoundTimers and self.ReminderSoundTimers[info]
         if timers then
             for _, timer in pairs(timers) do
@@ -1903,6 +1948,8 @@ function NSI:CountdownNoteFrame(frame)
 end
 
 function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
+    self.PullCountdownEnd = event == "START_PLAYER_COUNTDOWN" and GetTime() + timeRemaining or nil
+    if self.Practice then self:StopPractice(true) end
     if self.PrePullReminderTimers then
         for timerIndex, timer in ipairs(self.PrePullReminderTimers) do timer:Cancel() end
     end
@@ -2044,7 +2091,6 @@ end
 
 function NSI:StopAllPreviews()
     self.IsInPreview = false
-    self.TestingReminder = false
     if self.PreviewTicker then
         self.PreviewTicker:Cancel()
         self.PreviewTicker = nil
@@ -2079,7 +2125,7 @@ function NSI:StopAllPreviews()
 end
 
 function NSI:HideAllReminders(FullReset)
-    if self.EncounterPreview then self:StopEncounterPreview() end
+    if self.Practice then self:StopPractice() end
     ClearBossCastAlertEvents(self)
     self.GlowStarted = {}
     if self.ReminderSoundTimers then
@@ -2136,7 +2182,6 @@ function NSI:HideAllReminders(FullReset)
     if self.EncounterAlertStop[self.EncounterID] then self.EncounterAlertStop[self.EncounterID](self) end
     self.EncounterID = nil
     self.Phase = nil
-    self.TestingReminder = false
     self.ProcessedReminder = nil
 end
 

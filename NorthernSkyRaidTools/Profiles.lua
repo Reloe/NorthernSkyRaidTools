@@ -198,6 +198,9 @@ function NSI:AddMissingDefaults()
 
         -- General Settings
         Settings = {
+            RaidPractice = "Guild",
+            PracticeReminders = true,
+            PracticeAlerts = true,
             Language = "Auto",
             GlobalFont = "Expressway",
             GlobalFontSize = 20,
