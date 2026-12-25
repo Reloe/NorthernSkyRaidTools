@@ -1,7 +1,7 @@
 local recordings = dofile("tools/sim/recordings.lua")
 local replay = dofile("tools/sim/replay.lua")
 
-return function(test,new)
+return function(test,new,bosses)
     test("A blank realm defers profile selection until login without using the incomplete key",function()
         local s=new{encounter=3445}
         local n,env=s.nsi,s.env
@@ -74,6 +74,125 @@ return function(test,new)
         s:advance(10)
         assert(#s.alerts==1 and s.alerts[1].time==8.5 and s.alerts[1].text=="Move")
         s:stop(true)
+    end)
+
+    test("Reminder test playback ignores rows outside an encounter section", function()
+        local s = new{encounter=3540, defaults=false, note=[[
+time:10;text:Headerless;tag:everyone;
+time:-4;text:Early;tag:everyone;
+EncounterID:3540;
+time:10;text:Valid;tag:everyone;
+Name:Next;
+time:10;text:No encounter;tag:everyone;
+]]}
+        s.nsi:ProcessReminder()
+        assert(not s.nsi.PrePullReminders[0])
+        assert(s.nsi.DisplayedExtraReminder == "")
+        s.nsi:StartReminders(1, true)
+        s:advance(11)
+        assert(#s.alerts == 1 and s.alerts[1].text == "Valid")
+    end)
+
+    test("Ready check warns locally for missing assigned spells using current tags and spellbooks", function()
+        local s = new{encounter=3470, defaults=false, personalNotes=true, instance=3004,
+            minimapZone="Arena", areas={[17680]="Arena"}}
+        local shared = [[
+EncounterID:3470;
+time:12;tag:Alex;spellid:1;
+time:14;tag:group1;spellid:1;
+time:14;tag:everyone;spellid:2;
+time:14;tag:71;spellid:3;
+time:14;tag:Alex;spellid:4;
+time:14;tag:Alex;spellid:5;
+time:14;tag:Alex;spellid:6;
+time:14;tag:SomeoneElse;spellid:9;
+time:14;tag:Alex;bossSpell:9;text:Move;
+tag:Alex;assign:Left;
+]]
+        local n, env = s.nsi, s.env
+        assert(loadfile("NorthernSkyRaidTools/ReadyCheck.lua", "t", env))("NorthernSkyRaidTools", n)
+        local function ignore() end
+        n.RebuildAuraSounds, n.CacheUnitFrames, n.RefreshDebuffOverviewContainers = ignore, ignore, ignore
+        n.HideReadyCheckConsumables, n.CheckRaidBuff = ignore, ignore
+        function n:GearCheck(text) return text end
+        function n:DisplayText(text) s.ready = text end
+        env.C_ChatInfo = {InChatMessagingLockdown=function() return false end}
+        env.UnitLevel = function() return 90 end
+        env.NSRT.ReadyCheckSettings = {AssignedSpellCheck=true}
+        env.NSRT.ReminderSettings.ShowAllReminders = true
+        env.Enum.SpellBookSpellBank = {Player=0, Pet=1}
+        local names = {[1]="Wall", [2]="Known", [3]="Pet", [4]="Potion", [5]="Passive", [7]="Barrier"}
+        local learned, calls = false, 0
+        function env.C_Spell.GetSpellName(id)
+            assert(id ~= 9)
+            calls = calls + 1
+            return names[id]
+        end
+        function env.C_Spell.IsConsumableSpell(id) return id == 4 end
+        function env.C_Spell.IsSpellPassive(id) return id == 5 end
+        env.C_SpellBook = {IsSpellKnownOrInSpellBook=function(id, bank, overrides)
+            assert(overrides)
+            return learned or (bank == 0 and id == 2) or (bank == 1 and id == 3)
+        end}
+        local db = env.NSRT
+        function n:GetProfileKey() return "Alex" end
+        n.UpdateReminderFrame = ignore
+        db.ActivePersonalReminderSpecs, db.PersonalReminderSpecs, db.StoredPersonalReminder = {}, {}, {}
+        db.ActivePersonalReminder = {Alex={[3470]="Personal"}}
+        db.PersonalReminders = {Personal="EncounterID:3470;\ntime:-3;tag:healer;spellid:7;"}
+        env.UnitIsGroupLeader = function(unit) return unit == "raid2" end
+        s:emit("READY_CHECK", "Leader")
+        assert(n.LoadedPersonalReminder == "Personal" and calls == 0)
+        s:advance(0.5)
+        n:EventHandler("NSI_REM_SHARE", false, true, "raid2", shared)
+        assert(n.Reminder == shared and calls == 0)
+        s.units.player.role = "HEALER"
+        s:advance(1.1)
+        assert(calls == 7 and s.ready == "|cFFFF0000Assigned but not learned|r  Barrier, Wall\nLeft", s.ready)
+        learned = true
+        n:EventHandler("NSI_READY_CHECK", false, true)
+        assert(s.ready == "Left" and calls == 14)
+        env.NSRT.ReadyCheckSettings.AssignedSpellCheck = false
+        learned = false
+        n:EventHandler("NSI_READY_CHECK", false, true)
+        assert(s.ready == "Left" and calls == 14)
+        env.NSRT.ReadyCheckSettings.AssignedSpellCheck = true
+        s.combat = true
+        n:EventHandler("NSI_READY_CHECK", false, true)
+        assert(s.ready == "Left" and calls == 14)
+        s.combat = false
+        s.options.difficulty = 23
+        n:EventHandler("NSI_READY_CHECK", false, true)
+        assert(s.ready == "Left" and calls == 14)
+    end)
+
+    test("Assigned spells use the active notes without validating their boss against the instance", function()
+        local s = new{encounter=3540, defaults=false, note="EncounterID:3540;\ntime:5;tag:everyone;spellid:1;"}
+        local n, settings = s.nsi, s.env.NSRT.ReminderSettings
+        s.env.VMRT = {Note={Text1="EncounterID:3541;\ntime:5;tag:Alex;spellid:2;"}}
+        assert(n:GetAssignedReminderSpells()[1])
+        settings.MRTNote = true
+        s.options.instance = 3086
+        local spells = n:GetAssignedReminderSpells()
+        assert(spells[1] and spells[2])
+        settings.MRTNote, settings.IgnoreEveryone = false, true
+        assert(not n:GetAssignedReminderSpells()[1])
+        settings.enabled = false
+        assert(not n:GetAssignedReminderSpells())
+    end)
+
+    test("Personal reminders still auto-load on pull after a missed ready check", function()
+        local s = new{encounter=3470, defaults=false, personalNotes=true}
+        local n, db = s.nsi, s.env.NSRT
+        function n:GetProfileKey() return "Alex" end
+        function n:UpdateReminderFrame() end
+        db.ActivePersonalReminderSpecs, db.PersonalReminderSpecs, db.StoredPersonalReminder = {}, {}, {}
+        db.ActivePersonalReminder = {Alex={[3470]="Personal"}}
+        db.PersonalReminders = {Personal="EncounterID:3470;\ntime:10;tag:Alex;text:Move;"}
+        s:start()
+        s:advance(10)
+        assert(n.LoadedPersonalReminder == "Personal" and s.alerts[1].text == "Move")
+        s:stop(false)
     end)
 
     test("Forever uses one custom alert across difficulties, rejecting retail difficulty",function()
@@ -493,8 +612,8 @@ return function(test,new)
         end
     end)
 
-    test("All seven 12.2 scripted bosses start and clean up for Heroic and Mythic",function()
-        for id=3540,3546 do
+    for bossIndex,id in ipairs(bosses.CurrentEncounterIDList) do
+        test(("Start and cleanup %d %s for all roles on Heroic and Mythic"):format(id,bosses.BossNames[id]),function()
             for difficulty=15,16 do
                 for index,role in ipairs({"DAMAGER","TANK","HEALER"}) do
                     local s=new{encounter=id,difficulty=difficulty,role=role,threat=3}
@@ -503,9 +622,9 @@ return function(test,new)
                     s:stop(false)
                     local before=#s.alerts
                     s:advance(600)
-                    assert(#s.alerts==before,"stale alerts for "..id)
+                    assert(#s.alerts==before,"stale alerts for "..id.." "..difficulty.." "..role)
                 end
             end
-        end
-    end)
+        end)
+    end
 end

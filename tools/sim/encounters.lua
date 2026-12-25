@@ -186,6 +186,89 @@ return function(test, new)
         sim:stop(false)
     end)
 
+    test("Raid group loads also require matching player filters on Retail and Forever", function()
+        for index, options in ipairs({{encounter=3540}, {encounter=1084, interface=16002, difficulty=9}}) do
+            local s = new(options)
+            local alert = {loadConditions={Groups={[1]=true, [6]=true}, Roles={DAMAGER=true}}}
+            for group = 1, 7 do
+                options.group = group
+                assert(s.nsi:EvaluateLoad(alert) == (group == 1 or group == 6))
+            end
+            options.group = 6
+            alert.loadConditions.Roles = {TANK=true}
+            assert(not s.nsi:EvaluateLoad(alert))
+            alert.loadConditions.Roles = nil
+            alert.loadConditions.Groups = {}
+            options.group = 7
+            assert(s.nsi:EvaluateLoad(alert))
+        end
+    end)
+
+    test("Keth'rezar soaks use only the Load tab for groups and keep Heroic unrestricted", function()
+        local s = new{encounter=3541}
+        local n = s.nsi
+        local mythic = n:GetEncounterAlertsForDifficulty(3541, 16)
+        local heroic = n:GetEncounterAlertsForDifficulty(3541, 15)
+        for index, key in ipairs({"FirstSoak", "SecondSoak", "FirstTankSoak", "SecondTankSoak"}) do
+            local alert, other = mythic[key], heroic[key]
+            assert(not alert.extraOptions and not other.extraOptions)
+            local first = index % 2 == 1
+            for group = 1, 6 do
+                s.options.group = group
+                assert(n:EvaluateLoad(alert) == (group <= 4 and (group <= 2) == first))
+                assert(n:EvaluateLoad(other))
+            end
+            if index <= 2 then
+                n:TranslateEncounterAlert(3541, key, alert, "enUS")
+                assert(alert.text == "Soak" and alert.textColors[1] == 0 and alert.textColors[2] == 1)
+                assert(other.text == (index == 1 and "First Soak" or "Second Soak"))
+                assert(other.textColors[index == 1 and 2 or 1] == 1)
+            end
+            other.loadConditions = {Roles={DAMAGER=true}}
+            n:SaveAlertData(alert, "loadConditions", {Groups={[2]=true, [5]=true, [6]=true}}, 3541, 16, key, true)
+            assert(other.loadConditions.Roles.DAMAGER and not other.loadConditions.Groups)
+            n:SaveAlertData(other, "loadConditions", {Roles={DAMAGER=true}})
+            assert(s.env.NSAPI:SaveAlertData(3541, 15, key, "loadConditions", nil))
+            assert(not other.loadConditions and not alert.loadConditions.Roles)
+            for group = 1, 6 do
+                s.options.group = group
+                assert(n:EvaluateLoad(alert) == (group == 2 or group >= 5))
+            end
+            n:SaveAlertData(alert, "loadConditions", {Groups={}}, 3541, 16, key, true)
+            s.options.group = 1
+            assert(n:EvaluateLoad(alert))
+        end
+    end)
+
+    test("Mythic Keth'rezar filters both soak batches including paired directions and voice", function()
+        for group = 1, 6 do
+            local sim = new{encounter=3541, group=group}
+            sim:start()
+            sim:advance(18)
+            sim:emit("CHAT_MSG_RAID")
+            sim:advance(59)
+            sim:emit("CHAT_MSG_YELL")
+            sim:advance(65)
+            local first, second = group <= 2, group == 3 or group == 4
+            checkAlerts(sim, "FirstSoak", first and {{7,10}} or {})
+            checkAlerts(sim, "SecondSoak", second and {{47,10}} or {})
+            checkAlerts(sim, "SlamDirection", first and {{18,3.5},{20.5,4}} or second and {{59,2.9},{60.9,4}} or {})
+            for index, alert in ipairs(sim.alerts) do
+                if alert.id == "FirstTankSoak" then assert(first) end
+                if alert.id == "SecondTankSoak" then assert(second) end
+            end
+            local calls = group <= 4 and 2 or 0
+            assert(#sim.sounds == calls)
+            if calls > 0 then
+                assert(sim.sounds[1].time == (first and 18 or 59))
+                assert(sim.sounds[2].time == (first and 21.5 or 61.9))
+            end
+            sim:stop(false)
+            sim:advance(180)
+            assert(#sim.sounds == calls and not sim.nsi.KethrezarSlamDirectionDisplays)
+        end
+    end)
+
     test("Keth'rezar targeting suppresses only the corresponding Lines before or after it appears", function()
         for index, case in ipairs({{time = 85.6}, {time = 88}, {time = 88, disabled = true}}) do
             local sim = new{encounter = 3541, difficulty = 16}

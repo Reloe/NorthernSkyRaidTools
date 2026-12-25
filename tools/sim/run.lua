@@ -25,9 +25,12 @@ local function tests()
         end
     end
     local new=dofile("tools/sim/engine.lua")
+    local bosses={}
+    assert(loadfile("NorthernSkyRaidTools/BossData.lua"))("NorthernSkyRaidTools",bosses)
+    assert(#bosses.CurrentEncounterIDList>0,"empty current encounter list")
     dofile("tools/sim/encounters.lua")(test,new)
-    dofile("tools/sim/previewtests.lua")(test,new)
-    dofile("tools/sim/tests.lua")(test,new)
+    dofile("tools/sim/previewtests.lua")(test,new,bosses)
+    dofile("tools/sim/tests.lua")(test,new,bosses)
     dofile("tools/sim/secrettests.lua")(test,new)
     dofile("tools/sim/auratests.lua")(test,new)
     dofile("tools/sim/wrappedtests.lua")(test)

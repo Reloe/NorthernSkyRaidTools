@@ -205,6 +205,38 @@ return function(test, new)
         assert(not n.PaceComparisonState and not n.PaceComparisonFrame:IsShown())
     end)
 
+    test("Pace interpolates from full health at pull per unit unless a starting target exists", function()
+        local sim = new{encounter=3540}
+        local n, env = sim.nsi, sim.env
+        local thresholds = {
+            {unit="boss1", phase=1, time=10, expected=80},
+            {unit="boss2", phase=1, time=0, expected=70},
+            {unit="boss2", phase=1, time=10, expected=60},
+            {unit="boss1", phase=2, time=10, expected=40},
+        }
+        env.NSRT.PaceComparison = {Bosses={[3540]={enabled=true, thresholds=thresholds}},
+            Display={RefreshInterval=1, FontSize=20, LineSpacing=3, AheadColor={0,1,0},
+                CloseBehindColor={1,1,0}, BehindColor={1,0.5,0}, FarBehindColor={1,0,0}}}
+        n.ValidateFontPath = function() return "font" end
+        sim:unit("boss1", {exists=true, health=90, maxHealth=100})
+        sim:unit("boss2", {exists=true, health=70, maxHealth=100})
+        n.PhaseSwapTime = 0
+        n:StartPaceComparison(3540,16)
+        local lines = n.PaceComparisonFrame.lines
+        assert(sim:matchesSecret(lines[1].Delta.text, "-10.0%"))
+        assert(sim:matchesSecret(lines[2].Delta.text, "0.0%"))
+        sim:advance(5)
+        assert(sim:matchesSecret(lines[1].Delta.text, "0.0%"))
+        assert(sim:matchesSecret(lines[2].Delta.text, "+5.0%"))
+        sim:advance(10)
+        assert(sim:matchesSecret(lines[1].Delta.text, "+10.0%"))
+        n.PhaseSwapTime = 10
+        n:SchedulePaceComparisonPhase(2,3540)
+        assert(sim:matchesSecret(lines[1].Delta.text, "+50.0%"))
+        assert(#thresholds == 4 and #n.PaceComparisonState.thresholds == 4)
+        n:StopPaceComparison()
+    end)
+
     test("Coiled Altar pace uses the revived bosses' health pools from phase 2.5", function()
         local sim = new{encounter=3429}
         local n, env = sim.nsi, sim.env

@@ -276,6 +276,9 @@ return function(options)
     env.UnitIsGroupAssistant = env.UnitIsGroupLeader
     env.GetNumGroupMembers = function() return options.size or 20 end
     env.UnitInRaid = function(token) return token=="player" and 1 or tonumber(token:match("^raid(%d+)$")) end
+    env.GetRaidRosterInfo = function(index)
+        if index == 1 then return player.name, 0, options.group or 1 end
+    end
     env.IsInRaid = function() return true end
     env.Enum = {EncounterTimelineEventSource={Encounter=0,Script=1,EditMode=2},
         EncounterEventSeverity={Low=0,Medium=1,High=2}, PowerType={Energy=3}, LuaCurveType={Linear=0,Step=1},

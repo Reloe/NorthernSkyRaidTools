@@ -26,6 +26,8 @@ Timed alerts from older seasons work when imported. User-created alerts without 
 
 For each new alert, test the encounter trigger, display, audio and cleanup in the sandbox. Cover Preview Boss at normal and accelerated speed, including role restrictions. Highly custom displays may keep a dedicated preview.
 
+The simulator reads `NSI.CurrentEncounterIDList` for start, cleanup and 8× preview checks on Heroic and Mythic. Each boss gets a row with unique alerts shown across all roles, total definitions and the number of roles that could start playback. Keth’rezar’s Lines yields to Targeted, and Warder Energy uses a separate preview. An `EMPTY` row means no alerts were tested for that difficulty. Only unfinished bosses listed in `previewtests.lua` can be empty. Remove the exemption when both difficulties have alerts. Coverage starts as soon as definitions exist.
+
 The in-game preview uses saved alert timers, existing boss timelines and Season 3 estimates defined by `NSI.EncounterPreviewTimings[encID]` in each matching boss file under `NorthernSkyRaidTools/EncounterAlerts/MidnightS3/`. Phase starts and special alert impacts are absolute seconds from pull. Keep them separate from live mechanics and from the recorded replay below. Run `lua tools/sim/run.lua check` to exercise playback, phase boundaries, audio, load filters and cleanup. Check actual frame placement and voice playback in WoW.
 
 ## Watch a pull

@@ -68,14 +68,14 @@ return function(options)
     addon("AuraTracking.lua")
 
     -- Replace display and external subsystem boundaries, leaving scheduling and load checks in NSRT.
-    for key in ("LoadPersReminder InitAuraSystem InitAuraTracking InitAuraGlows UpdateAuraGlowVisibility "..
+    if not options.personalNotes then n.LoadPersReminder = ignore end
+    for key in ("InitAuraSystem InitAuraTracking InitAuraGlows UpdateAuraGlowVisibility "..
         "UpdateAuraTrackingEncounterVisibility "..
         "CreateAuraContainerCircle HideAuraContainerCircle ReadInterruptNote ResetInterrupts HideInterruptBar HideInterrupt "..
         "RegisterAuraSoundCategory RegisterBuiltinAuraGlow MakeDraggable GetGlobalFontPath DisplaySecretText"):gmatch("%S+") do
         n[key] = ignore
     end
     function n:GetMySpecID() return options.spec or 71 end
-    function n:GetSubGroup() return 1 end
     n.LSM = {Fetch=ignore}
     function n.LS.MySpecialization()
         return n:GetMySpecID(), sim.units.player.role, options.position or "MELEE"

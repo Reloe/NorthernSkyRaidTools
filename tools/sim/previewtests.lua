@@ -10,7 +10,7 @@ local function PreviewWorld(new, options)
     return sim, sim.nsi
 end
 
-return function(test, new)
+return function(test, new, bosses)
     test("Oracle preview anchors the first beam and all three Interrupt Adds warnings to Cosmic Release", function()
         for difficulty, release in pairs({[15] = 234.65, [16] = 248}) do
             for index, speed in ipairs({1, 8}) do
@@ -298,30 +298,54 @@ return function(test, new)
         end
     end)
 
-    test("Season 3 preview plays loaded timed alerts and stops at the last display", function()
-        for id = 3540, 3546 do
+    local unfinished = {[3549] = true, [3547] = true}
+    for bossIndex, id in ipairs(bosses.CurrentEncounterIDList) do
+        test(("8x preview %d %s"):format(id, bosses.BossNames[id]), function()
+            local report = {}
             for difficulty = 15, 16 do
+                local name = difficulty == 15 and "Heroic" or "Mythic"
+                local count, previews, displayed = 0, 0, {}
                 for index, role in ipairs({"TANK", "HEALER", "DAMAGER"}) do
-                    local s, n = PreviewWorld(new, {encounter = id, difficulty = difficulty, role = role})
-                    local seen = {}
+                    local s, n = PreviewWorld(new, {encounter = id, difficulty = difficulty, role = role, group = index})
+                    local alerts = n:GetEncounterAlertsForDifficulty(id, difficulty) or {}
+                    local seen, expected = {}, {}
+                    for key, alert in pairs(alerts) do
+                        if index == 1 then count = count + 1 end
+                        local excluded = (id == 3546 and key == "WarderEnergy") or (id == 3541 and key == "Lines")
+                        if not excluded and alert.enabled and n:EvaluateLoad(alert, false, false, id) then
+                            expected[key] = true
+                        end
+                    end
                     function n:StartArchaedasWarderEnergy() error("positioning widget opened during playback") end
-                    assert(n:StartEncounterPreview(id, difficulty, 8))
-                    local duration = n.EncounterPreview.duration
-                    s:advance(duration / 8 + 1)
+                    local loaded = next(expected) ~= nil
+                    assert(n:StartEncounterPreview(id, difficulty, 8) == loaded, name .. " " .. role)
+                    if loaded then
+                        previews = previews + 1
+                        s:advance(n.EncounterPreview.duration / 8 + 1)
+                    end
                     assert(not n.EncounterPreview and not n.Phase and not n.EncounterID)
                     for row, a in ipairs(s.alerts) do
                         assert(a.hide and a.hide > a.time, id .. " left an invalid " .. a.id)
                         seen[a.id] = true
+                        displayed[a.id] = true
                     end
-                    for key, alert in pairs(n:GetEncounterAlertsForDifficulty(id, difficulty)) do
-                        local expected = alert.enabled and n:EvaluateLoad(alert, false, false, id)
-                        if (id == 3546 and key == "WarderEnergy") or (id == 3541 and key == "Lines") then expected = false end
-                        assert((seen[key] == true) == expected, id .. " " .. role .. " " .. key)
+                    for key in pairs(alerts) do
+                        assert(seen[key] == expected[key], name .. " " .. role .. " " .. key)
                     end
                 end
+                if count == 0 then
+                    assert(unfinished[id], name .. " missing all alert definitions")
+                    report[#report + 1] = name .. " EMPTY (not yet implemented)"
+                else
+                    assert(previews > 0, name .. " no role could preview any alerts")
+                    local played = 0
+                    for key in pairs(displayed) do played = played + 1 end
+                    report[#report + 1] = ("%s %d/%d alerts shown, %d/3 roles"):format(name, played, count, previews)
+                end
             end
-        end
-    end)
+            print("    " .. id .. "  " .. table.concat(report, " | "))
+        end)
+    end
 
     test("Azhemoth previews Sling circles at shot times and respects load filters", function()
         for index, speed in ipairs({1, 8}) do
@@ -368,6 +392,36 @@ return function(test, new)
         assert(seen[1].time == 164.56 / 8 and seen[1].hide == seen[2].time and seen[2].time == 180.4 / 8)
         assert(math.abs(seen[2].hide - 185 / 8) < 0.026)
         n:StopEncounterPreview()
+    end)
+
+    test("Keth'rezar previews only the assigned slams and their directions, including at 8x", function()
+        for index, speed in ipairs({1, 8}) do
+            for group = 1, 6 do
+                local s, n = PreviewWorld(new, {encounter = 3541, group = group})
+                assert(n:StartEncounterPreview(3541, 16, speed))
+                s:advance(82 / speed)
+                local first, second = group <= 2, group == 3 or group == 4
+                local directions, soaks = 0, 0
+                for row, alert in ipairs(s.alerts) do
+                    if alert.id == "SlamDirection" then
+                        directions = directions + 1
+                        assert((alert.time * speed < 45) == first)
+                    elseif alert.id == "FirstSoak" or alert.id == "SecondSoak" then
+                        soaks = soaks + 1
+                        assert(alert.text == "Soak" and (alert.id == "FirstSoak") == first)
+                    elseif alert.id == "FirstTankSoak" then
+                        assert(first)
+                    elseif alert.id == "SecondTankSoak" then
+                        assert(second)
+                    end
+                end
+                assert(soaks == (group <= 4 and 1 or 0))
+                assert(directions == (group <= 4 and 6 or 0) and #s.sounds == directions)
+                n:StopEncounterPreview()
+                s:advance(300)
+                assert(#s.sounds == directions and not n.EncounterPreview)
+            end
+        end
     end)
 
     test("Mythic Keth'rezar rolls each pair independently and delays the opposite call", function()
