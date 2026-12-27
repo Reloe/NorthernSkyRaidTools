@@ -56,6 +56,10 @@ local ConsumableCategories = {
             275267, -- Hearty Amani Cornucopia
             275268, -- Hearty Loa's Gathering
             275269, -- Hearty Feast of Knowledge
+            242275, -- Royal Roast
+            255847, -- Impossibly Royal Roast
+            255848, -- Flora Frenzy
+            242274, -- Champion's Bento
         },
         -- 136000 = generic "Well Fed" icon: detects any food buff without a spellID.
         buffIcons = { [136000] = true },
@@ -63,23 +67,23 @@ local ConsumableCategories = {
     {
         key      = "flask",
         label    = "Flask",
-        -- One variant per flask TYPE: its buff + its item qualities (best first).
+        rank2Count = 3, -- Rank 2 fleeting, constructed, personal, then rank 1 fleeting and personal.
         variants = {
             {
                 buffs = { 1235111 },                        -- Flask of the Shattered Sun (Crit)
-                items = { 245929, 289025, 241326 }, -- Quality 2: Fleeting, Constructed, Personal
+                items = { 245929, 289025, 241326, 245928, 241327 },
             },
             {
                 buffs = { 1235108 },                        -- Flask of the Magisters (Mastery)
-                items = { 245933, 288772, 241322 }, -- Quality 2: Fleeting, Constructed, Personal
+                items = { 245933, 288772, 241322, 245932, 241323 },
             },
             {
                 buffs = { 1235110 },                        -- Flask of the Blood Knights (Haste)
-                items = { 245931, 289027, 241324 }, -- Quality 2: Fleeting, Constructed, Personal
+                items = { 245931, 289027, 241324, 245930, 241325 },
             },
             {
                 buffs = { 1235057 },                        -- Flask of Thalassian Resistance (Vers)
-                items = { 245926, 289028, 241320 }, -- Quality 2: Fleeting, Constructed, Personal
+                items = { 245926, 289028, 241320, 245927, 241321 },
             },
             -- { buffs = { <otherStatFlaskBuff> }, items = { <items...> } },
         },
@@ -112,6 +116,7 @@ local ConsumableCategories = {
     {
         key   = "rune",
         label = "Augment Rune",
+        fallbackItem = 259085, -- The reusable rune is unavailable on pre-12.2 clients.
         items = {
             289753, -- Radiant Augment Rune (reusable)
             259085, -- Void-Touched Augment Rune
@@ -441,8 +446,8 @@ end
 
 local function FirstOwnedItem(v)
     if not v.items then return nil end
-    for _, id in ipairs(v.items) do
-        if C_Item.GetItemCount(id) > 0 then return id end
+    for index, id in ipairs(v.items) do
+        if C_Item.GetItemCount(id) > 0 then return id, index end
     end
 end
 
@@ -481,12 +486,20 @@ local function ResolveCategory(cat)
         local owned = FirstOwnedItem(preferred)
         if owned then return owned, owned, preferred end
     end
+    -- Without an available preferred flask, check all stats before settling for rank 1.
+    local lowerRank, lowerVariant
     for _, v in ipairs(cat.variants) do
-        local owned = FirstOwnedItem(v)
-        if owned then return owned, owned, v end
+        if v ~= preferred then
+            local owned, index = FirstOwnedItem(v)
+            if owned then
+                if not cat.rank2Count or index <= cat.rank2Count then return owned, owned, v end
+                if not lowerRank then lowerRank, lowerVariant = owned, v end
+            end
+        end
     end
+    if lowerRank then return lowerRank, lowerRank, lowerVariant end
     local fallback = preferred or cat.variants[1]
-    return nil, fallback and VariantKey(fallback), fallback
+    return nil, cat.fallbackItem or (fallback and VariantKey(fallback)), fallback
 end
 
 -- Build the ordered list of slots to render. Most categories map to one slot;
