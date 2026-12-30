@@ -10,15 +10,6 @@ local Core = NSI.UI.Core
 
 local MEDIA = [[Interface\AddOns\NorthernSkyRaidTools\Media\]]
 
--- The user's accent colour is applied before any frame is built, so everything drawn from
--- here on already uses it (see Options/General.lua for the picker).
-do
-    local saved = NSRT and NSRT.Settings and NSRT.Settings.AccentColor
-    if type(saved) == "table" and tonumber(saved[1]) and tonumber(saved[2]) and tonumber(saved[3]) then
-        NSI.UI.Style.SetAccent(saved[1], saved[2], saved[3])
-    end
-end
-
 local NSUI = NSI.UI.Window.Create({
     name         = "NSUI",
     width        = Core.window_width,

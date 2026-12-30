@@ -39,10 +39,9 @@ function Restrict.ChatLocked()
 end
 
 -- The single send gate.
-function Restrict.CanSend()
+function Restrict.CanSend(msgType)
     if Restrict.ChatLocked() then return false end
-    if IsEncounterInProgress and IsEncounterInProgress() then return false end
-    return true
+    return msgType == "PARTICIPATION" or not C_InstanceEncounter.IsEncounterInProgress()
 end
 
 local function NeedEvents()
@@ -82,7 +81,7 @@ end
 
 -- Run now when combat and encounter allow it, otherwise defer under the key.
 function Restrict.RunOrDefer(key, fn)
-    if InCombatLockdown() or (IsEncounterInProgress and IsEncounterInProgress()) then
+    if InCombatLockdown() or C_InstanceEncounter.IsEncounterInProgress() then
         Restrict.Defer(key, fn)
     else
         fn()
@@ -91,7 +90,7 @@ end
 
 local function Flush()
     if InCombatLockdown() then return end
-    if IsEncounterInProgress and IsEncounterInProgress() then return end
+    if C_InstanceEncounter.IsEncounterInProgress() then return end
     local keys, fns = order, pending
     order, pending = {}, {}
     for i = 1, #keys do LC.SafeCall(fns[keys[i]]) end
@@ -101,7 +100,7 @@ end
 frame:SetScript("OnEvent", function(_, event)
     -- Events are hints (PRD 5.5 rule 4): flush what we can and let each fn re-validate.
     Flush()
-    if Restrict.CanSend() then
+    if not Restrict.ChatLocked() then
         for i = 1, #listeners do LC.SafeCall(listeners[i]) end
     end
 end)
@@ -110,7 +109,6 @@ function Restrict.Shutdown()
     wipe(pending)
     wipe(order)
     wipe(holds)
-    wipe(listeners)
     frame:UnregisterAllEvents()
 end
 LC.RegisterShutdown("Restrict", Restrict.Shutdown)

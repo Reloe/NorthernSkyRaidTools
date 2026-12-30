@@ -4,7 +4,7 @@
 --  Owns: the list of optional modules, whether each is enabled in WoW's AddOns list, loading
 --  it, and the in-game participation switch. Two separate things:
 --    * Loaded: decided only by the AddOns menu. A module that is unticked there is never
---      loaded, so it costs no memory and no CPU. The addon never changes that setting itself.
+--      loaded. Changing this setting requires confirmation and a reload.
 --    * Active: a quick pause (NSI.Modules:SetActive) used by the options tab and /ns lc on|off.
 --      A paused module stays loaded but inert. The pause is saved per character, so it survives
 --      /reload, and is cleared again on the next login.
@@ -16,12 +16,13 @@ NSI = _G.NorthernSkyRaidTools or NSI
 NSI.Modules = NSI.Modules or {}
 local Modules = NSI.Modules
 
-local KIT = "NorthernSkyRaidTools_Kit"
+local KitAddon = NSI.KitAddonName
 
 local registry = {
     LootCouncil = { addon = "NorthernSkyRaidTools_LootCouncil", label = "Loot Council",
         ui = "NorthernSkyRaidTools_LootCouncil_UI" },
 }
+local CouncilAddons = {registry.LootCouncil.addon, KitAddon, registry.LootCouncil.ui}
 
 local function Guid() return UnitGUID("player") end
 
@@ -45,16 +46,10 @@ function Modules:Load(key)
     return ok and true or false
 end
 
--- Tick the module in the AddOns list for this character and reload so it loads. Only called from an
--- explicit user click (the greyed-out Loot Council tab).
-function Modules:EnableAndReload(key)
-    local m = registry[key]
-    if not m then return end
-    C_AddOns.EnableAddOn(m.addon, Guid())
-    if m.ui then
-        C_AddOns.EnableAddOn(m.ui, Guid())
-        C_AddOns.EnableAddOn(KIT, Guid())               -- the windows cannot load without the shared kit
-    end
+function Modules:EnableAndReload(key, resume)
+    if key ~= "LootCouncil" or not NSI:EnableAddOnsForCharacter(CouncilAddons) then return end
+    -- The paused flag lives in the disabled addon's own SavedVariables, unavailable until reload.
+    if resume then NSRT.ResumeLootCouncil = Guid() end
     ReloadUI()
 end
 
@@ -89,10 +84,12 @@ end
 
 -- A login turns the switch back on; a /reload keeps it as it was.
 function Modules:OnEnteringWorld(isInitialLogin, isReloadingUI)
+    local resume = isReloadingUI and NSRT.ResumeLootCouncil and NSRT.ResumeLootCouncil == Guid()
+    NSRT.ResumeLootCouncil = nil
     local mod = self:IsLoaded("LootCouncil") and NSI.LootCouncil
     local char = mod and mod.DB and mod.DB.sv and mod.DB.Char()
     if not char then return end
-    if isInitialLogin and not isReloadingUI then
+    if resume or (isInitialLogin and not isReloadingUI) then
         char.paused = nil
         if mod.dead then mod.Restart() end
     elseif char.paused and not mod.dead then
@@ -102,9 +99,9 @@ end
 
 -- Shared UI kit, loaded on demand by anything that builds a frame.
 function NSI:LoadKit()
-    if C_AddOns.IsAddOnLoaded(KIT) then return true end
-    local ok, reason = C_AddOns.LoadAddOn(KIT)
-    if not ok then NSI:Print("Could not load " .. KIT .. ": " .. tostring(reason), "error") end
+    if C_AddOns.IsAddOnLoaded(KitAddon) then return true end
+    local ok, reason = C_AddOns.LoadAddOn(KitAddon)
+    if not ok then NSI:Print("Could not load " .. KitAddon .. ": " .. tostring(reason), "error") end
     return ok and true or false
 end
 
@@ -123,6 +120,70 @@ f:SetScript("OnEvent", function(self, event, ...)
         if Modules:IsEnabled(key) then Modules:Load(key) end
     end
 end)
+
+if not NSI:IsForever() then
+    local prompt
+    local events = CreateFrame("Frame")
+    local leader
+    local offered = {}
+
+    local function IsRaidLeader(sender)
+        if not IsInRaid() or IsInRaid(LE_PARTY_CATEGORY_INSTANCE) or select(3, GetInstanceInfo()) == 17 then return false end
+        local index = UnitInRaid(sender)
+        if issecretvalue(index) or not index then return false end
+        local unit = "raid"..index
+        if not UnitIsGroupLeader(unit) or UnitIsUnit(unit, "player") then return false end
+        local name, realm = UnitFullName(unit)
+        if hasanysecretvalues(name, realm) or not name then return false end
+        local home = GetNormalizedRealmName()
+        if not realm or realm == "" then realm = home end
+        return (sender == name and realm == home) or (realm and sender == name.."-"..realm)
+    end
+
+    local function ClearPrompt()
+        events:UnregisterEvent("PARTY_LEADER_CHANGED")
+        leader = nil
+        if prompt then prompt:Hide(); prompt = nil end
+    end
+
+    events:SetScript("OnEvent", function(self, event)
+        if event == "GROUP_LEFT" then
+            wipe(offered)
+            self:UnregisterEvent("GROUP_LEFT")
+            ClearPrompt()
+        elseif not IsRaidLeader(leader) then
+            ClearPrompt()
+        end
+    end)
+
+    LibStub("AceComm-3.0"):RegisterComm("NSLC_USE", function(_, text, channel, sender)
+        if channel ~= "RAID" or hasanysecretvalues(text, sender) or (text ~= "1" and text ~= "0") then return end
+        if not IsRaidLeader(sender) then return end
+        if text == "0" then ClearPrompt(); return end
+        if leader == sender or offered[sender] then return end
+        if leader then ClearPrompt() end
+        leader = sender
+        events:RegisterEvent("GROUP_LEFT")
+        events:RegisterEvent("PARTY_LEADER_CHANGED")
+
+        local reload = not Modules:IsLoaded("LootCouncil") or not Modules:IsEnabled("LootCouncil")
+            or C_AddOns.GetAddOnEnableState(KitAddon, Guid()) == 0
+        if not reload and Modules:IsActive("LootCouncil") then return end
+        if reload and not NSI:CheckAddOnsInstalled(CouncilAddons) then return end
+        local message = reload and NSI:Loc("Your raid leader is using Loot Council. Enable the required addons for this character and reload the interface now?")
+            or NSI:Loc("Your raid leader is using Loot Council. Enable it now? No reload is needed.")
+        local action = reload and "Enable and Reload" or "Enable"
+        prompt = NSI:ShowAddonPrompt("NSRT_LOOT_COUNCIL_ENABLE", "Loot Council", message, action, function()
+            if sender ~= leader or not IsRaidLeader(sender) then return end
+            if reload then
+                Modules:EnableAndReload("LootCouncil", true)
+            elseif not Modules:IsActive("LootCouncil") then
+                Modules:SetActive("LootCouncil", true)
+            end
+        end)
+        if prompt then offered[sender] = true end
+    end)
+end
 
 -- /ns lc [on|off|start|test|end|stop|loot|roll|history|trade|status|bags]  ("options" is handled in SlashCommands.lua)
 function Modules:HandleLootCommand(arg)

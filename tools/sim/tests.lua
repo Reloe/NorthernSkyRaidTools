@@ -1,7 +1,295 @@
 local recordings = dofile("tools/sim/recordings.lua")
 local replay = dofile("tools/sim/replay.lua")
 
+local function moduleWorld(new, options)
+    local s = new(options or {encounter=3445, interface=120107, defaults=false})
+    local env, n = s.env, s.nsi
+    local locale = {}
+    local function english() return locale end
+    env.DetailsFramework = {Language={RegisterLanguage=english, GetLanguageTable=english}}
+    env.SlashCmdList = {}
+    local broker = {NewDataObject=function(self, name, data) return data end, IsRegistered=function() return true end}
+    function broker:RegisterComm(prefix, receive) s.receivers[prefix] = receive end
+    env.LibStub = function() return broker end
+    env.UnitGUID = function() return "Player-Test" end
+    env.InCombatLockdown = function() return s.combat end
+    env.C_InstanceEncounter = {IsEncounterInProgress=function() return s.encounterActive == true end}
+    s.messages, s.receivers = {}, {}
+    env.print = function(msg) s.messages[#s.messages+1] = msg end
+    env.UISpecialFrames = {}
+    env.GetPhysicalScreenSize = function() return 2560, s.screenHeight or 1440 end
+    env.NSRT.NSUI = {scale=1.5}
+    env.NSRT.Settings.AccentColor = {0.7, 0.3, 1}
+
+    local create = env.CreateFrame
+    local Frame = setmetatable({}, getmetatable(create()))
+    Frame.__index = Frame
+    function env.CreateFrame(kind, name, parent)
+        local f = setmetatable(create(), Frame)
+        if name then env[name] = f end
+        f.parent = parent
+        return f
+    end
+    function Frame:CreateFontString() return setmetatable({}, Frame) end
+    function Frame:SetText(text) self.text = text end
+    function Frame:GetText() return self.text end
+    function Frame:GetStringWidth() return #self.text * 7 end
+    function Frame:GetNormalTexture() return self end
+    function Frame:GetHighlightTexture() return self end
+    function Frame:GetParent() return self.parent end
+    function Frame:GetFrameLevel() return 1 end
+    function Frame:GetEffectiveScale() return self.scale or 1 end
+    Frame.GetScale = Frame.GetEffectiveScale
+    function Frame:SetScale(scale) self.scale = scale end
+    function Frame:SetPoint(point, parent, relative, x, y) self.offset = y end
+    function Frame:SetFrameStrata(strata) self.strata = strata end
+    function Frame:SetFont() return true end
+    function Frame:HookScript(key, fn) assert(not self[key]); self[key] = fn end
+    function Frame:Show()
+        if self.shown then return end
+        self.shown = true
+        if self.OnShow then self:OnShow() end
+    end
+    function Frame:Hide()
+        if not self.shown then return end
+        self.shown = false
+        if self.OnHide then self:OnHide() end
+    end
+    for method in ("SetFrameLevel SetMovable SetClampedToScreen EnableMouse SetJustifyH SetJustifyV SetWordWrap "..
+        "SetNormalTexture SetToplevel Raise RegisterForDrag SetFontString SetHighlightTexture"):gmatch("%S+") do
+        Frame[method] = function() end
+    end
+    env.UIParent = env.CreateFrame("Frame")
+    env.C_AddOns.LoadAddOn = function(name)
+        if name == n.UIAddonName then return nil, s.reason end
+        assert(name == n.KitAddonName and not s.missing[name] and not s.disabled[name] and not s.loaded[name])
+        for _, file in ipairs({"Pixel", "Fonts", "Components"}) do
+            assert(loadfile(name.."/"..file..".lua", "t", env))(name)
+        end
+        s.loaded[name] = true
+        return true
+    end
+    s.enabled, s.disabled, s.missing, s.loaded = {}, {}, {}, {}
+    s.saves, s.reloads = 0, 0
+    env.C_AddOns.DoesAddOnExist = function(name) return not s.missing[name] end
+    env.C_AddOns.IsAddOnLoaded = function(name) return s.loaded[name] end
+    env.C_AddOns.EnableAddOn = function(name, guid)
+        assert(guid == "Player-Test")
+        s.enabled[#s.enabled+1] = name
+        s.disabled[name] = nil
+    end
+    env.C_AddOns.SaveAddOns = function() s.saves = s.saves + 1 end
+    env.ReloadUI = function() s.reloads = s.reloads + 1; assert(s.saves == s.reloads) end
+    env.C_AddOns.GetAddOnEnableState = function(name, guid)
+        assert(guid == "Player-Test")
+        return s.disabled[name] and 0 or 2
+    end
+    for _, file in ipairs({"Locales/enUS", "NorthernSkyRaidTools", "Modules", "SlashCommands"}) do
+        assert(loadfile("NorthernSkyRaidTools/"..file..".lua", "t", env))("NorthernSkyRaidTools", n)
+    end
+    return s
+end
+
+local function councilWorld(new)
+    local s = moduleWorld(new)
+    local env = s.env
+    s.lead = "raid2"
+    env.LE_PARTY_CATEGORY_INSTANCE = 2
+    env.IsInRaid = function(category) return not category end
+    env.UnitInRaid = function(unit) return unit == "Other-Home" and 3 or 2 end
+    env.UnitIsUnit = function() return false end
+    env.UnitIsGroupLeader = function(unit) return unit == s.lead end
+    env.UnitFullName = function(unit)
+        if unit == "raid2" then return "Lead", "Away" end
+        return "Other", "Home"
+    end
+    env.GetNormalizedRealmName = function() return "Home" end
+    local function notice(sender, value, channel)
+        s.receivers.NSLC_USE("NSLC_USE", value or "1", channel or "RAID", sender or "Lead-Away")
+    end
+    return s, notice
+end
+
 return function(test,new)
+    test("Slash and minimap opens identify disabled UI components and stay quiet during initialization", function()
+        local s = moduleWorld(new)
+        local env, n = s.env, s.nsi
+        s.reason = "DISABLED"
+        n:InitLDB()
+        local slash, click = env.SlashCmdList.NSUI, n.databroker.OnClick
+        assert(not n:LoadUI() and not s.loaded[n.KitAddonName] and #env.UISpecialFrames == 0)
+        slash("")
+        click(nil, "LeftButton")
+        local popup = env.NSRTDialog_NSRT_UI_DISABLED
+        assert(popup == n.UI.Components.Dialogs.NSRT_UI_DISABLED and popup:IsShown())
+        assert(popup.titleFS:GetText() == "NSRT - Options" and popup.strata == "FULLSCREEN_DIALOG")
+        assert(n.UI.Style.accent[1] == 0.7 and math.abs(popup:GetScale() - 0.8) < 0.001)
+        assert(#s.messages == 1 and popup.bodyFS:GetText():find("Northern Sky Raid Tools - UI", 1, true))
+        assert(popup.button1:GetText() == "Enable and Reload" and popup.button2:GetText() == "Cancel")
+        assert(#env.UISpecialFrames == 1 and env[env.UISpecialFrames[1]] == popup)
+        popup.button2.frame:OnClick()
+        assert(not popup:IsShown() and not popup.onAccept and #s.enabled == 0 and s.reloads == 0)
+        s.reason, s.disabled[n.UIAddonName] = nil, true
+        click(nil, "LeftButton")
+        assert(popup:IsShown() and #env.UISpecialFrames == 1)
+        s.combat = true
+        popup:OnHide()
+        popup:OnShow()
+        popup.button1.frame:OnClick()
+        assert(#s.enabled == 1 and s.enabled[1] == n.UIAddonName and s.reloads == 1)
+        s.reason = "DEP_MISSING"
+        slash("")
+        local missing = env.NSRTDialog_NSRT_UI_MISSING
+        assert(missing.bodyFS:GetText():find("installed") and missing.button1:GetText() == "OK" and not missing.button2)
+        missing.button1.frame:OnClick()
+        assert(not missing:IsShown() and s.reloads == 1)
+        s.reason = "IN_COMBAT"
+        slash("")
+        local toggles = 0
+        env.C_AddOns.LoadAddOn = function()
+            n.UIBootstrap = {NSUI={
+                Init=function(self) self.Initializing = true end,
+                ToggleOptions=function() toggles = toggles + 1 end,
+            }}
+            return true
+        end
+        slash("reminders")
+        click(nil, "LeftButton")
+        assert(n.NSUI.PendingShow and n.NSUI.PendingTabName == "SharedNotes")
+        n.NSUI.Initializing, n.NSUI.Initialized = false, true
+        slash("")
+        click(nil, "LeftButton")
+        assert(toggles == 2 and not popup:IsShown() and #s.messages == 3)
+    end)
+
+    test("Slash and minimap prompts still work without Kit in combat", function()
+        local s = moduleWorld(new)
+        local env, n = s.env, s.nsi
+        s.combat, s.encounterActive = true, true
+        s.reason, s.disabled[n.KitAddonName] = "DEP_DISABLED", true
+        n:InitLDB()
+        n.databroker.OnClick(nil, "LeftButton")
+        local popup = env.NSRTDialog_NSRT_UI_DISABLED
+        assert(popup:IsShown() and not s.loaded[n.KitAddonName] and #s.enabled == 0)
+        assert(popup.bodyFS:GetText():find("Northern Sky Raid Tools - Kit", 1, true))
+        assert(math.abs(popup:GetScale() - 0.8) < 0.001 and popup.button2:GetText() == "Cancel")
+        popup:OnHide()
+        s.screenHeight = 0
+        popup:OnShow()
+        assert(math.abs(popup:GetScale() - 0.8) < 0.001)
+        s.screenHeight = 1440
+        popup.button1:OnClick()
+        assert(#s.enabled == 1 and s.enabled[1] == n.KitAddonName and s.reloads == 1)
+        s.reason, s.disabled[n.UIAddonName], s.disabled[n.KitAddonName] = nil, true, true
+        env.SlashCmdList.NSUI("cd")
+        assert(popup.bodyFS:GetText():find(" - UI", 1, true) and popup.bodyFS:GetText():find(" - Kit", 1, true))
+        env[env.UISpecialFrames[1]]:Hide()
+        assert(not popup.onAccept and s.reloads == 1)
+        env.SlashCmdList.NSUI("")
+        popup.button1:OnClick()
+        assert(#s.enabled == 3 and s.enabled[2] == n.UIAddonName and s.enabled[3] == n.KitAddonName and s.reloads == 2)
+        s.missing[n.KitAddonName] = true
+        env.SlashCmdList.NSUI("")
+        local missing = env.NSRTDialog_NSRT_UI_MISSING
+        assert(missing:IsShown() and not missing.button2 and missing.button1:GetText() == "OK")
+        missing.button1:OnClick()
+        assert(not missing:IsShown() and s.reloads == 2 and not s.loaded[n.KitAddonName])
+    end)
+
+    test("Loot Council invites can restore both Kit and Loot Council without loading either first", function()
+        local s, notice = councilWorld(new)
+        local env, n = s.env, s.nsi
+        local addon = "NorthernSkyRaidTools_LootCouncil"
+        s.disabled[addon], s.disabled[n.KitAddonName], s.combat = true, true, true
+        notice()
+        local offer = env.NSRTDialog_NSRT_LOOT_COUNCIL_ENABLE
+        assert(offer:IsShown() and offer.button1:GetText() == "Enable and Reload")
+        offer.button2:OnClick()
+        assert(not offer:IsShown() and #s.enabled == 0 and s.reloads == 0)
+        s:emit("GROUP_LEFT")
+        notice()
+        assert(offer:IsShown() and not s.loaded[n.KitAddonName] and not s.loaded[addon])
+        offer.button1:OnClick()
+        assert(s.reloads == 1 and #s.enabled == 2 and not s.disabled[n.KitAddonName] and not s.disabled[addon])
+    end)
+
+    test("Loot Council invites work in combat, require the current leader and respect declines", function()
+        local s, notice = councilWorld(new)
+        local env, n = s.env, s.nsi
+        local addon = "NorthernSkyRaidTools_LootCouncil"
+        local char = {paused=true}
+        local mod = {dead=true, DB={sv={}, Char=function() return char end}}
+        function mod.Restart() mod.dead = false end
+        function mod.Shutdown() mod.dead = true end
+        s.disabled[addon] = true
+        notice("Other-Home")
+        notice("Lead-Home")
+        notice(nil, "1", "GUILD")
+        notice(nil, s:secret())
+        assert(not env.NSRTDialog_NSRT_LOOT_COUNCIL_ENABLE)
+        s.combat, s.encounterActive = true, true
+        notice()
+        local offer = env.NSRTDialog_NSRT_LOOT_COUNCIL_ENABLE
+        assert(offer:IsShown() and s.reloads == 0 and offer.titleFS:GetText() == "NSRT - Loot Council")
+        assert(offer.button1:GetText() == "Enable and Reload" and offer.bodyFS:GetText():find("reload"))
+        local firstAccept = offer.onAccept
+        offer.button2.frame:OnClick()
+        notice()
+        notice(nil, "0")
+        notice()
+        assert(not offer:IsShown() and not offer.onAccept and #s.enabled == 0)
+        s.lead = "raid3"
+        s:emit("PARTY_LEADER_CHANGED")
+        notice("Other-Home")
+        assert(offer:IsShown())
+        firstAccept()
+        assert(s.reloads == 0)
+        offer.button1.frame:OnClick()
+        assert(s.reloads == 1 and not s.disabled[addon] and env.NSRT.ResumeLootCouncil == "Player-Test")
+        n.LootCouncil, s.loaded[addon] = mod, true
+        n.Modules:OnEnteringWorld(false, true)
+        assert(not char.paused and not mod.dead and not env.NSRT.ResumeLootCouncil)
+        s:emit("GROUP_LEFT")
+        notice("Other-Home")
+        assert(not offer:IsShown())
+        n.Modules:SetActive("LootCouncil", false)
+        n.Modules:OnEnteringWorld(false, true)
+        assert(mod.dead and char.paused)
+        s:emit("GROUP_LEFT")
+        notice("Other-Home")
+        assert(offer:IsShown() and offer.button1:GetText() == "Enable" and offer.bodyFS:GetText():find("No reload"))
+        offer.button1.frame:OnClick()
+        assert(not mod.dead and not char.paused and s.reloads == 1)
+        s:emit("GROUP_LEFT")
+        s.loaded[addon], s.disabled[addon], n.LootCouncil = nil, true, nil
+        notice("Other-Home")
+        assert(offer:IsShown() and offer.button1:GetText() == "Enable and Reload")
+        local withdrawn = offer.onAccept
+        s.reason = "DISABLED"
+        env.SlashCmdList.NSUI("")
+        local options = env.NSRTDialog_NSRT_UI_DISABLED
+        assert(options:IsShown() and offer:IsShown() and options.offset ~= offer.offset)
+        notice("Other-Home", "0")
+        withdrawn()
+        assert(not offer:IsShown() and not offer.onAccept and s.reloads == 1 and options:IsShown())
+        options.button2.frame:OnClick()
+        s:emit("GROUP_LEFT")
+        notice("Other-Home")
+        assert(offer:IsShown())
+        s.lead = "raid2"
+        s:emit("PARTY_LEADER_CHANGED")
+        assert(not offer:IsShown() and not offer.onAccept)
+        notice()
+        assert(offer:IsShown())
+        s.missing[addon] = true
+        s:emit("GROUP_LEFT")
+        assert(not offer:IsShown() and not offer.onAccept)
+        notice()
+        assert(not offer:IsShown() and s.messages[#s.messages]:find("missing"))
+        local forever = moduleWorld(new, {encounter=1084, interface=16001, difficulty=9})
+        assert(not forever.receivers.NSLC_USE)
+    end)
+
     test("A blank realm defers profile selection until login without using the incomplete key",function()
         local s=new{encounter=3445,interface=120107}
         local n,env=s.nsi,s.env

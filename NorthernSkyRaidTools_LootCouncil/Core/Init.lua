@@ -66,6 +66,7 @@ function LC.RegisterShutdown(name, fn) shutdownList[#shutdownList + 1] = { name 
 -- the module registers no events, no comm prefixes, runs no timers and shows nothing.
 function LC.Shutdown()
     if LC.dead then return end
+    if LC.Ruleset.IAmML() and LC.Restrict.CanSend("PARTICIPATION") then LC.Comms.Send("PARTICIPATION", "0", "RAID") end
     LC.dead = true
     for i = #shutdownList, 1, -1 do
         LC.SafeCall(shutdownList[i].fn)

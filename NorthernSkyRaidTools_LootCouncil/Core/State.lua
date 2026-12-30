@@ -19,6 +19,7 @@ local scheduled = false
 local promptShown = false
 local participants = {}
 local helloSent = false
+local notified = {}
 
 function State.Name() return name end
 function State.IsArmed() return name == "armed" end
@@ -165,6 +166,27 @@ end
 
 function State.Participants() return participants end
 
+local function NotifyRaid(active, leader)
+    if not active or leader ~= LC.Roster.MyKey() then
+        if next(notified) then
+            wipe(notified)
+            if leader == LC.Roster.MyKey() then LC.Comms.Send("PARTICIPATION", "0", "RAID") end
+        end
+        return
+    end
+    local send = false
+    for key in pairs(notified) do
+        if not LC.Roster.IsOnline(key) then notified[key] = nil end
+    end
+    for key, member in pairs(LC.Roster.All()) do
+        if member.online and key ~= leader and not notified[key] then
+            notified[key] = true
+            send = true
+        end
+    end
+    if send then LC.Comms.Send("PARTICIPATION", "1", "RAID") end
+end
+
 -- ---- the one refresh ----------------------------------------------------
 function State.Refresh()
     if LC.dead or LC.Preview then return end
@@ -174,6 +196,7 @@ function State.Refresh()
         LC.Comms.Disable()
         helloSent = false
         wipe(participants)
+        wipe(notified)
         if not (LC.Session.IsOpen() and IsInGroup()) then LC.Ruleset.Clear() end
         CheckLead(false)
         Disarm()
@@ -198,6 +221,7 @@ function State.Refresh()
     end
 
     local active = LC.Ruleset.IsActive() and LC.Ruleset.Leader() == leader
+    NotifyRaid(active, leader)
     if active or (LC.Session.IsOpen() and LC.Ruleset.IsActive()) then
         if name ~= "armed" then
             SetState("armed")
@@ -232,6 +256,7 @@ function State.Shutdown()
     LC.Events.ClearGroup("armed.loothistory")
     LC.Events.ClearGroup("armed.bonusroll")
     wipe(participants)
+    wipe(notified)
     promptShown, scheduled, helloSent = false, false, false
     SetState("off")
 end

@@ -77,7 +77,10 @@ L["Import All Data"] = "Import All Data"
 L["Exports your profile together with Encounter Alerts, Aura Sounds, Aura Tracking and Aura Glows. Nicknames are never included."] = "Exports your profile together with Encounter Alerts, Aura Sounds, Aura Tracking and Aura Glows. Nicknames are never included."
 L["Accept"] = "Accept"
 L["|cFFCFCFCFLeft click|r: Show/Hide Options Window"] = "|cFFCFCFCFLeft click|r: Show/Hide Options Window"
-L["|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."] = "|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."
+L["|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."] = "Northern Sky Raid Tools - UI is disabled. Enable it for this character and reload the interface now?"
+L["NSRT options could not load. Check that Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are installed and enabled, then reload the interface."] = "NSRT options could not load. Check that Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are installed and enabled, then reload the interface."
+L["Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are disabled. Enable both for this character and reload the interface now?"] = "Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are disabled. Enable both for this character and reload the interface now?"
+L["Northern Sky Raid Tools - Kit is disabled. Enable it for this character and reload the interface now?"] = "Northern Sky Raid Tools - Kit is disabled. Enable it for this character and reload the interface now?"
 -- ============================================================================
 -- SlashCommands.lua
 -- ============================================================================
@@ -461,6 +464,11 @@ L["Enable Reloe-Alerts"] = "Enable Reloe-Alerts"
 L["Do you want to enable Reloe-Alerts now? If you made manual changes to an alert already this won't overwrite that."] = "Do you want to enable Reloe-Alerts now? If you made manual changes to an alert already this won't overwrite that."
 L["Not Now"] = "Not Now"
 L["Enable"] = "Enable"
+L["Enable and Reload"] = "Enable and Reload"
+L["|cFF00FFFFNSRT|r Loot Council is on."] = "|cFF00FFFFNSRT|r Loot Council is on."
+L["%s is missing. Reinstall Northern Sky Raid Tools to restore it."] = "%s is missing. Reinstall Northern Sky Raid Tools to restore it."
+L["Your raid leader is using Loot Council. Enable it now? No reload is needed."] = "Your raid leader is using Loot Council. Enable it now? No reload is needed."
+L["Your raid leader is using Loot Council. Enable the required addons for this character and reload the interface now?"] = "Your raid leader is using Loot Council. Enable the required addons for this character and reload the interface now?"
 L["You are displaying notes and/or alerts through Timelinereminders so this preview makes little senses for you as it won't change what you're seeing. Either change your settings in Timelinereminders instead or disable the settings in there."] = "You are displaying notes and/or alerts through Timelinereminders so this preview makes little senses for you as it won't change what you're seeing. Either change your settings in Timelinereminders instead or disable the settings in there."
 -- UI/Options/Reminders.lua — Reminder Note Options
 L["This tab is purely for Settings to display Reminders as a Note on-screen. They have no effect on how the in-combat alerts work.\nThere are 3 types of displays. The first one shows all reminders, the second one shows only those that will activate for you. And the third shows all text that is not a reminder."] = "This tab is purely for Settings to display Reminders as a Note on-screen. They have no effect on how the in-combat alerts work.\nThere are 3 types of displays. The first one shows all reminders, the second one shows only those that will activate for you. And the third shows all text that is not a reminder."

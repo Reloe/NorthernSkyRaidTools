@@ -673,6 +673,7 @@ local ignored = {
     ["ProfileKeys"]      = true,
     ["CurrentProfile"]   = true,
     ["MainProfile"]      = true,
+    ["ResumeLootCouncil"] = true,
     ["EncounterAlerts"]  = true,
     ["Season3AlertsReset"] = true,
     ["EncounterAlertTranslationRevision"] = true,

@@ -164,6 +164,11 @@ NSI.UI = NSI.UI or {}
 NSI.UI.Style = STYLE
 local Accent, PaintAccent = STYLE.Accent, STYLE.PaintAccent
 
+do
+    local saved = NSI:GetSavedAccent()
+    if saved then STYLE.SetAccent(saved[1], saved[2], saved[3]) end
+end
+
 -- ============================================================
 --  CreateButton
 --
@@ -3081,6 +3086,7 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
         if btn1Fn then btn1Fn() end
         f:Hide()
     end, DIALOG_BTN_W, DIALOG_BTN_H)
+    f.button1 = btn1
 
     if btn2Text then
         btn1:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, DIALOG_PAD)
@@ -3088,6 +3094,7 @@ local function CreateDialog(name, title, body, btn1Text, btn1Fn, btn2Text, btn2F
             if btn2Fn then btn2Fn() end
             f:Hide()
         end, DIALOG_BTN_W, DIALOG_BTN_H)
+        f.button2 = btn2
         btn2:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, DIALOG_PAD)
     else
         btn1:SetPoint("BOTTOM", f, "BOTTOM", 0, DIALOG_PAD)

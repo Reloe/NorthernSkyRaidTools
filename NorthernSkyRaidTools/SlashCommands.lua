@@ -3,19 +3,15 @@ local _, NSI = ... -- Internal namespace
 SLASH_NSUI1 = "/ns"
 SLASH_NSUI2 = "/nsrt"
 SlashCmdList["NSUI"] = function(msg)
-    local function LoadUI(showOptions, pendingTabName)
-        if NSI:LoadUI(showOptions, pendingTabName) then return true end
-        NSI:ShowUIDisabledMessage()
-        return false
-    end
-
     local function OpenUI(tabName)
-        if not LoadUI(true, tabName) then return end
+        if not NSI:LoadUI(true, tabName) then return end
         NSI.NSUI:Show()
         if tabName then NSI.NSUI.MenuFrame:SelectTabByName(tabName) end
     end
 
-    if msg == "wipe" then
+    if not msg or msg == "" then
+        if NSI:LoadUI(true) then NSI.NSUI:ToggleOptions() end
+    elseif msg == "wipe" then
         wipe(NSRT)
         ReloadUI()
     elseif msg == "debug" then
@@ -105,11 +101,7 @@ SlashCmdList["NSUI"] = function(msg)
         print(NSI:Loc("  |cFF00FFFF/ns inv|r - Invite online guild members (same as the QoL tab button)"))
         print(NSI:Loc("  |cFF00FFFF/ns arrange|r - Arrange players from active reminder in group"))
         print(NSI:Loc("  |cFF00FFFF/ns lc|r - Loot council: |cFF00FFFF/ns lc loot|r (council window), |cFF00FFFF/ns lc options|r (settings tab), |cFF00FFFF/ns lc roll|r (responding window), |cFF00FFFF/ns lc history|r, |cFF00FFFF/ns lc trade|r (trade window), |cFF00FFFF/ns lc start|r, |cFF00FFFF/ns lc test|r, |cFF00FFFF/ns lc end|r (ends session and any test), |cFF00FFFF/ns lc stop|r (test only), |cFF00FFFF/ns lc status|r, |cFF00FFFF/ns lc on|r, |cFF00FFFF/ns lc off|r"))
-    elseif msg == "" then
-        if LoadUI(true) then NSI.NSUI:ToggleOptions() end
-    elseif msg then
-        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Unknown command. Type |cFF00FFFF/ns help|r for a list of commands."), "warn")
     else
-        if LoadUI(true) then NSI.NSUI:ToggleOptions() end
+        NSI:Print(NSI:Loc("|cFF00FFFFNSRT|r Unknown command. Type |cFF00FFFF/ns help|r for a list of commands."), "warn")
     end
 end
