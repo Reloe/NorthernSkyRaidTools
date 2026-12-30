@@ -99,12 +99,6 @@ local function RefreshStatus()
     frame.RefreshOptions()
 end
 
-local statusTicker
-local function KeepStatusFresh()
-    if statusTicker then return end
-    statusTicker = C_Timer.NewTicker(0.5, RefreshStatus)
-end
-
 -- "Use for this raid" / "Stop for this raid": say so when the module is off instead of doing nothing, then
 -- bring the status line up to date at once.
 local function SetForRaid(yes)
@@ -119,7 +113,6 @@ local function BuildOptions()
     local function add(t) O[#O + 1] = t end
 
     add({ type = "label", get = StatusLabel })
-    KeepStatusFresh()
 
     add({ type = "label", get = function() return "Loot Council" end, text_template = DF:GetTemplate("font", "ORANGE_FONT_TEMPLATE") })
     add({
@@ -309,6 +302,14 @@ end
 
 -- Covers the built tab with a grey panel and an enable button while the module is not loaded.
 local function BuildDisabledOverlay(tab)
+    local ticker
+    tab:HookScript("OnShow", function()
+        if LC() and not ticker then ticker = C_Timer.NewTicker(0.5, RefreshStatus) end
+    end)
+    tab:HookScript("OnHide", function()
+        if ticker then ticker:Cancel(); ticker = nil end
+    end)
+
     local overlay = CreateFrame("Frame", nil, tab, "BackdropTemplate")
     overlay:SetAllPoints(tab)
     overlay:SetFrameLevel(tab:GetFrameLevel() + 100)

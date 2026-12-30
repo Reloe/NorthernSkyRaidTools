@@ -741,6 +741,22 @@ function NSI:SetMainProfile(name, applyToAllCharacters)
     return true
 end
 
+local function ActivateProfile(self, name, init)
+    local profileKey = self:GetProfileKey()
+    if profileKey then
+        NSRT.ProfileKeys[profileKey] = name
+    end
+    NSRT.CurrentProfile = name
+    self:AddMissingDefaults()
+    if not init and profileKey then self:RestorePersonalReminder() end
+    if self.PlayerStatsDisplayInitialized then
+        if self.IsPlayerStatsPreview then self:SetPlayerStatsPreview(false) end
+        self:InitPlayerStatsDisplay()
+        self:RefreshAuraTrackingUI()
+    end
+    self:SaveProfile()
+end
+
 function NSI:CreateProfile(name, init)
     if not name then
         name = "default"
@@ -760,14 +776,7 @@ function NSI:CreateProfile(name, init)
             end
         end
     end
-    self:AddMissingDefaults()
-    local ProfileKey = self:GetProfileKey()
-    if ProfileKey then
-        NSRT.ProfileKeys[ProfileKey] = name
-    end
-    NSRT.CurrentProfile = name
-    if not init and ProfileKey then self:RestorePersonalReminder() end
-    self:SaveProfile()
+    ActivateProfile(self, name, init)
 end
 
 function NSI:LoadProfile(name, skipsave, init)
@@ -784,14 +793,7 @@ function NSI:LoadProfile(name, skipsave, init)
                 end
             end
         end
-    local ProfileKey = self:GetProfileKey()
-    if ProfileKey then
-        NSRT.ProfileKeys[ProfileKey] = name
-    end
-    NSRT.CurrentProfile = name
-    self:AddMissingDefaults()
-    if not init and ProfileKey then self:RestorePersonalReminder() end
-    self:SaveProfile()
+        ActivateProfile(self, name, init)
     end
 end
 

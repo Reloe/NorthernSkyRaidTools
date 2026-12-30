@@ -239,8 +239,11 @@ function NSI:GetAuraGlowSettings(key)
             if not settings.enabledEdited then
                 settings.enabled = NSRT.AuraGlows.UseBuiltinAuraGlows == true or definition.enabled == true
             end
-            if definition.color and not (settings.builtinEdited and settings.builtinEdited.Color) then
-                settings.Color = CopyTable(definition.color)
+            local color, default = settings.Color, definition.color
+            if default and not (settings.builtinEdited and settings.builtinEdited.Color)
+                and (type(color) ~= "table" or color == default or #color ~= #default
+                    or color[1] ~= default[1] or color[2] ~= default[2] or color[3] ~= default[3] or color[4] ~= default[4]) then
+                settings.Color = CopyTable(default)
             end
             settings.menuIcon = definition.menuIcon
             settings.builtin = true
@@ -921,22 +924,36 @@ local function IsAuraGlowActive(self, key, settings)
     return loadMatches
 end
 
-function NSI:UpdateAuraGlowVisibility(onlyKey)
+local function UpdateAuraGlowKeyVisibility(self, key, states, activeByKey)
+    if not states or not next(states) then return end
+    local active
+    if activeByKey then
+        active = activeByKey[key]
+    else
+        local settings = self:GetAuraGlowSettings(key)
+        active = settings and IsAuraGlowActive(self, key, settings)
+    end
+    for unit, state in pairs(states) do
+        if activeByKey then state.available = active ~= nil end
+        local enabled = active == true and state.available == true and (not state.dirty or state.enabled == true) and UnitExists(unit)
+            and self.UnitFrames and self.UnitFrames[unit] ~= nil or false
+        if state.enabled ~= enabled then
+            state.container:SetEnabled(enabled)
+            state.container:SetShown(enabled)
+            state.enabled = enabled
+        end
+    end
+end
+
+function NSI:UpdateAuraGlowVisibility(onlyKey, activeByKey)
     local statesByKey = self.AuraGlowStates
     if not statesByKey then return end
-    if onlyKey then statesByKey = {[onlyKey] = statesByKey[onlyKey]} end
+    if onlyKey then
+        UpdateAuraGlowKeyVisibility(self, onlyKey, statesByKey[onlyKey], activeByKey)
+        return
+    end
     for key, states in pairs(statesByKey) do
-        local settings = next(states) and self:GetAuraGlowSettings(key)
-        local active = settings and IsAuraGlowActive(self, key, settings)
-        for unit, state in pairs(states) do
-            local enabled = active == true and state.available == true and (not state.dirty or state.enabled == true) and UnitExists(unit)
-                and self.UnitFrames and self.UnitFrames[unit] ~= nil or false
-            if state.enabled ~= enabled then
-                state.container:SetEnabled(enabled)
-                state.container:SetShown(enabled)
-                state.enabled = enabled
-            end
-        end
+        UpdateAuraGlowKeyVisibility(self, key, states, activeByKey)
     end
 end
 
@@ -1054,18 +1071,18 @@ function NSI:InitAuraGlows(onlyKey)
             end
         end
     end
-    local activeKeys = {}
+    local activeByKey = {}
     for _, entry in ipairs(entries) do
         local key, settings = entry.key, entry.settings
         if not onlyKey or onlyKey == key then
             local usesSpellIDs = UsesAuraGlowSpellIDs(settings)
             local spellIDs = usesSpellIDs and GetAuraGlowSpellIDs(settings) or nil
             local hasCandidates = not usesSpellIDs or #spellIDs > 0
-            activeKeys[key] = true
             self.AuraGlowStates[key] = self.AuraGlowStates[key] or {}
             local states = self.AuraGlowStates[key]
             local shouldCreate = hasCandidates and IsAuraGlowActive(self, key, settings)
-            for unit, state in pairs(states) do state.available = hasCandidates end
+            -- False keeps a filtered-out glow available. Missing entries have no candidates or were removed.
+            if hasCandidates then activeByKey[key] = shouldCreate end
             if shouldCreate then
                 local filterString, candidateFilters, filterSignature
                 for unit in self:IterateGroupMembers() do
@@ -1112,12 +1129,7 @@ function NSI:InitAuraGlows(onlyKey)
             end
         end
     end
-    for key, states in pairs(self.AuraGlowStates) do
-        if (not onlyKey or key == onlyKey) and not activeKeys[key] then
-            for _, state in pairs(states) do state.available = false end
-        end
-    end
-    self:UpdateAuraGlowVisibility(onlyKey)
+    self:UpdateAuraGlowVisibility(onlyKey, activeByKey)
     if #queue == 0 then return end
     self.AuraGlowBuildPending = true
     if not auraGlowBuildFrame then

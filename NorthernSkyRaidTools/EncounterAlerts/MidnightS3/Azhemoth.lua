@@ -276,12 +276,9 @@ NSI.EncounterAlertStart[encID] = function(self)
             local alert = alerts and alerts.GetSafe
             if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
             if state.info then self:HideReminder(state.info, state.frame) end
-            local data = CopyTable(alert)
-            data.phase = self.Phase
-            data.countdown = false
-            data.TTSTimer = 0
-            data.HideTimer = true
-            local info = self:CreateReminder(data)
+            local info = self:CreateReminder(alert, {
+                phase = self.Phase, countdown = false, TTSTimer = 0, HideTimer = true,
+            })
             info.dur = 0
             info.sticky = math.huge
             state.info = info

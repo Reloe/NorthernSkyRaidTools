@@ -4,30 +4,34 @@
 local _, NSI = ...
 
 function NSI:UpdateQoLTextDisplay()
-    if self.IsBuilding then return end
+    if self.IsBuilding then
+        self.PendingQoLTextUpdate = true
+        return
+    end
     if self.IsQoLTextPreview then
         self:ToggleQoLTextPreview()
         return
     end
-    self:CreateQoLTextDisplay()
-    local F = self.NSRTFrame.QoLText
-    F:ClearAllPoints()
-    F:SetPoint(NSRT.QoL.TextDisplay.Anchor, self.NSRTFrame, NSRT.QoL.TextDisplay.relativeTo, NSRT.QoL.TextDisplay.xOffset, NSRT.QoL.TextDisplay.yOffset)
-    F.text:SetFont(self:GetGlobalFontPath(), NSRT.QoL.TextDisplay.FontSize, NSRT.QoL.TextDisplay.FontFlags)
     local text = ""
-    local now = GetTime()
-    for _, v in pairs(self.QoLTextDisplays or {}) do -- table structure: {SettingsName = string, text = string}
+    for _, v in pairs(self.QoLTextDisplays) do
         if NSRT.QoL[v.SettingsName] then
             text = text..v.text.."\n"
         end
     end
-    F.text:SetText(text)
     if text == "" then
-        F:Hide()
-    else
-        F:Show()
-        F:SetSize(F.text:GetStringWidth(), F.text:GetStringHeight())
+        local frame = self.NSRTFrame.QoLText
+        if frame then frame:Hide() end
+        return
     end
+    self:CreateQoLTextDisplay()
+    local F = self.NSRTFrame.QoLText
+    local settings = NSRT.QoL.TextDisplay
+    F:ClearAllPoints()
+    F:SetPoint(settings.Anchor, self.NSRTFrame, settings.relativeTo, settings.xOffset, settings.yOffset)
+    F.text:SetFont(self:GetGlobalFontPath(), settings.FontSize, settings.FontFlags)
+    F.text:SetText(text)
+    F:Show()
+    F:SetSize(F.text:GetStringWidth(), F.text:GetStringHeight())
 end
 
 function NSI:CreateQoLTextDisplay()
@@ -64,22 +68,13 @@ end
 function NSI:ToggleQoLTextPreview()
     if self.IsQoLTextPreview then
         self:CreateQoLTextDisplay()
-        local GatewayIcon = "\124T"..C_Spell.GetSpellTexture(111771)..":12:12:0:0:64:64:4:60:4:60\124t"
-        local ResetBossIcon = "\124T"..C_Spell.GetSpellTexture(57724)..":12:12:0:0:64:64:4:60:4:60\124t"
-        local CrestIcon = "\124T"..C_CurrencyInfo.GetCurrencyInfo(3347).iconFileID..":12:12:0:0:64:64:4:60:4:60\124t"
-        local PrevieWTexts = {
-            NSI:Loc("This is a preview of the QoL Text Display."),
-            NSRT.QoL.GatewayUseableDisplay and GatewayIcon..NSI:Loc("Gateway Useable")..GatewayIcon or "",
-            NSRT.QoL.ResetBossDisplay and ResetBossIcon..NSI:Loc("Reset Boss")..ResetBossIcon or "",
-            NSRT.QoL.LootBossReminder and CrestIcon..NSI:Loc("Loot Boss")..CrestIcon or "",
-            NSI:Loc("All enabled Text Displays will show here."),
-        }
-        local text = ""
-        for _, v in ipairs(PrevieWTexts) do -- table structure: {enabled = bool, text = string}
-            if v ~= "" then
-                text = text..v.."\n"
-            end
+        local lines = {self:Loc("This is a preview of the QoL Text Display.")}
+        for _, key in ipairs({"Gateway", "ResetBoss", "LootBoss"}) do
+            local display = self.QoLStaticDisplays[key]
+            if NSRT.QoL[display.SettingsName] then lines[#lines+1] = display.text end
         end
+        lines[#lines+1] = self:Loc("All enabled Text Displays will show here.")
+        local text = table.concat(lines, "\n").."\n"
         local F = self.NSRTFrame.QoLText
         F.text:SetText(text)
         F.text:SetFont(self:GetGlobalFontPath(), NSRT.QoL.TextDisplay.FontSize, NSRT.QoL.TextDisplay.FontFlags)

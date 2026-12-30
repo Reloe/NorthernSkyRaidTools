@@ -30,7 +30,7 @@ function NSI:GetRealName(unit)
     local name, secondName = UnitFullName(unit)
     if issecretvalue(name) or issecretvalue(secondName) then return name, secondName end
     if self:IsForever() then
-        if secondName and secondName ~= "" then
+        if name and secondName and secondName ~= "" then
             return name .. " " .. secondName
         end
         return name
@@ -73,13 +73,11 @@ local function AddNicknameToCache(fullname, nickname)
 end
 
 function NSAPI:GetName(str, AddonName, skiptranslit) -- Returns Nickname
-    if (not str) or issecretvalue(str) then return str end
+    if issecretvalue(str) or not str then return str end
     local isUnit = UnitExists(str)
-    local unitname
+    local unitname, realm = str
     if isUnit then
-        unitname = NSI:GetRealName(str)
-    else
-        unitname = str
+        unitname, realm = NSI:GetRealName(str)
     end
     if issecretvalue(unitname) then return unitname end
     -- check if setting for the requesting addon is enabled, if not return the original name.
@@ -92,16 +90,12 @@ function NSAPI:GetName(str, AddonName, skiptranslit) -- Returns Nickname
     end
 
     if isUnit then
-        local name, realm = NSI:GetRealName(str)
-        if (issecretvalue(name) or issecretvalue(realm)) then return name end
-        local nickname = fullCharList[NSI:GetNickNameKey(name, realm)]
-        if nickname and NSRT.Settings["Translit"] and not skiptranslit then
-            nickname = LibTranslit:Transliterate(nickname)
+        if issecretvalue(realm) then return unitname end
+        unitname = fullCharList[NSI:GetNickNameKey(unitname, realm)] or unitname
+        if NSRT.Settings["Translit"] and not skiptranslit then
+            unitname = LibTranslit:Transliterate(unitname)
         end
-        if NSRT.Settings["Translit"] and not nickname and not skiptranslit then
-            name = issecretvalue(name) and name or LibTranslit:Transliterate(name)
-        end
-        return nickname or name
+        return unitname
     else
         local nickname = fullCharList[str]
         if not nickname then

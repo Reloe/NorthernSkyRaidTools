@@ -616,11 +616,13 @@ NSI.EncounterAlertStart[encID] = function(self, previewID, preview)
     local encounterAlerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
     local dropPoolAlert = encounterAlerts and encounterAlerts.BloodDropPool
     if dropPoolAlert and dropPoolAlert.enabled and self:EvaluateLoad(dropPoolAlert) then
-        self.BloodHitCastFrame = CreateFrame("Frame", nil, self.NSRTFrame)
+        if not self.BloodHitCastFrame then
+            self.BloodHitCastFrame = CreateFrame("Frame", nil, self.NSRTFrame)
+            self.BloodHitCastFrame:SetScript("OnEvent", function()
+                TrackBloodHitCastSuccess(self)
+            end)
+        end
         self.BloodHitCastFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "boss2")
-        self.BloodHitCastFrame:SetScript("OnEvent", function()
-            TrackBloodHitCastSuccess(self)
-        end)
     end
 
     StopRadarPreview(self)
@@ -631,8 +633,6 @@ NSI.EncounterAlertStop[encID] = function(self)
     if self.BloodHitPoolTimer then self.BloodHitPoolTimer:Cancel() end
     if self.BloodHitCastFrame then
         self.BloodHitCastFrame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-        self.BloodHitCastFrame:SetScript("OnEvent", nil)
-        self.BloodHitCastFrame = nil
     end
     self.BloodHitTimer = nil
     self.BloodHitPhase = nil

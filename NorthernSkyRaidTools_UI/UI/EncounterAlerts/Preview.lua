@@ -65,31 +65,38 @@ local function BuildPreview(encID, difficultyID, speed, practice)
     local lastSlamRight
     local replacementEvents = encID == 3541 and {LinesTargeted = {}, SlamDirection = {}}
     local function Add(alert, phase, impact, duration, occurrence)
+        samples[alert] = nil
+        local key = alertKeys[alert]
+        local getSafe = estimates and estimates.getSafeStarts and key == "GetSafe"
+        local at = impact - duration
+        -- Subtracting a duration can put a phase opener just before its own phase change.
+        if getSafe or (phase > 1 and starts[phase] and at < starts[phase]) then
+            at = starts[phase]
+            duration = impact - at
+        end
+        if rangeOnly then
+            local sticky = alert.sticky or NSI:ResolveReminderDisplay(alert).Sticky
+            first = math.min(first, at)
+            finish = math.max(finish, impact + sticky)
+            return
+        end
+
         count = count + 1
         local data = {}
         for key, value in pairs(alert) do data[key] = value end
-        data.internalID = alertKeys[alert]
+        data.internalID = key
         data.practiceDisplay = alert.practiceReminder and "PracticeReminders" or "PracticeAlerts"
-        samples[alert] = nil
         if (not data.text or data.text == "") and (data.Preview or data.customPreview or not data.spellID) then
             data.text = data.name or data.internalID
         end
         data.encID, data.phase, data.id = encID, phase, count
         data.isConditional, data.phaseTimers = nil, nil
         data.IsAlert, data.isAnchorPreview, data.previewSpeed = not alert.practiceReminder, true, speed
-        local at = impact - duration
-        -- Subtracting a duration can put a phase opener just before its own phase change.
-        if phase > 1 and starts[phase] and at < starts[phase] then
-            at = starts[phase]
-            duration = impact - at
-        end
         local waiting
-        if estimates and estimates.getSafeStarts and data.internalID == "GetSafe" then
-            at = starts[phase]
-            duration = impact - at
+        if getSafe then
             data.countdown = false
             waiting = estimates.getSafeStarts[occurrence]
-        elseif not rangeOnly and estimates and encID == 3541 and data.internalID == "SlamDirection" then
+        elseif estimates and encID == 3541 and key == "SlamDirection" then
             local secondOfPair = difficultyID == 16 and phase == 1 and occurrence % 2 == 0
             if secondOfPair then
                 lastSlamRight = not lastSlamRight
@@ -115,10 +122,7 @@ local function BuildPreview(encID, difficultyID, speed, practice)
         end
         data.time = duration
         if not data.practiceReminder then data.dur = duration end
-        local info = NSI:CreateReminder(data)
-        first = math.min(first, at)
-        finish = math.max(finish, impact + info.sticky)
-        if rangeOnly then return end
+        local info = NSI:PrepareReminder(data)
         if waiting then queue[#queue+1] = {at = waiting, ends = at, info = info, waiting = true} end
         local event = {at = at, ends = impact + info.sticky, info = info, resume = waiting ~= nil}
         queue[#queue+1] = event
@@ -222,7 +226,7 @@ local function BuildPreview(encID, difficultyID, speed, practice)
     for index, phase in ipairs(order) do
         local start = starts[phase]
         local nextStart = starts[order[index+1]]
-        if not nextStart or start < nextStart then queue[#queue+1] = {at = start, phase = phase} end
+        if not rangeOnly and (not nextStart or start < nextStart) then queue[#queue+1] = {at = start, phase = phase} end
         for row, item in ipairs(phases[phase]) do
             local impact = start + item.time
             local duration = item.time > 0 and math.min(item.duration, item.time) or item.duration

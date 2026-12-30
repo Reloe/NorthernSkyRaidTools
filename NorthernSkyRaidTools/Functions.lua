@@ -31,14 +31,15 @@ function NSI:GetCoTankUnits()
 end
 
 function NSI:ResolveGroupMemberUnit(unit)
-    if type(unit) ~= "string" or unit == "" then return end
+    if issecretvalue(unit) or type(unit) ~= "string" or unit == "" then return end
 
     if self:IsForever() then
         local inputName = strlower(unit)
         for member in self:IterateGroupMembers() do
-            local name = self:GetRealName(member)
-            local firstName = UnitFullName(member)
-            if name and (strlower(name) == inputName or strlower(firstName) == inputName) then return member end
+            local firstName, surname = UnitFullName(member)
+            local fullName = self:GetNickNameKey(firstName, surname)
+            if fullName and strlower(fullName) == inputName then return member end
+            if not issecretvalue(firstName) and firstName and strlower(firstName) == inputName then return member end
         end
         return
     end
@@ -48,20 +49,19 @@ function NSI:ResolveGroupMemberUnit(unit)
 
     inputName = strlower(Ambiguate(inputName, "none"))
     if inputRealm == "" then inputRealm = nil end
-    if inputRealm then inputRealm = strlower(inputRealm) end
-
-    local _, playerRealm = UnitFullName("player")
-    playerRealm = playerRealm and strlower(playerRealm)
+    local playerRealm
+    if inputRealm then
+        inputRealm = strlower(inputRealm)
+        playerRealm = select(2, UnitFullName("player"))
+        if issecretvalue(playerRealm) then playerRealm = nil end
+    end
 
     for member in self:IterateGroupMembers() do
         local name, realm = UnitFullName(member)
-        if name then
-            local compareName = strlower(name)
-            local compareShortName = strlower(Ambiguate(name, "none"))
-            local compareRealm = strlower(realm or playerRealm or "")
-            if (compareName == inputName or compareShortName == inputName) and (not inputRealm or inputRealm == compareRealm) then
-                return member
-            end
+        if not issecretvalue(name) and name
+            and (strlower(name) == inputName or strlower(Ambiguate(name, "none")) == inputName) then
+            if not inputRealm then return member end
+            if not issecretvalue(realm) and strlower(realm or playerRealm or "") == inputRealm then return member end
         end
     end
 end
@@ -343,6 +343,52 @@ function NSI:GetSubGroup(unit)
     local index = UnitInRaid(unit)
     if issecretvalue(index) or not index then return 1 end
     return select(3, GetRaidRosterInfo(index)) or 1
+end
+
+function NSI:EvaluateLoad(info, ignoreEncounter, ignoreDifficulty, encounterID)
+    local cond = info.loadConditions
+    if not cond then return true end
+    local encounters = cond.EncounterIDs
+    if not ignoreEncounter and encounters and next(encounters) then
+        encounterID = encounterID or self.EncounterID
+        if not encounterID or not (encounters[encounterID] or encounters[tostring(encounterID)]) then return false end
+    end
+    local difficulties = cond.Difficulties
+    if not ignoreDifficulty and difficulties and next(difficulties) then
+        local difficultyID = self:GetRaidDifficulty()
+        if not difficultyID or not (difficulties[difficultyID] or difficulties[tostring(difficultyID)]) then return false end
+    end
+    local groups = cond.Groups
+    if groups and next(groups) then
+        local group = self:GetSubGroup("player")
+        if not (groups[group] or groups[tostring(group)]) then return false end
+    end
+
+    local hasPlayerFilter = false
+    local roles = cond.Roles
+    if roles and next(roles) then
+        hasPlayerFilter = true
+        if not self.LS then self.LS = LibStub("LibSpecialization") end
+        local _, role, position = self.LS.MySpecialization()
+        if roles[role] or roles[position] then return true end
+    end
+    local classes = cond.Classes
+    if classes and next(classes) then
+        hasPlayerFilter = true
+        local _, class = UnitClass("player")
+        if classes[class] then return true end
+    end
+    local specs = cond.SpecIDs
+    if specs and next(specs) then
+        hasPlayerFilter = true
+        if specs[self:GetMySpecID()] then return true end
+    end
+    local names = cond.Names
+    if names and next(names) then
+        hasPlayerFilter = true
+        if names[UnitName("player")] or (self:IsForever() and names[self:GetRealName("player")]) then return true end
+    end
+    return not hasPlayerFilter
 end
 
 function NSI:SpecToName(specid)
@@ -746,6 +792,30 @@ local function GetTimelineLocation()
     return instanceID, uiMapID, zone, subZone, matchedAreaID
 end
 
+local TimelineStateNames = {[0] = "Active", [1] = "Paused", [2] = "Finished", [3] = "Canceled"}
+
+local function GetBossUnitState()
+    local bossUnits = {}
+    for i = 1, 8 do
+        local unit = "boss" .. i
+        if UnitExists(unit) then
+            local reaction = UnitReaction("player", unit)
+            local state = unit
+            if not issecretvalue(reaction) and reaction then
+                state = state .. ":r" .. reaction
+            end
+            local canAttack, isFriend = UnitCanAttack("player", unit), UnitIsFriend("player", unit)
+            if not issecretvalue(canAttack) and canAttack then
+                state = state .. ":attack"
+            elseif not issecretvalue(isFriend) and isFriend then
+                state = state .. ":friend"
+            end
+            bossUnits[#bossUnits + 1] = state
+        end
+    end
+    return #bossUnits > 0 and table.concat(bossUnits, ", ") or "none"
+end
+
 function NSI:LogTimeline(e, ...)
     if not NSRT.Settings.DebugLogs then return end
     if e == "CANCEL_PLAYER_COUNTDOWN" then
@@ -753,28 +823,14 @@ function NSI:LogTimeline(e, ...)
         return
     end
     local isEncounterEvent = e == "ENCOUNTER_START" or e == "ENCOUNTER_END"
-    local difficultyID = IsForever and isEncounterEvent and select(3, ...)
-    if not self:GetTimelineDifficulty(difficultyID) then return end
-    local function GetBossUnitState()
-        local bossUnits = {}
-        for i = 1, 8 do
-            local unit = "boss" .. i
-            if UnitExists(unit) then
-                local reaction = UnitReaction("player", unit)
-                local state = unit
-                if not issecretvalue(reaction) and reaction then
-                    state = state .. ":r" .. reaction
-                end
-                local canAttack, isFriend = UnitCanAttack("player", unit), UnitIsFriend("player", unit)
-                if not issecretvalue(canAttack) and canAttack then
-                    state = state .. ":attack"
-                elseif not issecretvalue(isFriend) and isFriend then
-                    state = state .. ":friend"
-                end
-                bossUnits[#bossUnits + 1] = state
-            end
+    if isEncounterEvent or e == "START_PLAYER_COUNTDOWN" then
+        local difficultyID = IsForever and isEncounterEvent and select(3, ...)
+        if not self:GetTimelineDifficulty(difficultyID) then
+            if isEncounterEvent then self.CurrentEncounterData = nil end
+            return
         end
-        return #bossUnits > 0 and table.concat(bossUnits, ", ") or "none"
+    elseif not self.CurrentEncounterData then
+        return
     end
     if e == "START_PLAYER_COUNTDOWN" then
         self.DebugPrePullLocation = nil
@@ -832,48 +888,34 @@ function NSI:LogTimeline(e, ...)
         self.CurrentEncounterData = nil
     elseif e == "NSRT_PHASE" then
         local phase = ...
-        if self.CurrentEncounterData then
-            local now = GetTime()
-            tinsert(self.CurrentEncounterData.events, string.format("[%7.2f]  Phase Detected: %s", now - self.CurrentEncounterData.pullTime, phase))
-        end
-    elseif self.CurrentEncounterData then
-        local info = ...
+        local data = self.CurrentEncounterData
+        tinsert(data.events, string.format("[%7.2f]  Phase Detected: %s", GetTime() - data.pullTime, phase))
+    else
+        local info, eventState = ...
         if issecretvalue(info) then return end
-        local data = {}
-        local now = GetTime()
-        local stateNames = { [0] = "Active", [1] = "Paused", [2] = "Finished", [3] = "Canceled" }
+        local data = self.CurrentEncounterData
+        local elapsed = GetTime() - data.pullTime
+        local id, duration, queue, state, severity = info
         if e == "ENCOUNTER_TIMELINE_EVENT_ADDED" then
             if hasanysecretvalues(info.duration, info.id, info.maxQueueDuration) then return end
-            data.dur = info.duration
-            data.id = info.id
-            data.Queue = info.maxQueueDuration
+            id, duration, queue = info.id, info.duration, info.maxQueueDuration
         elseif e == "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED" then
-            data.id = info
-            local stateVal = C_EncounterTimeline.GetEventState(info)
-            if issecretvalue(stateVal) then return end
-            data.state = stateNames[stateVal] or tostring(stateVal)
+            if issecretvalue(eventState) then return end
+            state = TimelineStateNames[eventState] or tostring(eventState)
         elseif e == "ENCOUNTER_WARNING" then
             if hasanysecretvalues(info.duration, info.severity) then return end
-            data.id = "nil"
-            data.dur = info.duration
-            data.severity = info.severity
+            id, duration, severity = "nil", info.duration, info.severity
         elseif e == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
-            data.id = GetBossUnitState()
+            id = GetBossUnitState()
         elseif e == "UNIT_FACTION" or e == "UNIT_FLAGS" or e == "UNIT_TARGETABLE_CHANGED" then
-            data.id = info or "nil"
-            data.state = GetBossUnitState()
-        else
-            data.id = info
+            state = GetBossUnitState()
         end
-        data.time = now - self.CurrentEncounterData.pullTime
-        tinsert(self.CurrentEncounterData.events, string.format("[%6.2f]  %-45s  id: %-10s%s%s%s%s",
-            data.time,
-            e,
-            tostring(data.id or "nil"),
-            data.dur and string.format("  dur: %-10.4f", data.dur) or "",
-            data.Queue and string.format("  queue: %.4f", data.Queue) or "",
-            data.state and string.format("  state: %s", data.state) or "",
-            data.severity and string.format("  severity: %s", data.severity) or ""
+        tinsert(data.events, string.format("[%6.2f]  %-45s  id: %-10s%s%s%s%s",
+            elapsed, e, tostring(id or "nil"),
+            duration and string.format("  dur: %-10.4f", duration) or "",
+            queue and string.format("  queue: %.4f", queue) or "",
+            state and string.format("  state: %s", state) or "",
+            severity and string.format("  severity: %s", severity) or ""
         ))
     end
 end

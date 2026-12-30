@@ -23,7 +23,32 @@ strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 date = os.date
 _G.UIParent = D; _G.GameTooltip = D; _G.UISpecialFrames = {}
 CreateFrame = function() return D end
-C_Timer = { After = function(_, f) end, NewTimer = function() return { Cancel = function() end } end, NewTicker = function() return { Cancel = function() end } end }
+local tickers = {}
+C_Timer = { After = function(_, f) end, NewTimer = function() return { Cancel = function() end } end }
+function C_Timer.NewTicker(delay, tick)
+    local ticker = { delay = delay, tick = tick, Cancel = function(self) tickers[self] = nil end }
+    tickers[ticker] = true
+    return ticker
+end
+local function visibilityFrame()
+    local f = setmetatable({ visible = false }, { __index = D })
+    local hooks = {}
+    function f:HookScript(event, fn)
+        local prev = hooks[event]
+        hooks[event] = function() if prev then prev() end; fn(self) end
+    end
+    function f:IsVisible() return self.visible end
+    f.IsShown = f.IsVisible
+    local function setVisible(visible, event)
+        if f.visible == visible then return end
+        f.visible = visible
+        if hooks[event] then hooks[event]() end
+    end
+    function f:Show() setVisible(true, "OnShow") end
+    function f:Hide() setVisible(false, "OnHide") end
+    return f
+end
+_G.NSLCTradesFrame = visibilityFrame()
 GetServerTime = function() return os.time() end
 GetTime = function() return os.clock() end
 UnitName = function() return "Tester" end
@@ -87,10 +112,12 @@ local style = {
     TierColor = function(token) return type(token) == "table" and token or color end,
 }
 local NSI = { Loc = function(_, k) return k end, FireCallback = function() end, SetUIFont = stub,
+    GetSelectedLanguage = function() return NSRT.Settings.Language or "enUS" end,
     LoadKit = function() loaded.NorthernSkyRaidTools_Kit = true return true end,
     Print = function() end, EncounterIDsBySeason = { [3] = { 3541 } }, BossNames = { [3541] = "Test boss" },
     UI = { Components = setmetatable({ STYLE = style }, { __index = function() return stub end }),
-        Window = D, Style = style, Pixel = D, Tooltip = D },
+        Window = { Create = function(opts) return opts.name == "NSLCTradesFrame" and NSLCTradesFrame or D end },
+        Style = style, Pixel = D, Tooltip = D },
     Modules = {} }
 _G.NorthernSkyRaidTools = NSI
 NSRT = { Settings = {} }
@@ -157,6 +184,48 @@ try("Loot.StartSession", function()
 end)
 try("LootFrame.Refresh", LC.Frames.LootFrame.Refresh)
 try("VotingFrame.Open", LC.UI.VotingFrame.Open)
+try("candidate changes and award refreshes", function()
+    local s, me, winner, other = LC.Session.state, LC.Roster.MyKey(), "First-Realm", "Second-Realm"
+    local id = s.order[1]
+    assert(LC.Session.Emit({ t = "holder", id = id, holder = me }))
+    LC.Session.AddResponse({ id = id, from = winner, response = "bis", seq = 1 }, winner)
+    LC.Session.AddVote({ id = id, voter = me, candidate = winner, seq = 1 }, me)
+    assert(LC.Awards.Award(id, winner))
+    local q = assert(LC.Trade.queue[1])
+    assert(q.player == winner and q.dropID == id)
+
+    local record, refresh, voteUI = LC.History.Record, LC.Trade.Refresh, LC.UI.VotingFrame.Refresh
+    local records, trades, redraws = 0, 0, 0
+    LC.History.Record = function() records = records + 1; return record() end
+    LC.Trade.Refresh = function() trades = trades + 1; return refresh() end
+    LC.UI.VotingFrame.Refresh = function() redraws = redraws + 1; return voteUI() end
+    LC.Session.AddSnapshot({ g = s.guid, from = winner, seq = 2, items = { [id] = { sim = 5 } } }, winner)
+    LC.Session.AddResponse({ id = id, from = winner, response = "pass", seq = 3 }, winner)
+    LC.Session.AddVote({ id = id, voter = me, candidate = other, seq = 2 }, me)
+    LC.Session.ReceiveDetail({ g = s.guid, d = { id = id, r = { [other] = { response = "major", seq = 1 } } } }, me)
+    assert(records == 0 and trades == 0 and redraws == 4, "candidate update work changed")
+    assert(s.snapshots[id][winner].sim == 5 and s.responses[id][winner].response == "pass")
+    local h = LC.History.Get(id)
+    assert(h.response == "bis" and h.council[me] == winner and q.player == winner)
+    LC.Fire("NSRT_LC_ITEM_READY", s.drops[id].itemID)
+    LC.Session.AddResponse({ id = id, from = winner, response = "bis", seq = 4 }, winner)
+    assert(records == 1 and trades == 1, "late item update missed")
+    LC.Roster.Refresh()
+    LC.Roster.All()[winner] = { key = winner, class = "MAGE", index = 2 }
+    LC.Session.AddResponse({ id = id, from = winner, response = "minor", seq = 5 }, winner)
+    assert(records == 2 and trades == 2 and LC.History.Get(id).class == "MAGE", "roster update missed")
+    LC.Roster.All()[winner] = nil
+    q.state = "placed"
+    assert(LC.Awards.Reassign(id, other))
+    h = LC.History.Get(id)
+    assert(h.response == "major" and h.council[me] == other and q.player == winner)
+    q.state = "waiting"
+    LC.Session.AddResponse({ id = id, from = winner, response = "pass", seq = 6 }, winner)
+    assert(q.player == other, "cancelled placement kept the previous winner")
+    assert(LC.Session.Redo(id))
+    assert(records == 5 and trades == 5 and LC.History.Get(id).void and #LC.Trade.queue == 0)
+    LC.History.Record, LC.Trade.Refresh, LC.UI.VotingFrame.Refresh = record, refresh, voteUI
+end)
 for attempt = 1, 2 do
     try("Sim.Run while running #" .. attempt, function()
         local session = LC.Session.Get()
@@ -189,7 +258,44 @@ end)
 try("status after close", LC.Sim.Status)
 try("stopany", LC.Sim.StopAny)
 try("response colour and editor", function() LC.UI.ResponseEditor.Open() end)
-try("trades window", function() LC.UI.TradesFrame.Open() end)
+try("options status ticker", function()
+    _G.DetailsFramework = D
+    assert(loadfile("NorthernSkyRaidTools_UI/UI/Options/LootCouncil.lua"))()
+    local options, tab, enabled = NSI.UI.Options.LootCouncil, visibilityFrame(), false
+    NSI.Modules.IsLoaded = function() return enabled end
+    NSI.UI.Core = { NSUI = { MenuFrame = { CurrentName = "LootCouncil", AllFramesByName = { LootCouncil = tab } } } }
+    local status, redraws = options.BuildOptions()[1].get, 0
+    tab.RefreshOptions = function() status(); redraws = redraws + 1 end
+    options.BuildDisabledOverlay(tab)
+    tab:Show()
+    status()
+    assert(not next(tickers), "disabled tab polling")
+    tab:Hide()
+    enabled = true
+    tab:Show()
+    local ticker = assert(next(tickers))
+    ticker.tick()
+    ticker.tick()
+    assert(redraws == 1 and ticker.delay == 0.5)
+    tab:Hide()
+    assert(not next(tickers), "hidden tab polling")
+    tab:Show()
+    assert(next(tickers))
+    tab:Hide()
+end)
+try("trades window", function()
+    LC.UI.TradesFrame.Open()
+    local ticker = assert(next(tickers))
+    LC.UI.TradesFrame.Open()
+    assert(ticker.delay == 0.5 and tickers[ticker] and not next(tickers, ticker))
+    ticker.tick()
+    NSLCTradesFrame:Hide()
+    assert(not next(tickers), "hidden trades polling")
+    LC.UI.TradesFrame.Open()
+    LC.Trade.Add(19019, 15, "Test-Realm")
+    LC.Trade.Clear()
+    assert(not NSLCTradesFrame:IsVisible() and not next(tickers), "empty queue kept polling")
+end)
 try("history window", function() LC.UI.HistoryFrame.Open() end)
 try("redo an item", function()
     LC.Preview_.Run("council")
@@ -198,7 +304,16 @@ try("redo an item", function()
     assert(LC.Session.Round(LC.Session.state, id) == 1 and next(LC.Session.state.votes[id] or {}) == nil, "not reset")
     LC.UI.VotingFrame.Refresh(); LC.Frames.LootFrame.Refresh()
 end)
-try("pause and resume", function() LC.Shutdown(); LC.Restart() end)
+try("pause and resume", function()
+    LC.UI.TradesFrame.Open()
+    assert(next(tickers))
+    LC.Shutdown()
+    assert(not next(tickers) and not NSLCTradesFrame:IsVisible(), "trades survived shutdown")
+    LC.Restart()
+    LC.UI.TradesFrame.Open()
+    assert(next(tickers))
+    NSLCTradesFrame:Hide()
+end)
 
 print(string.format("%d smoke failures", failures))
 os.exit(failures == 0 and 0 or 1)

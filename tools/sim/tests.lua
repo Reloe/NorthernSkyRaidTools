@@ -257,6 +257,59 @@ tag:Alex;assign:Left;
         assert(not api.GetEventInfo(8) and #api.GetEventList()==0)
     end)
 
+    test("Vixilath cancels overlapping Oracle warnings on wipe and restarts on the right",function()
+        for index,wipeAt in ipairs({11,15}) do
+            local s=new{encounter=3543}
+            local function QueueSpawns()
+                local start=s.now
+                s:start()
+                for id,at in ipairs({1,5,6,10}) do
+                    s:advance(start+at)
+                    s:timeline(id,15)
+                end
+            end
+            QueueSpawns()
+            s:advance(wipeAt)
+            s:stop(false)
+            QueueSpawns()
+            s:advance(wipeAt+26)
+            local spawns={}
+            for i,alert in ipairs(s.alerts) do
+                if alert.id=="OracleSpawnRight" or alert.id=="OracleSpawnLeft" then spawns[#spawns+1]=alert end
+            end
+            if wipeAt==15 then
+                local first=table.remove(spawns,1)
+                assert(first.id=="OracleSpawnRight" and first.time==14 and first.hide==wipeAt)
+            end
+            assert(#spawns==2,"an Oracle warning survived the wipe at "..wipeAt)
+            assert(spawns[1].id=="OracleSpawnRight" and spawns[1].time==wipeAt+14)
+            assert(spawns[2].id=="OracleSpawnLeft" and spawns[2].time==wipeAt+19)
+            s:stop(false)
+        end
+    end)
+
+    test("Oracle releases both Umbral Collapse events after phase one and rearms on repull",function()
+        local s=new{encounter=3544}
+        for pull=1,2 do
+            local start=s.now
+            s:start()
+            local frame=s.nsi.EncounterFrames.OracleUmbralCollapseTargeted
+            s:advance(start+24)
+            s:timeline(1,50)
+            s:emit("ENCOUNTER_WARNING",{duration=3.5,severity=s.env.Enum.EncounterEventSeverity.Medium})
+            local warning=s.alerts[#s.alerts]
+            assert(warning.id=="UmbralCollapseTargeted" and warning.time==start+24 and warning.duration==3)
+            if pull==1 then
+                s:advance(start+126)
+                for i,duration in ipairs({64,18,5,13}) do s:timeline(i+1,duration) end
+                assert(s.nsi.Phase==1.5)
+                assert(not frame:IsEventRegistered("ENCOUNTER_TIMELINE_EVENT_ADDED") and not frame:IsEventRegistered("ENCOUNTER_WARNING"))
+            end
+            s:stop(false)
+            assert(not frame:IsEventRegistered("ENCOUNTER_TIMELINE_EVENT_ADDED") and not frame:IsEventRegistered("ENCOUNTER_WARNING"))
+        end
+    end)
+
     test("Combat masking preserves timing fields and player threat, with only boss cast units public",function()
         for i,options in ipairs({
             {encounter=3176},
@@ -387,6 +440,71 @@ tag:Alex;assign:Left;
         s:advance(230)
         s:stop(false)
         assert(#s.env.NSRTTimelineData==1)
+    end)
+
+    test("Disabling debug logs or leaving a supported instance drops the unfinished recording", function()
+        local s = new{encounter=3540, record=true, defaults=false}
+        local n, env = s.nsi, s.env
+        s:start()
+        assert(n.CurrentEncounterData)
+        env.NSRT.Settings.DebugLogs = false
+        n:UpdateDebugLogEvents()
+        s:stop(false)
+        env.NSRT.Settings.DebugLogs = true
+        n:UpdateDebugLogEvents()
+        s:emit("UNIT_TARGETABLE_CHANGED", "boss1")
+        assert(not n.CurrentEncounterData)
+        s:start()
+        s:advance(35)
+        s.options.difficulty = 1
+        n:LogTimeline("ENCOUNTER_END", 3540, "Azhemoth", 16, 20, 0)
+        assert(not n.CurrentEncounterData and #env.NSRTTimelineData == 0)
+        s.options.difficulty = 16
+        s:stop(false)
+    end)
+
+    test("Only live timeline events dispatch, with one state read for phases and recording together", function()
+        local s = new{encounter=3540, record=true, defaults=false}
+        local n, env = s.nsi, s.env
+        local reads, detections = 0, 0
+        local event = "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED"
+        function env.C_EncounterTimeline.GetEventState(id)
+            reads = reads + 1
+            return env.Enum.EncounterTimelineEventState.Active
+        end
+        s:emit(event, 1)
+        assert(reads == 0)
+        s:start()
+        n.DetectPhaseChange[3540] = function(self, e, info, state, id)
+            assert(e == event and id == 1 and state == env.Enum.EncounterTimelineEventState.Active)
+            detections = detections + 1
+        end
+        n:EventHandler(event, false, true, 1)
+        assert(reads == 0)
+        local before = #n.CurrentEncounterData.events
+        s:emit(event, 1)
+        assert(reads == 1 and detections == 1 and #n.CurrentEncounterData.events == before + 1)
+        s:stop(false)
+    end)
+
+    test("A role change refreshes sounds and preserves an already pending roster rebuild", function()
+        local s = new{encounter=3540, defaults=false}
+        local n, calls = s.nsi, {}
+        for i, method in ipairs({"InitAuraSystem", "RefreshRaidAuraSounds", "RefreshDebuffOverviewContainers", "CacheUnitFrames", "UpdateRaidBuffFrame"}) do
+            n[method] = function() calls[#calls+1] = method end
+        end
+        s:emit("PLAYER_ROLES_ASSIGNED")
+        s:advance(2)
+        assert(table.concat(calls) == "RefreshRaidAuraSounds")
+        calls = {}
+        s:emit("GROUP_ROSTER_UPDATE")
+        s:advance(3)
+        s:emit("PLAYER_ROLES_ASSIGNED")
+        s:advance(4)
+        assert(#calls == 0)
+        s:advance(5)
+        assert(table.concat(calls, ",") == "InitAuraSystem,RefreshRaidAuraSounds,RefreshDebuffOverviewContainers,CacheUnitFrames,UpdateRaidBuffFrame")
+        assert(not n.GroupUpdateTimer)
     end)
 
     test("Azhemoth replays recorded Get Safe from sticky text through countdown and hide",function()

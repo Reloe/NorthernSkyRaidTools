@@ -306,13 +306,16 @@ NSI.EncounterAlertStart[encID] = function(self)
     self:EncounterRegister("OracleUmbralCollapseTargeted", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_WARNING"}, true)
 end
 
+local function StopUmbralCollapseTargeted(self)
+    local frame = self.EncounterFrames and self.EncounterFrames.OracleUmbralCollapseTargeted
+    if frame then frame:UnregisterAllEvents() end
+end
+
 NSI.EncounterAlertStop[encID] = function(self)
     if self.EncounterFrames and self.EncounterFrames.OracleCosmicRelease then
         self:EncounterRegister("OracleCosmicRelease", "UNIT_SPELLCAST_START", false)
     end
-    if self.EncounterFrames and self.EncounterFrames.OracleUmbralCollapseTargeted then
-        self:EncounterRegister("OracleUmbralCollapseTargeted", {"ENCOUNTER_TIMELINE_EVENT_ADDED", "ENCOUNTER_WARNING"}, false)
-    end
+    StopUmbralCollapseTargeted(self)
     self.OraclePhaseEvents = nil
     self.UnregisterCallback("NSRT_TheOracle", "NSRT_PHASE")
     self:SetBuiltinAuraGlowActive(ConsumeShatteredMindGlowKey, false)
@@ -345,7 +348,9 @@ NSI.DetectPhaseChange[encID] = function(self, event, info)
     self.Phase = transition.nextPhase
     self.PhaseSwapTime = events.startTime
     self.OraclePhaseEvents = nil
-    if self.Phase == 1.6 then
+    if self.Phase == 1.5 then
+        StopUmbralCollapseTargeted(self)
+    elseif self.Phase == 1.6 then
         self:EncounterFunction("OracleCosmicRelease", function(frame)
             frame:UnregisterEvent("UNIT_SPELLCAST_START")
             self.Phase = 2

@@ -2303,21 +2303,37 @@ end
 -- ---- combat lock ------------------------------------------------
 -- Descriptors with nocombat = true are disabled while the player is in combat
 -- (settings that rebuild frames or touch protected state).
-local combatLocked = setmetatable({}, WEAK_KEYS)
+local combatGroups = setmetatable({}, WEAK_KEYS)
+local function ApplyCombatLock(group, locked)
+    if group.locked == locked then return end
+    group.locked = locked
+    for ctrl in pairs(group.controls) do
+        if locked then ctrl:Disable() else ctrl:Enable() end
+    end
+end
+
 local combatWatcher = CreateFrame("Frame")
 combatWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
 combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 combatWatcher:SetScript("OnEvent", function(_, event)
     local entering = event == "PLAYER_REGEN_DISABLED"
-    for ctrl in pairs(combatLocked) do
-        if entering then ctrl:Disable() else ctrl:Enable() end
+    for parent, group in pairs(combatGroups) do
+        if parent:IsVisible() then ApplyCombatLock(group, entering) end
     end
 end)
 
-local function LockInCombat(ctrl)
+local function LockInCombat(parent, ctrl)
     if not (ctrl.Enable and ctrl.Disable) then return end
-    combatLocked[ctrl] = true
-    if InCombatLockdown() then ctrl:Disable() end
+    local group = combatGroups[parent]
+    if not group then
+        group = { controls = setmetatable({}, WEAK_KEYS), locked = not not InCombatLockdown() }
+        combatGroups[parent] = group
+        parent:HookScript("OnShow", function()
+            ApplyCombatLock(group, not not InCombatLockdown())
+        end)
+    end
+    group.controls[ctrl] = true
+    if group.locked then ctrl:Disable() end
 end
 
 -- ---- building ---------------------------------------------------
@@ -2420,7 +2436,7 @@ local function BuildSet(parent, definitions, width, gap)
         if ctrl then
             local key = def.label or def.text
             if key and ctrl.SetLocaleKey then ctrl:SetLocaleKey(key) end
-            if def.nocombat then LockInCombat(ctrl) end
+            if def.nocombat then LockInCombat(parent, ctrl) end
             local item = {
                 ctrl = ctrl, frame = ctrl.frame or ctrl, type = t,
                 slot = slot, h = h, index = index,
@@ -2745,7 +2761,7 @@ local function CreateSectionCard(parent, width, hasTitle, headerButton)
                 if func then func(NSI) end
             end, nil, MENU_HEADER_ROW, nil, nil, MENU_BUTTON_TEXT, headerButton.tooltip)
             button:SetPoint("TOPRIGHT", card, "TOPRIGHT", -MENU_CARD_PAD, -MENU_CARD_PAD)
-            if headerButton.nocombat then LockInCombat(button) end
+            if headerButton.nocombat then LockInCombat(card, button) end
             title:SetPoint("RIGHT", button.frame, "LEFT", -8, 0)
             card.headerButton = button
         else

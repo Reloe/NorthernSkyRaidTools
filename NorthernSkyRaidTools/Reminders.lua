@@ -3,24 +3,6 @@
 
 local _, NSI = ... -- Internal namespace
 
-local symbols = {
-    star = 1,
-    circle = 2,
-    diamond = 3,
-    triangle = 4,
-    moon = 5,
-    square = 6,
-    cross = 7,
-    skull = 8,
-}
-
-local allowedTypes = {
-    ["Text"] = true,
-    ["Bar"] = true,
-    ["Icon"] = true,
-    ["Circle"] = true,
-}
-
 local settingsRef = {
     Icon = "IconSettings",
     Bar = "BarSettings",
@@ -37,19 +19,8 @@ local ClassToTauntID = {
     [12] = 185245, -- Demon Hunter
 }
 
-local Taunts = {
-    [115546] = true, -- Provoke
-    [56222] = true, -- Dark Command
-    [185245] = true, -- Torrent
-    [6795] = true, -- Growl
-    [355]   = true, -- Taunt
-    [62124]  = true, -- Hand of Reckoning
-}
-
-local function RestoreWoWEscapeSequences(text)
-    if type(text) ~= "string" then return text end
-    return text:gsub("||c(%x%x%x%x%x%x%x%x)", "|c%1"):gsub("||r", "|r"):gsub("||T", "|T"):gsub("||t", "|t")
-end
+local Taunts = {}
+for _, spellID in pairs(ClassToTauntID) do Taunts[spellID] = true end
 
 local function CopyReminderInfo(info)
     local copy = {}
@@ -59,30 +30,28 @@ local function CopyReminderInfo(info)
     return copy
 end
 
-
-function NSI:AddToReminder(reminderInfo)
-    local info = self:CreateReminder(reminderInfo)
-    if not info then return end
-    table.insert(self.ProcessedReminder[info.encID][info.phase], info)
-end
-
-function NSI:CreateReminder(info)
-    if (self:IsUsingTLReminders() and not (info.IsAlert or info.IsAssignment or info.IsPrePull or info.isAnchorPreview)) then
-        return nil
-    end
-    info = CopyReminderInfo(info)
-    info.time = info.time or info.dur or 60
-    info.encID = info.encID or 0
+function NSI:ResolveReminderDisplay(info)
+    local spellID = info.spellID
     if info.isTaunt then
         local class = select(3, UnitClass("player"))
-        info.spellID = ClassToTauntID[class] or info.spellID
+        spellID = ClassToTauntID[class] or spellID
     end
-    info.spellID = info.spellID and tonumber(info.spellID)
-    if (info.DisplayType and not allowedTypes[info.DisplayType]) or not info.DisplayType then
-        local spellDisplayType = NSRT.ReminderSettings.SpellDisplayType
-        info.DisplayType = info.spellID and spellDisplayType or "Text"
+    spellID = spellID and tonumber(spellID)
+    local kind = info.DisplayType
+    if not settingsRef[kind] then
+        kind = spellID and NSRT.ReminderSettings.SpellDisplayType or "Text"
     end
-    if info.textColors and type(info.textColors) == "string" then
+    return NSRT.ReminderSettings[settingsRef[kind]], kind, spellID
+end
+
+function NSI:PrepareReminder(info)
+    if not (info.IsAlert or info.IsAssignment or info.IsPrePull or info.isAnchorPreview) and self:IsUsingTLReminders() then return end
+    local settings = NSRT.ReminderSettings
+    info.time = info.time or info.dur or 60
+    info.encID = info.encID or 0
+    local display
+    display, info.DisplayType, info.spellID = self:ResolveReminderDisplay(info)
+    if type(info.textColors) == "string" then
         local colors = {}
         for color in info.textColors:gmatch("([^%s:]+)") do
             table.insert(colors, tonumber(color))
@@ -97,22 +66,20 @@ function NSI:CreateReminder(info)
             info.textColors = colors
         end
     end
-    -- convert to booleans
     if info.TTS == "true" then info.TTS = true end
     if info.TTS == "false" then info.TTS = false end
-    -- default to user settings if not overwritten by the reminders
     if info.TTS == nil then
-        info.TTS = (info.spellID and NSRT.ReminderSettings.SpellTTS) or ((not info.spellID) and NSRT.ReminderSettings.TextTTS)
+        info.TTS = (info.spellID and settings.SpellTTS) or ((not info.spellID) and settings.TextTTS)
     end
     if info.TTSTimer == nil then
         -- set TTS timer to the specified duration or if no duration was specified, set it to the default value
-        info.TTSTimer = info.dur or ((info.spellID and NSRT.ReminderSettings.SpellTTSTimer) or NSRT.ReminderSettings.TextTTSTimer)
+        info.TTSTimer = info.dur or ((info.spellID and settings.SpellTTSTimer) or settings.TextTTSTimer)
     end
     if info.dur == nil then
-        info.dur = info.spellID and NSRT.ReminderSettings.SpellDuration or NSRT.ReminderSettings.TextDuration
+        info.dur = info.spellID and settings.SpellDuration or settings.TextDuration
     end
     if info.countdown == nil then
-        info.countdown = info.spellID and NSRT.ReminderSettings.SpellCountdown or NSRT.ReminderSettings.TextCountdown
+        info.countdown = info.spellID and settings.SpellCountdown or settings.TextCountdown
         if info.countdown == 0 then info.countdown = false end
     end
     info.dur = tonumber(info.dur)
@@ -128,27 +95,20 @@ function NSI:CreateReminder(info)
     if info.dur > info.time then info.dur = info.time end -- force duration to be equal to time if an alert is set very early into the phase
     if info.TTSTimer > info.time then info.TTSTimer = info.time end -- same for TTSTimer
     if info.countdown and info.countdown > info.time then info.countdown = info.time end -- same for countdown
-    info.phase = info.phase and tonumber(info.phase)
-    if not info.phase then info.phase = 1 end
-    info.text = RestoreWoWEscapeSequences(info.text)
-    local rawtext = info.text
-    if info.text then
-        info.text = info.text:gsub("{(%a*%d*)}", function(token) -- convert {star}/{rt1} etc. to raid target icons
-            local id = symbols[token] or (token:match("^rt(%d)$") and tonumber(token:match("^rt(%d)$")))
-            if id then return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_"..id..":0|t" end
-        end)
-    end
-    if (NSRT.ReminderSettings.SpellName or NSRT.ReminderSettings.SpellNameTTS) and info.spellID and not info.text then -- display spellname if text is empty, also make TTS that spellname
+    info.phase = tonumber(info.phase) or 1
+    local rawtext
+    info.text, rawtext = self:FormatReminderText(info.text)
+    if (settings.SpellName or settings.SpellNameTTS) and info.spellID and not info.text then -- display spellname if text is empty, also make TTS that spellname
         local spell = C_Spell.GetSpellInfo(info.spellID)
         if spell then
-            info.text = NSRT.ReminderSettings.SpellName and spell.name or "" -- set text to SpellName
+            info.text = settings.SpellName and spell.name or "" -- set text to SpellName
             info.TTS = info.TTS and type(info.TTS) ~= "string" and spell.name or info.TTS -- Set TTS to SpellName
         end
     end
     if info.TTS and info.text and type(info.TTS) == "boolean" then -- if tts is "true" convert it to the rawtext, which is the text before converting it to display raid-icons
         info.TTS = rawtext
     end
-    if info.TTS and type(info.TTS) == "string" and ((NSRT.ReminderSettings.AnnounceSpellDuration and info.spellID) or (NSRT.ReminderSettings.AnnounceTextDuration and not info.spellID)) and not (info.IsAlert or info.IsAssignment) then
+    if info.TTS and type(info.TTS) == "string" and ((settings.AnnounceSpellDuration and info.spellID) or (settings.AnnounceTextDuration and not info.spellID)) and not (info.IsAlert or info.IsAssignment) then
         info.TTS = info.TTS.." in "..info.TTSTimer
     end
     if info.glowunit then
@@ -161,381 +121,49 @@ function NSI:CreateReminder(info)
         info.glowunit = glowtable
     end
     -- play default sound if enabled and no TTS/Sound was specified
-    if NSRT.ReminderSettings.PlayDefaultSound and info.spellID and (type(info.TTS) == "boolean" or not info.TTS) and (not info.sound) and (not (info.IsAlert or info.IsAssignment)) then
-        info.sound = NSRT.ReminderSettings.DefaultSound
+    if settings.PlayDefaultSound and info.spellID and (type(info.TTS) == "boolean" or not info.TTS) and (not info.sound) and (not (info.IsAlert or info.IsAssignment)) then
+        info.sound = settings.DefaultSound
     end
 
     if not info.previewSpeed then
         self.ProcessedReminder = self.ProcessedReminder or {}
-        self.ProcessedReminder[info.encID] = self.ProcessedReminder[info.encID] or {}
-        self.ProcessedReminder[info.encID][info.phase] = self.ProcessedReminder[info.encID][info.phase] or {}
-        info.id = #self.ProcessedReminder[info.encID][info.phase]+1
+        local encounter = self.ProcessedReminder[info.encID]
+        if not encounter then
+            encounter = {}
+            self.ProcessedReminder[info.encID] = encounter
+        end
+        local phase = encounter[info.phase]
+        if not phase then
+            phase = {}
+            encounter[info.phase] = phase
+        end
+        info.id = #phase + 1
     end
     info.name = info.name or info.internalID
-    info.countdown = info.countdown and tonumber(info.countdown)
-    info.dur = info.dur or 8
-    if info.DisplayType == "Icon" and info.HideTimer == nil then info.HideTimer = NSRT.ReminderSettings.IconSettings.HideTimerText end
-    info.sticky = info.sticky or NSRT.ReminderSettings[settingsRef[info.DisplayType]].Sticky
-    info.glowColors = info.glowunit and (info.glowColors or NSRT.ReminderSettings.GlowSettings.colors)
-    if info.Decimals == nil then info.Decimals = NSRT.ReminderSettings[settingsRef[info.DisplayType]].Decimals end
-    if info.DisplayType == "Icon" and info.HideSwipe == nil then info.HideSwipe = NSRT.ReminderSettings.IconSettings.HideSwipe end
+    info.sticky = info.sticky or display.Sticky
+    info.glowColors = info.glowunit and (info.glowColors or settings.GlowSettings.colors)
+    if info.Decimals == nil then info.Decimals = display.Decimals end
+    if info.DisplayType == "Icon" then
+        if info.HideTimer == nil then info.HideTimer = display.HideTimerText end
+        if info.HideSwipe == nil then info.HideSwipe = display.HideSwipe end
+    end
     return info
 end
 
-local function GetReminderInput(self, practiceEncounter)
-    local str = ""
-    -- self:IsUsingTLReminders() makes it process the note but then stops the display at a later point. This allows still displaying the note.
-    if (NSRT.ReminderSettings.enabled or self:IsUsingTLReminders()) and self.Reminder then str = self.Reminder end
-    if NSRT.ReminderSettings.MRTNote or (self:IsUsingTLReminders() and LiquidRemindersSaved.settings.timeline.mrtNote) then
-        local note = VMRT and VMRT.Note and VMRT.Note.Text1 or ""
-        note = strtrim(note)
-        str = (note == "" and str) or (str ~= "" and note.."\n"..str) or note
-        local persnote = VMRT and VMRT.Note and VMRT.Note.SelfText or ""
-        persnote = strtrim(persnote)
-        str = (persnote == "" and str) or (str ~= "" and persnote.."\n"..str) or persnote
+function NSI:CreateReminder(template, overrides)
+    local info = CopyReminderInfo(template)
+    if type(overrides) == "table" then
+        for key, value in pairs(overrides) do info[key] = value end
     end
-    if NSRT.ReminderSettings.PersNote or self:IsUsingTLReminders() then
-        local note = self.PersonalReminder or ""
-        if practiceEncounter then
-            local spec = NSRT.PersonalReminderSpecs[self.LoadedPersonalReminder]
-            if tonumber(note:match("EncounterID:(%d+)")) ~= practiceEncounter or (spec and spec ~= self:GetMySpecID()) then
-                -- Resolve the pull assignment without switching the live note or its saved selection.
-                local name = self:GetPersonalReminderForEncounter(practiceEncounter)
-                note = NSRT.PersonalReminders[name] or ""
-            end
-        end
-        str = (note == "" and str) or (str ~= "" and note.."\n"..str) or note
-    end
-    if str ~= "" then
-        local subgroup = self:GetSubGroup("player")
-        if not subgroup then subgroup = 1 end
-        subgroup = "group"..subgroup
-        local specid = self:GetMySpecID()
-        local mynickname = strlower(NSAPI:GetName("player", "GlobalNickNames"))
-        local myname = strlower(UnitName("player"))
-        local myrole = strlower(UnitGroupRolesAssigned("player"))
-        local myclass = select(3, UnitClass("player"))
-        local specTag = specid and tostring(specid)
-        local pos = (self.meleetable[specid] or myrole == "tank") and "melee" or "ranged"
-        local function TagMatchesPlayer(tagText, requireTag)
-            if not tagText or tagText == "" then return not requireTag end
-            tagText = strlower(tagText)
-            local tags = {}
-            for name in tagText:gmatch("(%S+)") do
-                tags[strtrim(name)] = true
-            end
-            return (tagText == "everyone" and not NSRT.ReminderSettings.IgnoreEveryone) or
-                tags[myname] or
-                tags[mynickname] or
-                tags[myrole] or
-                tags[specTag] or
-                tags[myclass and tostring(myclass)] or
-                tags[subgroup] or
-                (pos and tags[pos])
-        end
-        if not str:match('\n$') then
-            str = str..'\n'
-        end
-        return str, TagMatchesPlayer
-    end
+    return self:PrepareReminder(info)
 end
 
-local function ReminderLine(line, encID)
-    if line:find("EncounterID:") then
-        local id = line:match("EncounterID:(%d+)")
-        return tonumber(id), id ~= nil
-    elseif line:match("^Name:[^;]+") then
-        return 0, true
-    end
-    return encID, false, line:match("tag:([^;]+)"), line:match("time:(%-?%d*%.?%d+)"), line:match("spellid:(%d+)")
-end
-
-function NSI:GetAssignedReminderSpells()
-    local str, TagMatchesPlayer = GetReminderInput(self)
-    if not str or not str:find("spellid:", 1, true) then return end
-    local encID, firstline, tag, time, spellID = 0
-    local spells = {}
-    for line in str:gmatch('([^\n]*)\n') do
-        encID, firstline, tag, time, spellID = ReminderLine(line, encID)
-        if encID and encID ~= 0 and not firstline and spellID and time and tag
-            and not line:match("assign:([^;]+)") and TagMatchesPlayer(tag) then
-            spells[tonumber(spellID)] = true
-        end
-    end
-    return spells
-end
-
-local function ReminderFields(self, line)
-    local DisplayType = line:match("DisplayType:([^;]+)")
-    local text = line:match("text:([^;]+)")
-    local phase = line:match("ph:(%d*%.?%d+)")
-    local dur = line:match("dur:(%d*%.?%d+)")
-    local TTS = line:match("TTS:([^;]+)")
-    local TTSTimer = line:match("TTSTimer:(%d*%.?%d+)")
-    local countdown = line:match("countdown:(%d+)")
-    local sound = line:match("sound:([^;]+)")
-    local rawSound = sound
-    if sound then
-        local soundPath = self.LSM:Fetch("sound", rawSound)
-        if ((not soundPath) or soundPath == 1) then
-            local cleanSound = sound:gsub("|c%x%x%x%x%x%x%x%x", "")
-                                    :gsub("|r", "")
-                                    :match("^[%s|]*(.-)[%s|]*$")
-            sound = cleanSound
-        end
-    end
-    local glowunit = line:match("glowunit:([^;]+)")
-    local bossSpellID = line:match("bossSpell:(%d+)")
-    local colors = line:match("colors:([^;]+)")
-    return DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors
-end
-
-function NSI:GetPracticeReminders(target, includeAll)
-    local reminders = {}
-    local str, TagMatchesPlayer = GetReminderInput(self, target)
-    if not str then return reminders end
-    local encID, firstline, tag, time, spellID = 0
-    local added = {}
-    for line in str:gmatch('([^\n]*)\n') do
-        encID, firstline, tag, time, spellID = ReminderLine(line, encID)
-        if encID == target and not firstline and time and tag and not line:match("assign:([^;]+)")
-            and (includeAll or NSRT.ReminderSettings.ShowAllReminders or TagMatchesPlayer(tag)) then
-            local DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors = ReminderFields(self, line)
-            if text or spellID then
-                local seconds = tonumber(time)
-                phase = seconds < 0 and 1 or tonumber(phase) or 1
-                local key = phase..time..tag..(text or spellID)
-                if not added[key] then
-                    added[key] = true
-                    reminders[#reminders+1] = {
-                        practiceReminder = true, time = seconds, phase = phase, spellID = spellID, text = text,
-                        DisplayType = DisplayType, textColors = colors, countdown = countdown, glowunit = glowunit,
-                        sound = sound, dur = tonumber(dur), TTS = TTS, TTSTimer = TTSTimer,
-                    }
-                end
-            end
-        end
-    end
-    return reminders
-end
-
-function NSI:ProcessReminder()
-    self.ProcessedReminder = {}
-    local remindertable = {}
-    local addedreminders = {}
-    local personalremindertable = {}
-    local addedpersonalreminders = {}
-    local addedPrePullReminders = {}
-    self.PrePullReminders = {}
-    self.DisplayedReminder = ""
-    self.DisplayedPersonalReminder = ""
-    self.DisplayedExtraReminder = ""
-    self.ReadyCheckAssignments = {}
-    self.ReadyCheckAssignmentMap = {}
-    local pers = NSRT.ReminderSettings.PersonalReminderFrame.enabled
-    local shared = NSRT.ReminderSettings.ReminderFrame.enabled
-    local str, TagMatchesPlayer = GetReminderInput(self)
-    if str then
-        local encID, firstline, tag, time, spellID = 0
-        local extranote = ""
-        for line in str:gmatch('([^\n]*)\n') do
-            encID, firstline, tag, time, spellID = ReminderLine(line, encID)
-            local assignText = line:match("assign:([^;]+)")
-            if assignText then
-                assignText = assignText:gsub("||c(%x%x%x%x%x%x%x%x)", "|c%1"):gsub("||r", "|r"):gsub("||T", "|T"):gsub("||t", "|t")
-                assignText = assignText:gsub("{(%a*%d*)}", function(token)
-                    local id = symbols[token] or (token:match("^rt(%d)$") and tonumber(token:match("^rt(%d)$")))
-                    if id then return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_"..id..":0|t" end
-                end)
-                assignText = strtrim(assignText)
-                local assignTag = line:match("tag:([^;]+)")
-                if assignText ~= "" and TagMatchesPlayer(assignTag, true) and not self.ReadyCheckAssignmentMap[assignText] then
-                    table.insert(self.ReadyCheckAssignments, assignText)
-                    self.ReadyCheckAssignmentMap[assignText] = true
-                end
-                firstline = true
-            end
-            local DisplayType, text, phase, dur, TTS, TTSTimer, countdown, sound, rawSound, glowunit, bossSpellID, colors = ReminderFields(self, line)
-            local timed = time and tag and (text or spellID)
-            if timed and encID and encID ~= 0 and not firstline then
-                local displayLine = line
-                local phaseText = phase
-                phase = phase and tonumber(phase) or 1
-                local timeNum = tonumber(time)
-                if timeNum < 0 then phase = 1 end
-                local key = encID..phase..time..tag..(text or spellID)
-                if (pers or shared) and (spellID or not NSRT.ReminderSettings.OnlySpellReminders) then -- only insert this if it's a spell or user wants to see text-reminders as well
-                    -- remove phase as we add it back later
-                    if phaseText then
-                        local phasePattern = phaseText:gsub("(%W)", "%%%1")
-                        displayLine = displayLine:gsub("ph:"..phasePattern, "")
-                    end
-                    -- convert to MM:SS format
-                    if timeNum then
-                        local minutes = math.floor(math.abs(timeNum) / 60)
-                        local seconds = math.floor(math.abs(timeNum) % 60)
-                        local timeFormatted = (timeNum < 0 and "-" or "")..string.format("%d:%02d", minutes, seconds)
-                        local timePattern = timeNum < 0 and ("time:%-"..time:sub(2)) or ("time:"..time)
-                        displayLine = displayLine:gsub(timePattern, timeFormatted.." ")
-                    end
-                    if text then
-                        local displayText = text:gsub("{(%a*%d*)}", function(token) -- convert {star}/{rt1} etc. to raid target icons
-                            local id = symbols[token] or (token:match("^rt(%d)$") and tonumber(token:match("^rt(%d)$")))
-                            if id then return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_"..id..":0|t" end
-                        end)
-                        local s, e = displayLine:find("text:"..text, 1, true)
-                        if s then displayLine = displayLine:sub(1, s-1).."- "..displayText.." "..displayLine:sub(e+1) end
-                    end
-                    -- convert to icon
-                    if spellID then
-                        local iconID = C_Spell.GetSpellTexture(tonumber(spellID))
-                        if iconID then
-                            local iconString = "\124T"..iconID..":12:12:0:0:64:64:4:60:4:60\124t"
-                            displayLine = displayLine:gsub("spellid:%d+", iconString.. " ")
-                        end
-                    end
-                    if bossSpellID then
-                        local iconID = C_Spell.GetSpellTexture(tonumber(bossSpellID))
-                        if iconID then
-                            local iconString = "\124T"..iconID..":12:12:0:0:64:64:4:60:4:60\124t"
-                            displayLine = displayLine:gsub("bossSpell:%d+", iconString.. " ")
-                        end
-                    end
-                    -- cleanup stuff we don't want to have displayed
-                    if glowunit then
-                        displayLine = displayLine:gsub("glowunit:"..glowunit, "")
-                    end
-                    if countdown then
-                        displayLine = displayLine:gsub("countdown:"..countdown, "")
-                    end
-                    if TTS then
-                        displayLine = displayLine:gsub("TTS:"..TTS, "")
-                    end
-                    if TTSTimer then
-                        displayLine = displayLine:gsub("TTSTimer:%d*%.?%d+", "")
-                    end
-                    if sound then
-                        displayLine = displayLine:gsub("sound:"..rawSound, "")
-                    end
-                    if dur then
-                        displayLine = displayLine:gsub("dur:%d*%.?%d+", "")
-                    end
-                    if colors then
-                        displayLine = displayLine:gsub("colors:"..colors, "")
-                    end
-                    if DisplayType then
-                        displayLine = displayLine:gsub("DisplayType:"..DisplayType, "")
-                    end
-                    -- convert names to nicknames and color code them
-                    local tagNames = ""
-                    if not NSRT.ReminderSettings.HidePlayerNames then
-                        for name in tag:gmatch("(%S+)") do
-                            tagNames = tagNames..NSAPI:Shorten(NSAPI:GetChar(strtrim(name), true), 12, false, "GlobalNickNames").." "
-                        end
-                    end
-                    tagNames = strtrim(tagNames)
-                    displayLine = NSRT.ReminderSettings.HidePlayerNames and displayLine:gsub("tag:([^;]+)", "") or displayLine:gsub("tag:([^;]+)", tagNames.." ")
-                    -- remove remaining semicolons
-                    displayLine = displayLine:gsub(";", "")
-                    if shared and not addedreminders[key] then
-                        table.insert(remindertable, {str = displayLine, time = tonumber(time), phase = phase})
-                        addedreminders[key] = true
-                    end
-                end
-                local mematch = TagMatchesPlayer(tag)
-                if timeNum < 0 and (NSRT.ReminderSettings.ShowAllReminders or mematch) and not addedPrePullReminders[key] then
-                    addedPrePullReminders[key] = true
-                    self.PrePullReminders[encID] = self.PrePullReminders[encID] or {}
-                    self.PrePullReminders[encID][#self.PrePullReminders[encID] + 1] = {
-                        time = timeNum,
-                        dur = tonumber(dur),
-                        text = text,
-                        spellID = spellID,
-                        DisplayType = DisplayType,
-                        textColors = colors,
-                        TTS = TTS,
-                        TTSTimer = TTSTimer,
-                        tag = tag,
-                        encID = encID,
-                    }
-                end
-                if NSRT.ReminderSettings.ShowAllReminders or mematch then
-                    if not addedpersonalreminders[key] then
-                        addedpersonalreminders[key] = true
-                        if pers then
-                            if mematch and (spellID or not NSRT.ReminderSettings.OnlySpellReminders) then -- only insert this if it's a spell or user wants to see text-reminders as well
-                                table.insert(personalremindertable, {str = displayLine, time = tonumber(time), phase = phase})
-                            end
-                        end
-                        if timeNum >= 0 then
-                            self:AddToReminder({DisplayType = DisplayType, text = text, phase = phase, textColors = colors, countdown = countdown, glowunit = glowunit, sound = sound, time = time, spellID = spellID, dur = dur, TTS = TTS, TTSTimer = TTSTimer, encID = encID})
-                        end
-                    end
-                end
-            elseif not timed then
-                if (not firstline) and (not line:find("invitelist:")) then
-                    -- Restore WoW color and icon escape sequences that get doubled when passing through an EditBox
-                    line = RestoreWoWEscapeSequences(line)
-                    line = line:gsub("{(%a*%d*)}", function(token) -- convert {star}/{rt1} etc. to raid target icons
-                        local id = symbols[token] or (token:match("^rt(%d)$") and tonumber(token:match("^rt(%d)$")))
-                        if id then return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_"..id..":0|t" end
-                    end)
-                    local words = {}
-                    for word in line:gmatch("[^%s]+") do
-                        local prefix, core, suffix = word:match("^([%p]*)(.-)([%p]*)$")
-                        if core and core ~= "" and #core >= 2 and #core <= 36 then
-                            local unit = NSAPI:GetChar(core, true)
-                            local shortened = NSAPI:Shorten(unit, 12, false, "GlobalNickNames")
-                            table.insert(words, prefix .. shortened .. suffix)
-                        else
-                            table.insert(words, word)
-                        end
-                    end
-                    extranote = extranote..table.concat(words, " ").."\n"
-                end
-            end
-        end
-
-        if shared then
-            local phasedisplayed = {}
-            table.sort(remindertable, function(a, b)
-                if a.phase == b.phase then
-                    return a.time < b.time
-                else
-                    return a.phase < b.phase
-                end
-            end)
-            for _, data in ipairs(remindertable) do
-                if not phasedisplayed[data.phase] then
-                    data.str = NSI:Loc("Phase").. " " .. data.phase.."\n"..data.str
-                    phasedisplayed[data.phase] = true
-                end
-                self.DisplayedReminder = self.DisplayedReminder..data.str.."\n"
-            end
-        end
-        if pers then
-            local phasedisplayed = {}
-            table.sort(personalremindertable, function(a, b)
-                if a.phase == b.phase then
-                    return a.time < b.time
-                else
-                    return a.phase < b.phase
-                end
-            end)
-            for _, data in ipairs(personalremindertable) do
-                if not phasedisplayed[data.phase] then
-                    data.str = NSI:Loc("Phase").. " " .. data.phase.."\n"..data.str
-                    phasedisplayed[data.phase] = true
-                end
-                self.DisplayedPersonalReminder = self.DisplayedPersonalReminder..data.str.."\n"
-            end
-        end
-        extranote = extranote:gsub("^%s*\n+", "")
-        self.DisplayedExtraReminder = extranote
-    end
-    if self.TimelineWindow and self.TimelineWindow:IsShown() then
-        self:RefreshTimelineForMode()
-    end
+function NSI:AddToReminder(info, fromNote)
+    if not fromNote then info = CopyReminderInfo(info) end
+    info = self:PrepareReminder(info)
+    if not info then return end
+    local phase = self.ProcessedReminder[info.encID][info.phase]
+    phase[#phase+1] = info
 end
 
 local DefaultCircleTexture = [[Interface\AddOns\NorthernSkyRaidTools\Media\Textures\circle_2px.png]]
@@ -744,74 +372,61 @@ function NSI:UpdateExistingFrames() -- called when user changes settings to not 
     self:UpdateDebuffOverviewContainers()
 end
 
-function NSI:ArrangeStates(DisplayType)
-    local F = (DisplayType == "Texts"   and self.ReminderText)
-           or (DisplayType == "Icons"   and self.ReminderIcon)
-           or (DisplayType == "Bars"    and self.ReminderBar)
-           or (DisplayType == "Circles" and self.ReminderCircle)
-    if not F then return end
-    local s = (DisplayType == "Texts"   and NSRT.ReminderSettings.TextSettings)
-           or (DisplayType == "Icons"   and NSRT.ReminderSettings.IconSettings)
-           or (DisplayType == "Bars"    and NSRT.ReminderSettings.BarSettings)
-           or (DisplayType == "Circles" and NSRT.ReminderSettings.CircleSettings)
-    local pos = {}
-    for i=1, #F do
-        if F[i] and F[i]:IsShown() then
-            table.insert(pos, {Frame = F[i], id = F[i].info.id, expires = F[i].info.expires})
-        end
+local ReminderPools = {"ReminderText", "ReminderIcon", "ReminderBar", "ReminderCircle", "UnitIcon"}
+local ReminderLayouts = {}
+for kind, settings in pairs(settingsRef) do
+    ReminderLayouts[kind.."s"] = {pool = "Reminder"..kind, settings = settings, anchor = "NSUIReminder"..kind.."Mover"}
+end
+
+local function SortReminderFrames(a, b)
+    if a.info.expires == b.info.expires then return a.info.id < b.info.id end
+    return a.info.expires < b.info.expires
+end
+
+function NSI:ArrangeStates(displayType)
+    local layout = ReminderLayouts[displayType]
+    local frames = layout and self[layout.pool]
+    if not frames or #frames == 0 then return end
+    local visible = {}
+    for _, frame in ipairs(frames) do
+        if frame:IsShown() then visible[#visible+1] = frame end
     end
-    table.sort(pos, function(a, b)
-        if a.expires == b.expires then return a.id < b.id else return a.expires < b.expires end
-    end)
-    local ANCHOR_PAD = 8
-    for i, v in ipairs(pos) do
-        local Spacing = s.Spacing or 0
-        v.Frame:ClearAllPoints()
-        if DisplayType == "Texts" then
-            local textHeight = issecretvalue(v.Frame.Text:GetStringHeight()) and (s.FontSize or 14) or v.Frame.Text:GetStringHeight()
-            -- Texts stretch to anchor width, so double-point from anchor edges = centered
-            local h = v.Frame.Text and textHeight or s.FontSize or 14
-            if s.GrowDirection == "Up" then
-                v.Frame:SetPoint("BOTTOMLEFT", "NSUIReminderTextMover", "TOPLEFT",  0, ANCHOR_PAD + (i-1)*(h+Spacing))
-                v.Frame:SetPoint("TOPRIGHT",   "NSUIReminderTextMover", "TOPRIGHT", 0, ANCHOR_PAD + (i-1)*(h+Spacing) + h)
-            else -- Down
-                v.Frame:SetPoint("BOTTOMLEFT", "NSUIReminderTextMover", "BOTTOMLEFT",  0, -(ANCHOR_PAD + (i-1)*(h+Spacing) + h))
-                v.Frame:SetPoint("TOPRIGHT",   "NSUIReminderTextMover", "BOTTOMRIGHT", 0, -(ANCHOR_PAD + (i-1)*(h+Spacing)))
-            end
-        elseif DisplayType == "Icons" then
-            local w, h = s.Width, s.Height
-            v.Frame:SetSize(w, h)
-            if s.GrowDirection == "Up" then
-                v.Frame:SetPoint("BOTTOM", "NSUIReminderIconMover", "TOP",    0,                           ANCHOR_PAD + (i-1)*(h+Spacing))
-            elseif s.GrowDirection == "Down" then
-                v.Frame:SetPoint("TOP",    "NSUIReminderIconMover", "BOTTOM", 0,                          -(ANCHOR_PAD + (i-1)*(h+Spacing)))
-            elseif s.GrowDirection == "Right" then
-                v.Frame:SetPoint("LEFT",   "NSUIReminderIconMover", "RIGHT",  ANCHOR_PAD + (i-1)*(w+Spacing), 0)
-            elseif s.GrowDirection == "Left" then
-                v.Frame:SetPoint("RIGHT",  "NSUIReminderIconMover", "LEFT",  -(ANCHOR_PAD + (i-1)*(w+Spacing)), 0)
-            end
-        elseif DisplayType == "Bars" then
-            local w, h = s.Width, s.Height
-            v.Frame:SetSize(w, h)
-            if s.GrowDirection == "Up" then
-                v.Frame:SetPoint("BOTTOM", "NSUIReminderBarMover", "TOP",    0,  ANCHOR_PAD + (i-1)*(h+Spacing))
-            else -- Down
-                v.Frame:SetPoint("TOP",    "NSUIReminderBarMover", "BOTTOM", 0, -(ANCHOR_PAD + (i-1)*(h+Spacing)))
-            end
-        elseif DisplayType == "Circles" then
-            local sz = s.Size or 80
-            v.Frame:SetSize(sz, sz)
-            if s.GrowDirection == "Up" then
-                v.Frame:SetPoint("BOTTOM", "NSUIReminderCircleMover", "TOP",    0,                            ANCHOR_PAD + (i-1)*(sz+Spacing))
-            elseif s.GrowDirection == "Down" then
-                v.Frame:SetPoint("TOP",    "NSUIReminderCircleMover", "BOTTOM", 0,                           -(ANCHOR_PAD + (i-1)*(sz+Spacing)))
-            elseif s.GrowDirection == "Right" then
-                v.Frame:SetPoint("LEFT",   "NSUIReminderCircleMover", "RIGHT",  ANCHOR_PAD + (i-1)*(sz+Spacing), 0)
-            elseif s.GrowDirection == "Left" then
-                v.Frame:SetPoint("RIGHT",  "NSUIReminderCircleMover", "LEFT",  -(ANCHOR_PAD + (i-1)*(sz+Spacing)), 0)
+    if #visible == 0 then return end
+    if #visible > 1 then table.sort(visible, SortReminderFrames) end
+
+    local settings = NSRT.ReminderSettings[layout.settings]
+    local spacing = settings.Spacing or 0
+    local direction = settings.GrowDirection
+    local anchor = layout.anchor
+    for i, frame in ipairs(visible) do
+        frame:ClearAllPoints()
+        if displayType == "Texts" then
+            local height = frame.Text:GetStringHeight()
+            if issecretvalue(height) or not height then height = settings.FontSize or 14 end
+            local offset = 8 + (i-1) * (height + spacing)
+            if direction == "Up" then
+                frame:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, offset)
+                frame:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", 0, offset + height)
+            else
+                frame:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 0, -(offset + height))
+                frame:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -offset)
             end
         else
-            self:Print("Reminder anchoring issue @ NSI:ArrangeStates (unknown type: "..tostring(DisplayType)..")", "error")
+            local width, height = settings.Width, settings.Height
+            if displayType == "Circles" then
+                width = settings.Size or 80
+                height = width
+            end
+            frame:SetSize(width, height)
+            if direction == "Up" then
+                frame:SetPoint("BOTTOM", anchor, "TOP", 0, 8 + (i-1) * (height + spacing))
+            elseif direction == "Down" or displayType == "Bars" then
+                frame:SetPoint("TOP", anchor, "BOTTOM", 0, -(8 + (i-1) * (height + spacing)))
+            elseif direction == "Right" then
+                frame:SetPoint("LEFT", anchor, "RIGHT", 8 + (i-1) * (width + spacing), 0)
+            elseif direction == "Left" then
+                frame:SetPoint("RIGHT", anchor, "LEFT", -(8 + (i-1) * (width + spacing)), 0)
+            end
         end
     end
 end
@@ -820,6 +435,51 @@ local function GetReminderRemaining(info, now)
     local remaining = (info.totalDuration or info.dur) - (now - info.startTime)
     if info.previewSpeed then return remaining * info.previewSpeed end
     return remaining
+end
+
+local function CancelReminderSounds(info)
+    local timers = NSI.ReminderSoundTimers and NSI.ReminderSoundTimers[info]
+    if not timers then return end
+    for _, timer in pairs(timers) do timer:Cancel() end
+    NSI.ReminderSoundTimers[info] = nil
+end
+
+local function OnReminderUpdate(frame, elapsed)
+    frame.elapsed = frame.elapsed + elapsed
+    if frame.elapsed < 0.025 then return end
+    frame.elapsed = 0
+    NSI:UpdateReminderDisplay(frame.info, frame)
+end
+
+local function OnReminderHide(frame)
+    local info = frame.info
+    if frame.practiceUpdate then
+        frame.practiceUpdate = nil
+        if frame.Swipe and frame.Swipe:IsPaused() then frame.Swipe:Resume() end
+    end
+    CancelReminderSounds(info)
+    frame:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    if frame.IsUnitFrameIcon then return end
+    if info.glowunit then NSI:HideGlows(info.glowunit, "p"..info.phase.."id"..info.id) end
+    if frame.Swipe and info.DisplayType == "Icon" and NSRT.ReminderSettings.IconSettings.Glow > 0 then
+        NSI:HideGlows(nil, nil, frame)
+    end
+    if frame.Ticks then
+        for _, tick in ipairs(frame.Ticks) do
+            tick:Hide()
+            tick.HideTimer = nil
+        end
+    end
+    if not NSI.HidingReminders then NSI:ArrangeStates(frame.DisplayType) end
+end
+
+local function OnReminderSpellcast(frame, event, unit, castID, spellID)
+    local info = frame.info
+    if info.isTaunt then
+        if Taunts[spellID] then frame:Hide() end
+    elseif not issecretvalue(info.spellID) and spellID == info.spellID then
+        if GetReminderRemaining(info, GetTime()) <= (NSRT.ReminderSettings.HideThreshold or 5) then frame:Hide() end
+    end
 end
 
 function NSI:SetProperties(F, info, s)
@@ -831,46 +491,22 @@ function NSI:SetProperties(F, info, s)
     F.reminderTextParts = nil
     F.reminderTimerParts = nil
     F.reminderTimerHidden = nil
-    F:SetScript("OnUpdate", function(self, elapsed)
-        self.elapsed = (self.elapsed or 0) + elapsed
-        if self.elapsed < 0.025 then return end
-        self.elapsed = 0
-        NSI:UpdateReminderDisplay(info, F)
-    end)
+    F.reminderGlowKey = nil
+    F.elapsed = 0
     F.info = info
-    F:SetScript("OnHide", function()
-        if F.practiceUpdate then
-            F.practiceUpdate = nil
-            if F.Swipe and F.Swipe:IsPaused() then F.Swipe:Resume() end
-        end
-        local timers = self.ReminderSoundTimers and self.ReminderSoundTimers[info]
-        if timers then
-            for _, timer in pairs(timers) do
-                timer:Cancel()
-            end
-            self.ReminderSoundTimers[info] = nil
-        end
-        if not F.IsUnitFrameIcon and info.glowunit then
-            self:HideGlows(info.glowunit, "p"..info.phase.."id"..info.id)
-        end
-        if F.Swipe and info.DisplayType == "Icon" and NSRT.ReminderSettings.IconSettings.Glow > 0 then
-            self:HideGlows(nil, nil, F)
-        end
-        if not F.IsUnitFrameIcon then
-            NSI:ArrangeStates(F.DisplayType)
-        end
+    F:SetScript("OnHide", OnReminderHide)
+    F:SetScript("OnEvent", OnReminderSpellcast)
+    F:SetScript("OnUpdate", OnReminderUpdate)
+    if not info.previewSpeed and (info.isTaunt or (info.spellID and not info.ReloeReminder)) then
+        F:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    else
         F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-        if F.Ticks then
-            for _, tick in ipairs(F.Ticks) do
-                tick:Hide()
-            end
-        end
-    end)
+    end
+
+    if F.IsUnitFrameIcon then return end
     local spellInfo = info.spellID and C_Spell.GetSpellInfo(info.spellID)
     F.SpellIconText = spellInfo and "|T"..spellInfo.iconID..":0:0:0:0:64:64:4:60:4:60|t " or ""
-    if F.IsUnitFrameIcon then
-        F.Icon:SetTexture(spellInfo and spellInfo.iconID or 134400)
-    elseif info.DisplayType == "Text" then
+    if info.DisplayType == "Text" then
         F.Text:SetTextColor(unpack(info.textColors or s.textColors))
     elseif info.DisplayType == "Circle" then
         local s = NSRT.ReminderSettings.CircleSettings
@@ -888,8 +524,7 @@ function NSI:SetProperties(F, info, s)
         F.Swipe:SetSwipeTexture(texture)
         F.Swipe:SetSwipeColor(unpack(info.ringColors or s.ringColors))
     elseif info.DisplayType == "Icon" then
-        if not spellInfo then spellInfo = { iconID = 134400 } end
-        F.Icon:SetTexture(spellInfo.iconID)
+        F.Icon:SetTexture(spellInfo and spellInfo.iconID or 134400)
         if info.HideSwipe then
             if F.Swipe then F.Swipe:SetCooldown(0, 0) end
         else
@@ -897,11 +532,6 @@ function NSI:SetProperties(F, info, s)
         end
         if F.TimerText then
             F.TimerText:SetTextColor(1, 1, 0, 1)
-            if info.HideTimer then
-                F.TimerText:Hide()
-            else
-                F.TimerText:Show()
-            end
         end
         if F.Border and s.borderColors then F.Border:SetBackdropBorderColor(unpack(s.borderColors)) end
         if F.Text then F.Text:SetTextColor(unpack(info.textColors or s.textColors)) end
@@ -922,37 +552,8 @@ function NSI:SetProperties(F, info, s)
         if F.Text then F.Text:SetTextColor(unpack(info.textColors or s.textColors or {1,1,1,1})) end
         if F.TimerText then
             F.TimerText:SetTextColor(unpack(info.textColors or s.textColors or {1,1,1,1}))
-            local timerFormat = info.HideTimer and s.HiddenTimerFormat or s.TimerFormat
-            F.TimerText:SetShown(timerFormat ~= "")
         end
     end
-    if info.previewSpeed then return end
-    if info.isTaunt then
-        F:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-        F:SetScript("OnEvent", function(self, e, ...)
-            local _, _, spellID = ...
-            if Taunts[spellID] and self:IsShown() then
-                F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-                F:Hide()
-            end
-        end)
-        return
-    end
-    if info.ReloeReminder or not info.spellID then return end
-    F:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-    F:SetScript("OnEvent", function(self, e, ...)
-        -- only registered for player so spellID is never secret
-        local _, _, spellID = ...
-        if (not issecretvalue(info.spellID)) and spellID == info.spellID and self:IsShown() then
-            local now = GetTime()
-            local rem = GetReminderRemaining(info, now)
-            local hideThreshold = NSRT.ReminderSettings.HideThreshold or 5
-            if rem and rem <= hideThreshold then
-                F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-                F:Hide()
-            end
-        end
-    end)
 end
 
 function NSI:CreateText(info)
@@ -1037,17 +638,17 @@ end
 
 
 function NSI:CreateUnitFrameIcon(info, name)
-    self.UnitIcon = self.UnitIcon or {}
-    local spellInfo = info.spellID and C_Spell.GetSpellInfo(info.spellID)
-    if not spellInfo then return end
     local UnitFrame = self.UnitFrames and self.UnitFrames[name]
     if not UnitFrame then return end
+    local spellInfo = info.spellID and C_Spell.GetSpellInfo(info.spellID)
+    if not spellInfo then return end
+    self.UnitIcon = self.UnitIcon or {}
     local s = NSRT.ReminderSettings.UnitIconSettings
     for i=1, #self.UnitIcon+1 do
         if self.UnitIcon[i] and not self.UnitIcon[i]:IsShown() then
             self.UnitIcon[i]:ClearAllPoints()
             self.UnitIcon[i]:SetPoint(s.Position, UnitFrame, s.Position, s.xOffset, s.yOffset)
-            self.UnitIcon[i].IsUnitFrameIcon = true
+            self.UnitIcon[i].Icon:SetTexture(spellInfo.iconID)
             self:SetProperties(self.UnitIcon[i], info, s)
             return self.UnitIcon[i]
         end
@@ -1196,24 +797,25 @@ function NSI:AddTickToBar(F, percent, HideTimer)
     end
 end
 
+local ReminderConditions = {}
+
 function NSI:CheckReminderLogic(info)
     local condition = info and info.isConditional
-    if condition then
-        local func = type(condition) == "table" and condition.func or condition
-        if type(func) == "string" and func ~= "" then
-            local chunk, err = loadstring(func)
-            if not chunk then error(err) end
+    if not condition then return true end
+    local source = type(condition) == "table" and condition.func or condition
+    if type(source) ~= "string" or source == "" then return false end
 
-            local result = chunk()
-
-            if type(result) == "function" then
-                return result() and true or false
-            end
-            return result and true or false
-        end
-        return false
+    local cacheable = self.EncounterID and info.ReloeReminder
+    local chunk = cacheable and ReminderConditions[source]
+    if not chunk then
+        local err
+        chunk, err = loadstring(source)
+        if not chunk then error(err) end
+        if cacheable then ReminderConditions[source] = chunk end
     end
-    return true
+    local result = chunk()
+    if type(result) == "function" then result = result() end
+    return not not result
 end
 
 function NSI:GetRemainingText(rem, info)
@@ -1231,105 +833,56 @@ function NSI:GetRemainingText(rem, info)
     return remString
 end
 
-local ReminderDurationToken = {}
+local DurationOnly = {"", ""}
 
 local function CompileReminderText(format, reminderText, iconText)
+    if format == "%p" then return DurationOnly end
+    if not format:find("%", 1, true) then return format end
     local parts = {}
-    local durationCount = 0
-    local durationIndex
     local position = 1
-    local length = #format
-
-    while position <= length do
+    local segments
+    while position <= #format do
         local percent = format:find("%", position, true)
         if not percent then
-            parts[#parts + 1] = format:sub(position)
+            parts[#parts+1] = format:sub(position)
             break
         end
-        if percent > position then
-            parts[#parts + 1] = format:sub(position, percent - 1)
-        end
-
-        if format:sub(percent + 1, percent + 1) == "%" then
-            parts[#parts + 1] = "%"
-            position = percent + 2
+        if percent > position then parts[#parts+1] = format:sub(position, percent-1) end
+        local token = format:match("^([%a]+)", percent+1)
+        if not token then
+            parts[#parts+1] = "%"
+            position = percent + (format:sub(percent+1, percent+1) == "%" and 2 or 1)
         else
-            local token = format:match("^([%a]+)", percent + 1)
-            if not token then
-                parts[#parts + 1] = "%"
-                position = percent + 1
-            elseif token == "text" then
-                local text = reminderText or ""
-                local textPosition = 1
-                while textPosition <= #text do
-                    local durationPosition = text:find("%p", textPosition, true)
-                    if not durationPosition then
-                        parts[#parts + 1] = text:sub(textPosition)
-                        break
-                    end
-                    if durationPosition > textPosition then
-                        parts[#parts + 1] = text:sub(textPosition, durationPosition - 1)
-                    end
-                    parts[#parts + 1] = ReminderDurationToken
-                    durationCount = durationCount + 1
-                    durationIndex = #parts
-                    textPosition = durationPosition + 2
+            position = percent + #token + 1
+            if token == "icon" then
+                parts[#parts+1] = iconText
+            elseif token == "text" or token == "p" then
+                local text = token == "p" and "%p" or reminderText
+                local first = 1
+                local duration = text:find("%p", first, true)
+                while duration do
+                    parts[#parts+1] = text:sub(first, duration-1)
+                    segments = segments or {}
+                    segments[#segments+1] = table.concat(parts)
+                    wipe(parts)
+                    first = duration + 2
+                    duration = text:find("%p", first, true)
                 end
-                position = percent + #token + 1
-            elseif token == "icon" then
-                parts[#parts + 1] = iconText or ""
-                position = percent + #token + 1
-            elseif token == "p" then
-                parts[#parts + 1] = ReminderDurationToken
-                durationCount = durationCount + 1
-                durationIndex = #parts
-                position = percent + #token + 1
+                if first <= #text then parts[#parts+1] = text:sub(first) end
             else
-                parts[#parts + 1] = "%" .. token
-                position = percent + #token + 1
+                parts[#parts+1] = "%"..token
             end
         end
     end
-
-    local staticText
-    local durationPrefix
-    local durationSuffix
-    if durationCount == 0 then
-        staticText = table.concat(parts)
-    elseif durationCount == 1 then
-        durationPrefix = table.concat(parts, "", 1, durationIndex - 1)
-        durationSuffix = table.concat(parts, "", durationIndex + 1)
-    end
-
-    return {
-        Parts = parts,
-        DurationCount = durationCount,
-        StaticText = staticText,
-        DurationPrefix = durationPrefix,
-        DurationSuffix = durationSuffix,
-    }
+    if not segments then return table.concat(parts) end
+    segments[#segments+1] = table.concat(parts)
+    return segments
 end
 
-local function RenderReminderText(compiledText, remString)
-    if compiledText.DurationCount == 0 then
-        return compiledText.StaticText
-    end
-    if compiledText.DurationCount == 1 then
-        return compiledText.DurationPrefix .. remString .. compiledText.DurationSuffix
-    end
-
-    local parts = {}
-    for index, part in ipairs(compiledText.Parts) do
-        parts[index] = part == ReminderDurationToken and remString or part
-    end
-    return table.concat(parts)
-end
-
-local function ResolveReminderText(text, iconText, hideBarIcon)
-    if hideBarIcon then
-        return text:gsub("%%icon", "")
-    end
-    return text:gsub("%%icon", iconText)
+local function RenderReminderText(compiled, timer)
+    if type(compiled) == "string" then return compiled end
+    if #compiled == 2 then return compiled[1]..timer..compiled[2] end
+    return table.concat(compiled, timer)
 end
 
 function NSI:GetDisplayedText(remString, info, F, timerHidden)
@@ -1337,43 +890,26 @@ function NSI:GetDisplayedText(remString, info, F, timerHidden)
     if issecretvalue(info.SecretDisplayText) then
         return string.format("%s (%s)", info.SecretDisplayText, remString), ""
     end
-    if issecretvalue(reminderText) then
-        return reminderText, ""
-    end
-    timerHidden = timerHidden == nil and (info.HideTimer or false) or timerHidden
+    if issecretvalue(reminderText) then return reminderText, "" end
+    if timerHidden == nil then timerHidden = info.HideTimer or false end
     if not F.reminderTextParts or F.reminderTimerHidden ~= timerHidden then
         F.reminderTimerHidden = timerHidden
         local displayType = info.DisplayType
-        local hasReminderText = reminderText and reminderText ~= ""
         local iconText = F.SpellIconText or ""
-        local textFormat
-        local timerFormat
-        local settings
-        if displayType == "Text" or displayType == "Circle" then
-            settings = displayType == "Circle" and NSRT.ReminderSettings.CircleSettings or NSRT.ReminderSettings.TextSettings
-            textFormat = timerHidden and settings.HiddenTextFormat or settings.TextFormat
-        elseif displayType == "Bar" then
-            settings = NSRT.ReminderSettings.BarSettings
-            textFormat = timerHidden and settings.HiddenTextFormat or settings.TextFormat
-            timerFormat = timerHidden and settings.HiddenTimerFormat or settings.TimerFormat
-        elseif displayType == "Icon" then
-            F.reminderTextParts = CompileReminderText(reminderText or "", reminderText, iconText)
-            F.reminderTimerParts = CompileReminderText(timerHidden and hasReminderText and "" or "%p", reminderText, iconText)
+        if displayType == "Icon" or not settingsRef[displayType] then
+            F.reminderTextParts = CompileReminderText(reminderText, reminderText, iconText)
+            F.reminderTimerParts = displayType == "Icon" and timerHidden and reminderText ~= "" and "" or DurationOnly
         else
-            F.reminderTextParts = CompileReminderText(reminderText or "", reminderText, iconText)
-            F.reminderTimerParts = CompileReminderText("%p", reminderText, iconText)
-        end
-        if textFormat then
-            if not timerHidden and not hasReminderText and iconText == "" then
-                textFormat = "%p"
+            local settings = NSRT.ReminderSettings[settingsRef[displayType]]
+            local textFormat = timerHidden and settings.HiddenTextFormat or settings.TextFormat
+            if not timerHidden and reminderText == "" and iconText == "" then textFormat = "%p" end
+            if timerHidden and displayType == "Bar" then iconText = "" end
+            if reminderText:find("%icon", 1, true) then reminderText = reminderText:gsub("%%icon", iconText) end
+            F.reminderTextParts = CompileReminderText(textFormat, reminderText, iconText)
+            if displayType == "Bar" then
+                local timerFormat = timerHidden and settings.HiddenTimerFormat or settings.TimerFormat
+                F.reminderTimerParts = timerFormat and CompileReminderText(timerFormat, reminderText, iconText)
             end
-            local formatIconText = timerHidden and displayType == "Bar" and "" or iconText
-            local textReminderText = ResolveReminderText(reminderText, iconText, timerHidden and displayType == "Bar")
-            F.reminderTextParts = CompileReminderText(textFormat, textReminderText, formatIconText)
-        end
-        if timerFormat then
-            local timerReminderText = ResolveReminderText(reminderText, iconText, timerHidden and displayType == "Bar")
-            F.reminderTimerParts = CompileReminderText(timerFormat, timerReminderText, timerHidden and displayType == "Bar" and "" or iconText)
         end
     end
     local text = RenderReminderText(F.reminderTextParts, remString)
@@ -1383,18 +919,14 @@ end
 
 function NSI:ScheduleReminderSoundTimers(info)
     self.ReminderSoundTimers = self.ReminderSoundTimers or {}
-    local existingTimers = self.ReminderSoundTimers[info]
-    if existingTimers then
-        for _, timer in pairs(existingTimers) do
-            timer:Cancel()
-        end
-        self.ReminderSoundTimers[info] = nil
-    end
+    if self.ReminderSoundTimers[info] then CancelReminderSounds(info) end
+    local playSound = (info.sound or info.TTS) and not info.SoundPlayed
+    local countdown = info.countdown and not info.CountdownPlayed
+    if not playSound and not countdown then return end
 
     local timers = {}
-    local now = GetTime()
-    local remainingDuration = GetReminderRemaining(info, now)
-    if (info.sound or info.TTS) and not info.SoundPlayed then
+    local remainingDuration = GetReminderRemaining(info, GetTime())
+    if playSound then
         local soundTimer = info.TTSTimer or (info.spellID and NSRT.ReminderSettings.SpellTTSTimer or NSRT.ReminderSettings.TextTTSTimer)
         timers.sound = C_Timer.NewTimer(math.max(remainingDuration - soundTimer - 0.25, 0) / (info.previewSpeed or 1), function()
             info.SoundPlayed = true
@@ -1405,7 +937,7 @@ function NSI:ScheduleReminderSoundTimers(info)
             end
         end)
     end
-    if info.countdown and not info.CountdownPlayed then
+    if countdown then
         timers.countdown = C_Timer.NewTimer(math.max(remainingDuration - info.countdown - 0.25, 0), function()
             info.CountdownPlayed = true
             NSAPI:TTSCountdown(info.countdown)
@@ -1415,16 +947,20 @@ function NSI:ScheduleReminderSoundTimers(info)
             end
         end)
     end
-    if next(timers) then
-        self.ReminderSoundTimers[info] = timers
-    end
+    self.ReminderSoundTimers[info] = timers
+end
+
+local function UsesTimelineDisplay(info)
+    if info.isAnchorPreview or issecretvalue(info.text) then return false end
+    return (info.IsAssignment and NSI:IsUsingTLAssignments())
+        or (info.IsAlert and NSI:IsUsingTLAlerts())
+        or (info.IsPrePull and NSI:IsUsingTLReminders())
 end
 
 function NSI:DisplayReminder(info, bypass, reschedule)
     local isAllowed = self:CheckReminderLogic(info)
     if not isAllowed and not bypass then return end
-    local isSecretText = info.text and issecretvalue(info.text)
-    if ((info.IsAssignment and self:IsUsingTLAssignments()) or (info.IsAlert and self:IsUsingTLAlerts()) or (info.IsPrePull and self:IsUsingTLReminders())) and (not info.isAnchorPreview) and (not isSecretText) then
+    if UsesTimelineDisplay(info) then
         self:FireCallback("NSRT_ALERT_WOULD_SHOW", info)
         return
     end
@@ -1448,45 +984,30 @@ function NSI:DisplayReminder(info, bypass, reschedule)
         info.CountdownPlayed = nil
     end
     self:ScheduleReminderSoundTimers(info)
-    local remString = self:GetRemainingText(rem, info)
     local F
     if info.DisplayType == "Circle" then
         F = self:CreateCircle(info)
-        F.DisplayType = "Circles"
-        local text = self:GetDisplayedText(remString, info, F)
-        F.Text:SetText(text)
-        F:Show()
-        self:ArrangeStates("Circles")
     elseif info.DisplayType == "Text" then
         F = self:CreateText(info)
-        F.DisplayType = "Texts"
-        local text = self:GetDisplayedText(remString, info, F)
+    elseif info.DisplayType == "Bar" then
+        F = self:CreateBar(info)
+        F:SetMinMaxValues(0, totalDuration)
+        F:SetValue(0)
+    elseif info.DisplayType == "Icon" then
+        F = self:CreateIcon(info)
+    end
+    if F then
+        F.DisplayType = info.DisplayType.."s"
+        local text, timerText = self:GetDisplayedText(self:GetRemainingText(rem, info), info, F)
         F.Text:SetText(text)
-        F:Show()
-        self:ArrangeStates("Texts")
-    else
-        if info.DisplayType == "Bar" then
-            F = self:CreateBar(info)
-            local text, timerText = self:GetDisplayedText(remString, info, F)
-            F:SetMinMaxValues(0, totalDuration)
-            F:SetValue(0)
-            F:Show()
-            self:ArrangeStates("Bars")
-            F.DisplayType = "Bars"
-            F.Text:SetText(text)
+        F.lastReminderText = text
+        if F.TimerText then
             F.TimerText:SetText(timerText)
             F.TimerText:SetShown(timerText ~= "")
-            if not info.spellID then F.Icon:Hide() else F.Icon:Show() end
-        elseif info.DisplayType == "Icon" then
-            F = self:CreateIcon(info)
-            local text, timerText = self:GetDisplayedText(remString, info, F)
-            F:Show()
-            self:ArrangeStates("Icons")
-            F.DisplayType = "Icons"
-            F.Text:SetText(text)
-            F.TimerText:SetText(timerText)
-            F.TimerText:SetShown(timerText ~= "")
+            F.lastReminderTimerText = timerText
         end
+        F:Show()
+        self:ArrangeStates(F.DisplayType)
     end
     if info.Ticks then
         if info.previewSpeed then totalDuration = totalDuration * info.previewSpeed end
@@ -1509,8 +1030,7 @@ function NSI:DisplayReminder(info, bypass, reschedule)
 end
 
 function NSI:HideReminder(info, frame)
-    local isSecretText = info.text and issecretvalue(info.text)
-    if ((info.IsAssignment and self:IsUsingTLAssignments()) or (info.IsAlert and self:IsUsingTLAlerts()) or (info.IsPrePull and self:IsUsingTLReminders())) and (not info.isAnchorPreview) and (not isSecretText) then
+    if UsesTimelineDisplay(info) then
         self:FireCallback("NSRT_ALERT_WOULD_HIDE", info)
         return
     end
@@ -1560,55 +1080,14 @@ end
 function NSI:UpdateReminderDisplay(info, F)
     local now = GetTime()
     local rem = GetReminderRemaining(info, now)
-    local displayElapsed = now - info.startTime
-    local encId = info.encID or 0
-    local phase = info.phase or 0
-    if rem <= 0 and (info.sticky and rem <= (0-info.sticky)) then
-        F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    if rem <= 0 and info.sticky and rem <= -info.sticky then
         F:Hide()
         return
     end
-    local stickyActive = rem < 0 and info.sticky and rem > (0-info.sticky)
-    local timerHidden = info.HideTimer or stickyActive
-    local timerHiddenChanged = F.reminderTimerHidden ~= timerHidden
     if F.IsUnitFrameIcon then return end
-    local displayBucket
-    if rem <= info.Decimals then
-        displayBucket = rem < 0 and -1 or math.floor(rem * 10 + 0.5)
-    else
-        displayBucket = math.ceil(rem)
-    end
-    local displayBucketChanged = F.lastReminderDisplayBucket ~= displayBucket
-    F.lastReminderDisplayBucket = displayBucket
-    local text, timerText, remString
-    if displayBucketChanged then
-        remString = self:GetRemainingText(rem, info)
-        text, timerText = self:GetDisplayedText(remString, info, F, timerHidden)
-    elseif info.DisplayType == "Text" or info.DisplayType == "Circle" then
-        return
-    else
-        timerText = F.lastReminderTimerText
-    end
-    local textChanged = issecretvalue(text) or issecretvalue(F.lastReminderText) or F.lastReminderText ~= text
-    if timerHiddenChanged and info.DisplayType == "Bar" and F.TimerText then
-        F.TimerText:SetShown(timerText ~= nil and timerText ~= "")
-    elseif timerHiddenChanged and info.DisplayType == "Icon" and F.TimerText then
-        F.TimerText:SetShown(not timerHidden)
-    end
-    if info.DisplayType == "Circle" then
-        if textChanged then
-            F.Text:SetText(text)
-            F.lastReminderText = text
-        end
-        return
-    elseif info.DisplayType == "Text" then
-        if textChanged then
-            F.Text:SetText(text)
-            F.lastReminderText = text
-        end
-        return
-    elseif info.DisplayType == "Bar" then
-        if F.SetValue then F:SetValue(displayElapsed) end
+
+    if info.DisplayType == "Bar" then
+        F:SetValue(now - info.startTime)
         if F.Ticks then
             for _, tick in ipairs(F.Ticks) do
                 if tick.HideTimer and rem <= tick.HideTimer then
@@ -1617,33 +1096,44 @@ function NSI:UpdateReminderDisplay(info, F)
                 end
             end
         end
-        if displayBucketChanged and F.Text and textChanged then
-            F.Text:SetText(text)
-            F.lastReminderText = text
-        end
-        if F.TimerText and F.lastReminderTimerText ~= timerText then
-            F.TimerText:SetText(timerText)
-            F.lastReminderTimerText = timerText
-        end
-        return
     elseif info.DisplayType == "Icon" then
-        if displayBucketChanged and F.Text and textChanged then
-            F.Text:SetText(text)
-            F.lastReminderText = text
-        end
-        if rem <= 3 and F.TimerText and not F.reminderTimerTextIsRed then
+        if rem <= 3 and not F.reminderTimerTextIsRed then
             F.TimerText:SetTextColor(1, 0, 0, 1)
             F.reminderTimerTextIsRed = true
         end
-        if F.Swipe and NSRT.ReminderSettings.IconSettings.Glow > 0 and rem <= NSRT.ReminderSettings.IconSettings.Glow and not self.GlowStarted["enc"..encId.."ph"..phase.."id"..info.id] then
-            self.GlowStarted["enc"..encId.."ph"..phase.."id"..info.id] = true
-            self:GlowFrame(nil, nil, F)
+        local glow = NSRT.ReminderSettings.IconSettings.Glow
+        if F.Swipe and glow > 0 and rem <= glow then
+            local key = F.reminderGlowKey or "enc"..(info.encID or 0).."ph"..(info.phase or 0).."id"..info.id
+            F.reminderGlowKey = key
+            if not self.GlowStarted[key] then
+                self.GlowStarted[key] = true
+                self:GlowFrame(nil, nil, F)
+            end
         end
-        if F.TimerText and F.lastReminderTimerText ~= timerText then
+    end
+
+    local bucket = rem <= info.Decimals and (rem < 0 and -1 or math.floor(rem * 10 + 0.5)) or math.ceil(rem)
+    if F.lastReminderDisplayBucket == bucket then return end
+    F.lastReminderDisplayBucket = bucket
+    local timerHidden = info.HideTimer or (rem < 0 and info.sticky and rem > -info.sticky)
+    local hiddenChanged = F.reminderTimerHidden ~= timerHidden
+    local text, timerText = self:GetDisplayedText(self:GetRemainingText(rem, info), info, F, timerHidden)
+    if issecretvalue(text) or issecretvalue(F.lastReminderText) or F.lastReminderText ~= text then
+        F.Text:SetText(text)
+        F.lastReminderText = text
+    end
+    if F.TimerText then
+        if hiddenChanged then
+            if info.DisplayType == "Icon" then
+                F.TimerText:SetShown(not timerHidden)
+            else
+                F.TimerText:SetShown(timerText ~= nil and timerText ~= "")
+            end
+        end
+        if F.lastReminderTimerText ~= timerText then
             F.TimerText:SetText(timerText)
             F.lastReminderTimerText = timerText
         end
-        return
     end
 end
 
@@ -1697,8 +1187,111 @@ function NSI:PlayReminderSound(info, default)
     end
 end
 
-local RegisterBossCastAlertEvents
-local HandleBossCastAlertStart
+local BossCastFrames = {}
+
+local function StopBossCastListener(frame)
+    frame:UnregisterEvent(frame.castEvent)
+    frame.reminders = nil
+    wipe(frame.alerts)
+end
+
+local function RetimeBossCastReminder(self, info, reminderIndex, now)
+    local targetTime = now + info.castDuration
+    info.time = targetTime - self.PhaseSwapTime
+    if self.ReminderTimer[reminderIndex] then
+        self.ReminderTimer[reminderIndex]:Cancel()
+        self.ReminderTimer[reminderIndex] = nil
+    end
+    local activeFrame
+    for _, frame in ipairs(self["Reminder"..info.DisplayType] or {}) do
+        if frame:IsShown() and frame.info == info then
+            activeFrame = frame
+            break
+        end
+    end
+    local displayTime = targetTime - info.dur
+    if not activeFrame and displayTime > now then
+        self.ReminderTimer[reminderIndex] = C_Timer.NewTimer(displayTime - now, function()
+            self:DisplayReminder(info, nil, true)
+        end)
+        return
+    end
+
+    info.totalDuration = info.totalDuration or info.dur
+    info.dur = math.max(targetTime - now, 0)
+    info.expires = targetTime
+    info.startTime = targetTime - info.totalDuration
+    if not activeFrame then
+        self:DisplayReminder(info, nil, true)
+        return
+    end
+    self:ScheduleReminderSoundTimers(info)
+    if info.DisplayType == "Bar" and activeFrame.Ticks and info.totalDuration > 0 then
+        local remaining = GetReminderRemaining(info, now)
+        for index, tick in ipairs(info.Ticks or {}) do
+            local marker = activeFrame.Ticks[index]
+            if marker then
+                marker.HideTimer = info.totalDuration - tick
+                marker:SetShown(remaining > marker.HideTimer)
+            end
+        end
+    elseif activeFrame.Swipe and (info.DisplayType == "Icon" or info.DisplayType == "Circle") then
+        activeFrame.Swipe:SetCooldown(info.startTime, info.totalDuration)
+    end
+    activeFrame.lastReminderDisplayBucket = nil
+    activeFrame.lastReminderTimerText = nil
+    activeFrame.reminderTimerTextIsRed = nil
+    self:UpdateReminderDisplay(info, activeFrame)
+    self:ArrangeStates(activeFrame.DisplayType)
+end
+
+local function OnBossCast(frame)
+    local encounter = NSI.ProcessedReminder and NSI.ProcessedReminder[NSI.EncounterID]
+    if not encounter or not frame.reminders or frame.reminders ~= encounter[NSI.Phase] then return end
+    local now = GetTime()
+    local phaseElapsed = now - NSI.PhaseSwapTime
+    local matches
+    for info, index in pairs(frame.alerts) do
+        local difference = math.abs(phaseElapsed - (info.time - info.castDuration))
+        if difference <= (info.timerVariance or 0) then
+            matches = matches or {}
+            local alertID = info.id or info
+            local current = matches[alertID]
+            if not current or difference < current.difference or (difference == current.difference and index < current.index) then
+                matches[alertID] = {info = info, difference = difference, index = index}
+            end
+        end
+    end
+    if not matches then return end
+    for _, match in pairs(matches) do
+        local info = match.info
+        info.BossCastMatched = true
+        for _, listener in pairs(BossCastFrames) do
+            if listener.alerts[info] then
+                listener.alerts[info] = nil
+                if not next(listener.alerts) then StopBossCastListener(listener) end
+            end
+        end
+        RetimeBossCastReminder(NSI, info, match.index, now)
+    end
+end
+
+local function RegisterBossCast(unit, reminders, info, index)
+    local key = info.bossEvent..":"..unit
+    local frame = BossCastFrames[key]
+    if not frame then
+        frame = CreateFrame("Frame", nil, NSI.NSRTFrame)
+        frame.castEvent = info.bossEvent
+        frame.alerts = {}
+        frame:SetScript("OnEvent", OnBossCast)
+        BossCastFrames[key] = frame
+    end
+    if not frame.reminders then
+        frame:RegisterUnitEvent(frame.castEvent, unit)
+        frame.reminders = reminders
+    end
+    frame.alerts[info] = index
+end
 
 function NSI:StartReminders(phase, testrun, elapsed)
     if not testrun then self:LogTimeline("NSRT_PHASE", phase) end
@@ -1729,10 +1322,19 @@ function NSI:StartReminders(phase, testrun, elapsed)
         end
         return
     end
-    if not self.EncounterID then return end
-    if not self.ProcessedReminder[self.EncounterID] then return end
-    if not self.ProcessedReminder[self.EncounterID][phase] then return end
-    for i, info in ipairs(self.ProcessedReminder[self.EncounterID][phase]) do
+    local encounter = self.EncounterID and self.ProcessedReminder[self.EncounterID]
+    local reminders = encounter and encounter[phase]
+    if not reminders then return end
+    for i, info in ipairs(reminders) do
+        if info.bossID and info.castDuration and not info.BossCastMatched then
+            if type(info.bossID) == "table" then
+                for _, unit in ipairs(info.bossID) do
+                    RegisterBossCast(unit, reminders, info, i)
+                end
+            else
+                RegisterBossCast(info.bossID, reminders, info, i)
+            end
+        end
         local remaining = info.time - (elapsed or 0)
         if not elapsed or remaining > 0 then
             local reminder = info
@@ -1745,209 +1347,6 @@ function NSI:StartReminders(phase, testrun, elapsed)
             end)
         end
     end
-    RegisterBossCastAlertEvents(self, self.ProcessedReminder[self.EncounterID][phase])
-end
-
-local function ClearBossCastAlertEvents(self)
-    for info, frames in pairs(self.BossCastAlertFrames or {}) do
-        for frameIndex, frame in ipairs(frames) do
-            frame:UnregisterEvent(info.bossEvent)
-            frame:SetScript("OnEvent", nil)
-        end
-    end
-    self.BossCastAlertFrames = {}
-end
-
-RegisterBossCastAlertEvents = function(self, reminders)
-    self.BossCastAlertFrames = {}
-    for index, info in ipairs(reminders) do
-        if info.bossID and info.castDuration then
-            local units = {}
-            if type(info.bossID) == "table" then
-                for unitIndex, unit in ipairs(info.bossID) do
-                    units[unit] = true
-                end
-            else
-                units[info.bossID] = true
-            end
-            self.BossCastAlertFrames[info] = {}
-            for unit in pairs(units) do
-                local registeredUnit = unit
-                local registeredEvent = info.bossEvent
-                local frame = CreateFrame("Frame", nil, self.NSRTFrame)
-                frame:RegisterUnitEvent(registeredEvent, registeredUnit)
-                frame:SetScript("OnEvent", function()
-                    HandleBossCastAlertStart(self, registeredUnit, registeredEvent)
-                end)
-                table.insert(self.BossCastAlertFrames[info], frame)
-            end
-        end
-    end
-end
-
-HandleBossCastAlertStart = function(self, unit, event)
-    local reminders = self.ProcessedReminder and self.ProcessedReminder[self.EncounterID] and self.ProcessedReminder[self.EncounterID][self.Phase]
-    if not reminders then return end
-    local now = GetTime()
-    local phaseElapsed = now - self.PhaseSwapTime
-    local matches = {}
-    for index, info in ipairs(reminders) do
-        local units = type(info.bossID) == "table" and info.bossID or {info.bossID}
-        local listensToUnit = false
-        for unitIndex, alertUnit in ipairs(units) do
-            if alertUnit == unit then
-                listensToUnit = true
-                break
-            end
-        end
-        if listensToUnit and info.bossEvent == event and info.castDuration and not info.BossCastMatched then
-            local expectedStart = info.time - info.castDuration
-            local difference = math.abs(phaseElapsed - expectedStart)
-            if difference <= (info.timerVariance or 0) then
-                local alertID = info.id or info
-                local current = matches[alertID]
-                if not current or difference < current.difference then
-                    matches[alertID] = {info = info, difference = difference, index = index}
-                end
-            end
-        end
-    end
-    for alertID, match in pairs(matches) do
-        local info = match.info
-        local reminderIndex = match.index
-        info.BossCastMatched = true
-        for frameIndex, frame in ipairs(self.BossCastAlertFrames[info] or {}) do
-            frame:UnregisterEvent(info.bossEvent)
-            frame:SetScript("OnEvent", nil)
-        end
-        self.BossCastAlertFrames[info] = nil
-        local targetTime = now + info.castDuration
-        info.time = targetTime - self.PhaseSwapTime
-        if reminderIndex and self.ReminderTimer[reminderIndex] then
-            self.ReminderTimer[reminderIndex]:Cancel()
-            self.ReminderTimer[reminderIndex] = nil
-        end
-        local activeFrame
-        for parentIndex, parentName in ipairs({"ReminderText", "ReminderIcon", "ReminderBar", "ReminderCircle"}) do
-            for frameIndex, frame in ipairs(self[parentName] or {}) do
-                if frame:IsShown() and frame.info == info then
-                    activeFrame = frame
-                    break
-                end
-            end
-            if activeFrame then break end
-        end
-        if activeFrame then
-            info.totalDuration = info.totalDuration or info.dur
-            info.dur = math.max(targetTime - now, 0)
-            info.expires = targetTime
-            info.startTime = targetTime - info.totalDuration
-            self:ScheduleReminderSoundTimers(info)
-            if info.DisplayType == "Bar" and activeFrame.Ticks and info.totalDuration > 0 then
-                local remaining = GetReminderRemaining(info, now)
-                for index, tick in ipairs(info.Ticks or {}) do
-                    local marker = activeFrame.Ticks[index]
-                    if marker then
-                        marker.HideTimer = info.totalDuration - tick
-                        marker:SetShown(remaining > marker.HideTimer)
-                    end
-                end
-            elseif activeFrame.Swipe and (info.DisplayType == "Icon" or info.DisplayType == "Circle") then
-                activeFrame.Swipe:SetCooldown(info.startTime, info.totalDuration)
-            end
-            activeFrame.lastReminderDisplayBucket = nil
-            activeFrame.lastReminderTimerText = nil
-            activeFrame.reminderTimerTextIsRed = nil
-            self:UpdateReminderDisplay(info, activeFrame)
-            self:ArrangeStates(activeFrame.DisplayType)
-        else
-            local displayTime = targetTime - info.dur
-            if displayTime > now then
-                self.ReminderTimer[reminderIndex] = C_Timer.NewTimer(displayTime - now, function()
-                    self:DisplayReminder(info, nil, true)
-                end)
-            else
-                info.totalDuration = info.totalDuration or info.dur
-                info.dur = math.max(targetTime - now, 0)
-                info.expires = targetTime
-                info.startTime = targetTime - info.totalDuration
-                self:DisplayReminder(info, nil, true)
-            end
-        end
-    end
-end
-
-function NSI:CountdownNoteFrame(frame)
-    if not frame or not frame:IsShown() then return end
-    local originalText = frame.OriginalText or frame.Text:GetText()
-    if not originalText then return end
-    local lines = frame.CountdownLines
-    if frame.CountdownSourceText ~= originalText then
-        local phasePattern = frame.CountdownPhasePattern
-        if not phasePattern then
-            phasePattern = NSI:Loc("Phase").." (%d*%.?%d+)"
-            frame.CountdownPhasePattern = phasePattern
-        end
-
-        lines = {}
-        local currentPhase = 100
-        local sourceText = originalText:match('\n$') and originalText or originalText..'\n'
-        for line in sourceText:gmatch('([^\n]*)\n') do
-            local phaseText = line:match(phasePattern)
-            local phase = phaseText and tonumber(phaseText) or currentPhase
-            currentPhase = phase
-            local sign, minutes, seconds = line:match("(%-?)(%d+):(%d%d)")
-            local negativeTime = sign == "-"
-            lines[#lines + 1] = {
-                text = line,
-                phase = phase,
-                hasPhase = phaseText ~= nil,
-                minutes = minutes,
-                seconds = seconds,
-                originalTime = minutes and seconds and (minutes * 60) + seconds,
-                timePrefix = minutes and seconds and ((negativeTime and "-" or "")..minutes..":"..seconds.." "),
-                isPrePull = negativeTime,
-            }
-        end
-        frame.CountdownLines = lines
-        frame.CountdownSourceText = originalText
-    end
-
-    local passedTime = self.EncounterID and self.PhaseSwapTime and GetTime() - self.PhaseSwapTime or 0
-    local pullRemaining = self.PrePullTimerEndTime and self.PrePullTimerEndTime - GetTime()
-    local currentPhase = self.EncounterID and self.Phase or 1
-    local visibleLines = {}
-    for entryIndex, entry in ipairs(lines) do
-        if entry.phase >= currentPhase then
-            local line = entry.text
-            if entry.isPrePull then
-                if pullRemaining then
-                    local newTime = pullRemaining - entry.originalTime
-                    if newTime <= 0 then
-                        line = nil
-                    else
-                        local timeFormatted = string.format("%d:%02d", math.floor(newTime / 60), math.floor(newTime % 60))
-                        local timerPrefix = entry.timePrefix:gsub("(%-)", "%%%1")
-                        line = line:gsub(timerPrefix, timeFormatted.." ")
-                    end
-                end
-            elseif entry.phase == currentPhase and not entry.hasPhase and entry.originalTime then
-                local newTime = entry.originalTime - passedTime
-                if newTime <= 0 then
-                    line = nil
-                else
-                    local timeFormatted = string.format("%d:%02d", math.floor(newTime / 60), math.floor(newTime % 60))
-                    line = line:gsub(entry.timePrefix, timeFormatted.." ")
-                end
-            end
-            if line then visibleLines[#visibleLines + 1] = line end
-        end
-    end
-    local newText = table.concat(visibleLines, "\n") .. (#visibleLines > 0 and "\n" or "")
-    if frame.CountdownDisplayedText ~= newText then
-        frame.Text:SetText(newText)
-        frame.CountdownDisplayedText = newText
-    end
 end
 
 function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
@@ -1959,16 +1358,8 @@ function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
     self.PrePullReminderTimers = {}
     self.PrePullTimerEndTime = nil
     self:HideAllReminders()
-    if event == "CANCEL_PLAYER_COUNTDOWN" then
-        for frameIndex, frameName in ipairs({"ReminderFrame", "PersonalReminderFrame"}) do
-            if self[frameName] and self[frameName].UpdateTimer then
-                self[frameName].UpdateTimer:Cancel()
-                self[frameName].UpdateTimer = nil
-                self:CountdownNoteFrame(self[frameName])
-            end
-        end
-        return
-    end
+    self:StopNoteCountdown(event == "CANCEL_PLAYER_COUNTDOWN")
+    if event == "CANCEL_PLAYER_COUNTDOWN" then return end
 
     local pullEncounterID = self:GetEncounterIDFromCurrentZone()
     if pullEncounterID then self:LoadPersReminder(pullEncounterID) end
@@ -1981,14 +1372,10 @@ function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
         local function ShowPrePullReminder(elapsed)
             local remaining = timeRemaining + alertTime - elapsed
             if remaining <= 0 then return end
-            local activeReminder = CopyReminderInfo(reminder)
-            activeReminder.time = remaining
-            activeReminder.dur = math.min(reminderDuration, remaining)
-            activeReminder.encID = reminder.encID
-            activeReminder.phase = 1
-            activeReminder.IsAlert = isAlert or reminder.IsAlert
-            activeReminder.IsPrePull = true
-            local info = self:CreateReminder(activeReminder)
+            local info = self:CreateReminder(reminder, {
+                time = remaining, dur = math.min(reminderDuration, remaining), phase = 1,
+                IsAlert = isAlert or reminder.IsAlert, IsPrePull = true,
+            })
             if info then
                 self:DisplayReminder(info)
             end
@@ -2036,14 +1423,7 @@ function NSI:HandlePrePullReminders(event, timerType, timeRemaining)
             end
         end
     end
-    if pullEncounterID and NSRT.ReminderSettings.NoteCountdown then
-        for frameIndex, frameName in ipairs({"ReminderFrame", "PersonalReminderFrame"}) do
-            if self[frameName] and self[frameName]:IsShown() then
-                if self[frameName].UpdateTimer then self[frameName].UpdateTimer:Cancel() end
-                self[frameName].UpdateTimer = C_Timer.NewTicker(1, function() self:CountdownNoteFrame(self[frameName]) end)
-            end
-        end
-    end
+    if pullEncounterID then self:StartNoteCountdown() end
 end
 
 function NSI:DelayAllReminders(delay)
@@ -2055,8 +1435,7 @@ function NSI:DelayAllReminders(delay)
     local phase = self.Phase or 1
     local timediff = GetTime() - self.PhaseSwapTime -- time since phase change
 
-    local parents = {"ReminderText", "ReminderIcon", "ReminderBar", "ReminderCircle", "UnitIcon"}
-    for _, parentname in ipairs(parents) do
+    for _, parentname in ipairs(ReminderPools) do
         if self[parentname] then
             for i=1, #self[parentname] do
                 local F = self[parentname][i]
@@ -2129,15 +1508,12 @@ end
 
 function NSI:HideAllReminders(FullReset)
     if self.Practice then self:StopPractice() end
-    ClearBossCastAlertEvents(self)
+    for _, frame in pairs(BossCastFrames) do
+        if frame.reminders then StopBossCastListener(frame) end
+    end
     self.GlowStarted = {}
     if self.ReminderSoundTimers then
-        for _, timers in pairs(self.ReminderSoundTimers) do
-            for _, timer in pairs(timers) do
-                timer:Cancel()
-            end
-        end
-        self.ReminderSoundTimers = {}
+        for info in pairs(self.ReminderSoundTimers) do CancelReminderSounds(info) end
     end
     if self.ReminderTimer then
         for i, v in pairs(self.ReminderTimer) do
@@ -2150,32 +1526,17 @@ function NSI:HideAllReminders(FullReset)
         end
         self.AllGlows = {}
     end
-    local parent = self.ReminderText or {}
-    for i=1, #parent do
-        local F = parent[i]
-        if F then F:Hide() end
+    self.HidingReminders = true
+    for _, name in ipairs(ReminderPools) do
+        local frames = self[name]
+        if frames then
+            for _, frame in ipairs(frames) do frame:Hide() end
+        end
     end
-    parent = self.ReminderIcon or {}
-    for i=1, #parent do
-        local F = parent[i]
-        if F then F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") F:Hide() end
-    end
-    parent = self.ReminderBar or {}
-    for i=1, #parent do
-        local F = parent[i]
-        if F then F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") F:Hide() end
-    end
-    parent = self.UnitIcon or {}
-    for i=1, #parent do
-        local F = parent[i]
-        if F then F:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") F:Hide() end
-    end
-    parent = self.ReminderCircle or {}
-    for i=1, #parent do
-        local F = parent[i]
-        if F then F:Hide() end
-    end
+    self.HidingReminders = nil
     if not FullReset then return end
+    self:StopNoteCountdown()
+    wipe(ReminderConditions)
     self:FireCallback("NSRT_HIDE_REMINDERS")
     self.ReminderTimer = nil
     self.AllGlows = {}
@@ -2874,64 +2235,61 @@ end
 
 -- Iterates NSRT.EncounterAlerts[encID][id] and fires all enabled ReloeReminder alerts.
 -- loadConditions role filtering is handled at display time, not here.
+function NSI:AddRemindersFromTable(alert, timers)
+    if not alert or not timers then return end
+    for _, time in ipairs(timers) do
+        if time >= 0 then
+            alert.time = time
+            self:AddToReminder(alert)
+        end
+    end
+end
+
 function NSI:FireEncounterAlerts(encID, id)
-    local diffTable = self:GetEncounterAlertsForDifficulty(encID, id)
-    if not diffTable then return end
-    for _, entry in pairs(diffTable) do
-        if type(entry) == "table" and entry.enabled and not entry.isSpecialDisplay then
-            entry.IsAlert = true
-            if self:EvaluateLoad(entry) then
-                if entry.phaseTimers then
-                    for _, phase in ipairs(self:GetSortedPhaseKeys(entry.phaseTimers)) do
-                        local timers = entry.phaseTimers[phase]
-                        local alert = CopyReminderInfo(entry)
-                        alert.encID = encID
-                        alert.phase = tonumber(phase) or phase
-                        alert.phaseTimers = nil
-                        self:AddRemindersFromTable(alert, timers)
-                    end
-                else
-                    local alert = CopyReminderInfo(entry)
-                    alert.encID = encID
-                    if type(entry.phase) == "table" then
-                        for _, phase in ipairs(entry.phase) do
-                            alert.phase = phase
-                            self:AddRemindersFromTable(alert, entry.timers or {})
-                        end
-                    else
-                        alert.phase = entry.phase or 1
-                        self:AddRemindersFromTable(alert, entry.timers or {})
-                    end
+    local alerts = self:GetEncounterAlertsForDifficulty(encID, id)
+    if not alerts then return end
+    for _, entry in pairs(alerts) do
+        if type(entry) == "table" and entry.enabled and not entry.isSpecialDisplay and self:EvaluateLoad(entry) then
+            local alert = CopyReminderInfo(entry)
+            alert.IsAlert = true
+            alert.encID = encID
+            alert.phaseTimers = nil
+            if entry.phaseTimers then
+                for _, phase in ipairs(self:GetSortedPhaseKeys(entry.phaseTimers)) do
+                    alert.phase = tonumber(phase) or phase
+                    self:AddRemindersFromTable(alert, entry.phaseTimers[phase])
                 end
+            elseif type(entry.phase) == "table" then
+                for _, phase in ipairs(entry.phase) do
+                    alert.phase = phase
+                    self:AddRemindersFromTable(alert, entry.timers)
+                end
+            else
+                alert.phase = entry.phase or 1
+                self:AddRemindersFromTable(alert, entry.timers)
             end
         end
     end
 end
 
+local function RefreshNoteFrame(self, name, text, includeExtra)
+    local settings = NSRT.ReminderSettings[name]
+    self:MoveFrameSettings(self[name.."Mover"], settings)
+    if not self[name] then self:CreateNoteFrame(name, settings) end
+    if includeExtra then text = self.DisplayedExtraReminder..text end
+    self:UpdateNoteFrame(name, settings, text)
+end
+
 function NSI:UpdateReminderFrame(all, shared, personal, extra)
+    local settings = NSRT.ReminderSettings
     if all or shared then
-        self:MoveFrameSettings(self.ReminderFrameMover, NSRT.ReminderSettings.ReminderFrame)
-        if not self.ReminderFrame then
-            self:CreateNoteFrame("ReminderFrame", NSRT.ReminderSettings.ReminderFrame)
-        end
-        local text = NSRT.ReminderSettings.TextInSharedNote and self.DisplayedExtraReminder..self.DisplayedReminder or self.DisplayedReminder
-        self:UpdateNoteFrame("ReminderFrame", NSRT.ReminderSettings.ReminderFrame, text)
+        RefreshNoteFrame(self, "ReminderFrame", self.DisplayedReminder, settings.TextInSharedNote)
     end
     if all or personal then
-        self:MoveFrameSettings(self.PersonalReminderFrameMover, NSRT.ReminderSettings.PersonalReminderFrame)
-        if not self.PersonalReminderFrame then
-            self:CreateNoteFrame("PersonalReminderFrame", NSRT.ReminderSettings.PersonalReminderFrame)
-        end
-        local text = NSRT.ReminderSettings.TextInPersonalNote and self.DisplayedExtraReminder..self.DisplayedPersonalReminder or self.DisplayedPersonalReminder
-        self:UpdateNoteFrame("PersonalReminderFrame", NSRT.ReminderSettings.PersonalReminderFrame, text)
+        RefreshNoteFrame(self, "PersonalReminderFrame", self.DisplayedPersonalReminder, settings.TextInPersonalNote)
     end
     if all or extra then
-        self:MoveFrameSettings(self.ExtraReminderFrameMover, NSRT.ReminderSettings.ExtraReminderFrame)
-        if not self.ExtraReminderFrame then
-            self:CreateNoteFrame("ExtraReminderFrame", NSRT.ReminderSettings.ExtraReminderFrame)
-        end
-        local text = self.DisplayedExtraReminder
-        self:UpdateNoteFrame("ExtraReminderFrame", NSRT.ReminderSettings.ExtraReminderFrame, text)
+        RefreshNoteFrame(self, "ExtraReminderFrame", self.DisplayedExtraReminder)
     end
 end
 
@@ -3090,63 +2448,11 @@ function NSI:IsUsingTLReminders()
 end
 
 function NSI:IsUsingTLAlerts()
-    local IsUsingAlerts = NSRT.ReminderSettings.UseTLAlerts and C_AddOns.IsAddOnLoaded("TimelineReminders")
-    return IsUsingAlerts
+    return NSRT.ReminderSettings.UseTLAlerts and C_AddOns.IsAddOnLoaded("TimelineReminders")
 end
 
 function NSI:IsUsingTLAssignments()
     return NSRT.ReminderSettings.UseTLAssignments and C_AddOns.IsAddOnLoaded("TimelineReminders")
-end
-
-function NSI:AddRemindersFromTable(Alert, timers)
-    if (not timers) or (not Alert) then return end
-    for timerIndex, time in ipairs(timers or {}) do
-        if time >= 0 then
-            Alert.time = time
-            self:AddToReminder(Alert)
-        end
-     end
-end
-
-function NSI:EvaluateLoad(info, ignoreEncounter, ignoreDifficulty, encounterID)
-    local cond = info.loadConditions
-    if not cond then return true end
-    if not ignoreDifficulty and cond.Difficulties and next(cond.Difficulties) then
-        local difficultyID = self:GetRaidDifficulty()
-        if not difficultyID or not (cond.Difficulties[difficultyID] or cond.Difficulties[tostring(difficultyID)]) then return false end
-    end
-    if not ignoreEncounter and cond.EncounterIDs and next(cond.EncounterIDs) then
-        encounterID = encounterID or self.EncounterID
-        local encounterMatches = encounterID and (cond.EncounterIDs[encounterID] or cond.EncounterIDs[tostring(encounterID)])
-        if not encounterMatches then return false end
-    end
-    if cond.Groups and next(cond.Groups) then
-        local group = self:GetSubGroup("player")
-        if not (cond.Groups[group] or cond.Groups[tostring(group)]) then return false end
-    end
-    local shouldLoad = true
-    if cond.Roles and next(cond.Roles) then
-        shouldLoad = false
-        self.LS = self.LS or LibStub("LibSpecialization")
-        local myRole, myPos = select(2, self.LS.MySpecialization())
-        if cond.Roles[myRole] or cond.Roles[myPos] then return true end
-    end
-    if cond.Classes and next(cond.Classes) then
-        shouldLoad = false
-        local myClass = select(2, UnitClass("player"))
-        if cond.Classes[myClass] then return true end
-    end
-    if cond.SpecIDs and next(cond.SpecIDs) then
-        shouldLoad = false
-        local mySpec = self:GetMySpecID()
-        if cond.SpecIDs[mySpec] then return true end
-    end
-    if cond.Names and next(cond.Names) then
-        shouldLoad = false
-        local myName = UnitName("player")
-        if cond.Names[myName] or (self:IsForever() and cond.Names[self:GetRealName("player")]) then return true end
-    end
-    return shouldLoad
 end
 
 function NSI:ImportReloeReminders(id, applyAutoEnable)

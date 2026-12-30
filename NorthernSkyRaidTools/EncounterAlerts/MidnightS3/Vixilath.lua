@@ -261,28 +261,21 @@ NSI.EncounterAlertStart[encID] = function(self)
         if not alert or not alert.enabled then return end
 
         local spawnTime = now + info.duration
-        self.VixilathOracleSpawnTimer = C_Timer.NewTimer(math.max(info.duration - alert.dur, 0), function()
-            self.VixilathOracleSpawnTimer = nil
+        table.insert(self.ReminderTimer, C_Timer.NewTimer(math.max(info.duration - alert.dur, 0), function()
             local alerts = self:GetEncounterAlertsForDifficulty(encID, difficultyID)
             local alert = alerts and alerts[alertID]
             if not alert or not alert.enabled or not self:EvaluateLoad(alert) then return end
 
             local remaining = spawnTime - GetTime()
             if remaining <= 0 then return end
-            local data = CopyTable(alert)
-            data.dur = math.min(data.dur, remaining)
-            data.phase = self.Phase
-            self:DisplayReminder(self:CreateReminder(data))
-        end)
+            local reminder = self:CreateReminder(alert, {phase = self.Phase, dur = math.min(alert.dur, remaining)})
+            self:DisplayReminder(reminder)
+        end))
     end)
     self:EncounterRegister("VixilathOracleSpawn", "ENCOUNTER_TIMELINE_EVENT_ADDED", true)
 end
 
 NSI.EncounterAlertStop[encID] = function(self)
-    if self.VixilathOracleSpawnTimer then
-        self.VixilathOracleSpawnTimer:Cancel()
-        self.VixilathOracleSpawnTimer = nil
-    end
     if self.EncounterFrames and self.EncounterFrames.VixilathOracleSpawn then
         self:EncounterRegister("VixilathOracleSpawn", "ENCOUNTER_TIMELINE_EVENT_ADDED", false)
     end

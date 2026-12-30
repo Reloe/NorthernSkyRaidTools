@@ -166,23 +166,23 @@ function TF.Build()
         TF.Refresh()
     end, 90, 24)
     retry:SetPoint("LEFT", clear.frame, "RIGHT", 8, 0)
-end
 
--- Range and combat change by the moment: redraw the rows twice a second while the window is open.
-local ticker
-local function KeepFresh()
-    if ticker then return end
-    ticker = C_Timer.NewTicker(0.5, function()
-        if LC.dead then ticker:Cancel(); ticker = nil return end
-        if frame and frame:IsShown() and tbl then TF.Refresh() end
+    -- Range and combat can change without a queue update.
+    local ticker
+    frame:HookScript("OnShow", function()
+        if not LC.dead and not ticker then ticker = C_Timer.NewTicker(0.5, TF.Refresh) end
     end)
+    frame:HookScript("OnHide", function()
+        if ticker then ticker:Cancel(); ticker = nil end
+    end)
+    LC.RegisterShutdown("TradesFrame", function() Shell.Hide(frame) end)
 end
 
-LC.On("NSRT_LC_TRADES_CHANGED", function() TF.Refresh() end)
+LC.On("NSRT_LC_TRADES_CHANGED", TF.Refresh)
 
 function TF.Open()
+    if LC.dead then return end
     TF.Build()
-    KeepFresh()
     hadRows = false
     LC.Frames.Shell.Reopen(frame)
     TF.Refresh()

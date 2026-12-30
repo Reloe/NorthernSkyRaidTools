@@ -260,10 +260,10 @@ NSI.InitializeAlerts[encID] = function(self)
         },
     })
 
-    self:AddEncounterAlert({group = phaseTwoGroup, internalID = "CorruptedMass", name = "Corrupted Mass", text = "Soaks", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323561,
+    self:AddEncounterAlert({group = phaseTwoGroup, internalID = "CorruptedMass", name = "Corrupted Mass", text = "Soak-Spawn", DisplayType = "Text", encID = encID, TTS = false, dur = 8, spellID = 1323561,
         phaseTimers = {
-            [15] = {[2] = {24.5, 54.5, 84.5, 114.5, 144.5, 174.5}},
-            [16] = {[2] = {21.0, 51.0, 81.0, 111.0, 141.0, 171.0}},
+            [15] = {[2] = {25.5, 55.5, 85.5, 115.5, 145.5, 175.5}},
+            [16] = {[2] = {22.0, 52.0, 82.0, 112.0, 142.0, 172.0}},
         },
     })
 
@@ -438,9 +438,8 @@ NSI.DetectPhaseChange[encID] = function(self, event, info, state, eventID)
                     local remaining = spawnTime - GetTime()
                     if remaining <= 0 then return end
 
-                    local data = CopyTable(alert)
-                    data.dur = math.min(data.dur, remaining)
-                    self:DisplayReminder(self:CreateReminder(data))
+                    local info = self:CreateReminder(alert, {dur = math.min(alert.dur, remaining)})
+                    self:DisplayReminder(info)
                 end))
             end
         end)

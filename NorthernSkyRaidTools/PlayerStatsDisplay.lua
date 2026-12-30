@@ -36,50 +36,6 @@ function NSI:EnsurePlayerStatsDisplaySettings()
     return settings
 end
 
-local function CountEnabledStats(settings)
-    local n = 0
-    for _, def in ipairs(STAT_DEFS) do
-        if settings.Stats and settings.Stats[def.key] then n = n + 1 end
-    end
-    return n
-end
-
-local function BuildPlayerStatsText(settings)
-    -- GetCombatRating values can be secret (e.g. in combat), and secret
-    -- values can't be concatenated once formatted into strings. So rather
-    -- than building each "Label: 123" line separately and joining them with
-    -- table.concat/.., the whole multi-line string is produced by a single
-    -- string.format call - the per-line "%s: %d" template pieces joined by
-    -- "\n" are plain literals, never secret, so concatenating *those* is
-    -- safe; only the final formatted result may carry a secret taint, and it
-    -- never needs to be concatenated with anything else.
-    local formatParts, args = {}, {}
-    for _, def in ipairs(STAT_DEFS) do
-        if settings.Stats[def.key] then
-            formatParts[#formatParts + 1] = "%s: %d"
-            args[#args + 1] = def.abbrev
-            -- GetCombatRating can report 0/nil for a moment right after login
-            -- before the game finishes loading player stats, so fall back to
-            -- 0 rather than let string.format error on a nil and silently
-            -- abort before F:Show().
-            args[#args + 1] = GetCombatRating(def.rating) or 0
-        end
-    end
-    return string.format(table.concat(formatParts, "\n"), unpack(args))
-end
-
-local function BuildPlayerStatsPreviewText(settings)
-    local lines = {}
-    for _, def in ipairs(STAT_DEFS) do
-        if settings.Stats[def.key] then
-            lines[#lines + 1] = string.format("%s: %d", def.abbrev, def.sample)
-        end
-    end
-    return table.concat(lines, "\n")
-end
-
--- Mirrors AuraTracking's GetAuraTrackingAnchorFrame, minus the ability to
--- anchor to another Aura Tracking display (not meaningful for this display).
 local function ResolvePlayerStatsAnchorFrame(self, settings)
     local frameName = settings and settings.CustomAnchorFrame
     local frame = frameName and frameName ~= "" and _G[frameName]
@@ -101,107 +57,89 @@ function NSI:CreatePlayerStatsDisplay()
     return F
 end
 
-local STATS_DISPLAY_WIDTH = 50
+local ratingValues = {}
 
--- Applies Anchor/relativeTo/CustomAnchorFrame/xOffset/yOffset/FrameStrata/
--- Width/Height. Split out from UpdatePlayerStatsDisplay so the options panel
--- can reposition the live preview frame without touching its (sample) text.
---
--- Width is a fixed constant; height scales with the number of enabled stat
--- lines. Neither is computed from the rendered text itself: the text can be
--- built from a secret combat rating (e.g. in combat), and
--- GetStringWidth/GetStringHeight return secret values in that case, which
--- SetSize rejects outright. Stat count and font size are plain saved-variable
--- numbers, never secret, so sizing from those is always safe.
-function NSI:ApplyPlayerStatsDisplayPosition()
-    local settings = NSRT.PlayerStatsDisplay
-    local F = self:CreatePlayerStatsDisplay()
-    local anchorFrame = ResolvePlayerStatsAnchorFrame(self, settings)
-    F:ClearAllPoints()
-    F:SetPoint(settings.Anchor or "CENTER", anchorFrame, settings.relativeTo or "CENTER", settings.xOffset or 0,
-        settings.yOffset or 0)
-    F:SetFrameStrata(settings.FrameStrata or "MEDIUM")
-    local lineHeight = (settings.FontSize or 14)
-    local numLines = math.max(CountEnabledStats(settings), 1)
-    F:SetSize(STATS_DISPLAY_WIDTH, lineHeight * numLines)
+local function UpdateRatings(frame, preview)
+    for index, stat in ipairs(frame.stats) do
+        local value = preview and stat.sample or GetCombatRating(stat.rating)
+        if not issecretvalue(value) and value == nil then value = 0 end
+        ratingValues[index] = value
+    end
+    frame.text:SetFormattedText(frame.ratingFormat, unpack(ratingValues))
+    wipe(ratingValues)
 end
 
-function NSI:ApplyPlayerStatsDisplayFont()
+function NSI:RefreshPlayerStatsDisplayLive()
     local settings = self:EnsurePlayerStatsDisplaySettings()
-    local F = self:CreatePlayerStatsDisplay()
-    local fontPath = self.LSM:Fetch("font", settings.TextFont, true) or DEFAULT_FONT_PATH
-    F.text:SetFont(fontPath, settings.FontSize or 14, settings.TextFontFlags or "OUTLINE")
-    F.text:SetJustifyH(settings.TextAlign or "CENTER")
-    local color = settings.TextColor
-    F.text:SetTextColor(color[1], color[2], color[3], color[4])
-end
-
--- Recomputes and shows/hides the display based on the current settings. Safe
--- to call any time (login, gear/buff changes, options edits).
-function NSI:UpdatePlayerStatsDisplay()
-    local settings = self:EnsurePlayerStatsDisplaySettings()
-    if self.IsPlayerStatsPreview then return end
-    if not settings or not settings.enabled then
-        if self.NSRTFrame.PlayerStatsDisplay then self.NSRTFrame.PlayerStatsDisplay:Hide() end
+    local preview = self.IsPlayerStatsPreview
+    if not settings or not (settings.enabled or preview) then
+        local frame = self.NSRTFrame.PlayerStatsDisplay
+        if frame then frame:Hide() end
         return
     end
-    self:ApplyPlayerStatsDisplayPosition()
-    self:ApplyPlayerStatsDisplayFont()
-    local F = self.NSRTFrame.PlayerStatsDisplay
-    F.text:SetText(BuildPlayerStatsText(settings))
-    F:Show()
+
+    local frame = self:CreatePlayerStatsDisplay()
+    local stats, formats = {}, {}
+    for _, stat in ipairs(STAT_DEFS) do
+        if settings.Stats[stat.key] then
+            stats[#stats+1] = stat
+            formats[#formats+1] = stat.abbrev..": %d"
+        end
+    end
+    frame.stats = stats
+    frame.ratingFormat = table.concat(formats, "\n")
+    frame.statSettings = settings
+    frame.statAnchor = ResolvePlayerStatsAnchorFrame(self, settings)
+
+    frame:ClearAllPoints()
+    frame:SetPoint(settings.Anchor or "CENTER", frame.statAnchor, settings.relativeTo or "CENTER", settings.xOffset or 0, settings.yOffset or 0)
+    frame:SetFrameStrata(settings.FrameStrata or "MEDIUM")
+    local fontSize = settings.FontSize or 14
+    -- Text dimensions can be secret in combat. Size the frame from the selected rows.
+    frame:SetSize(50, fontSize * math.max(#stats, 1))
+    local fontPath = self.LSM:Fetch("font", settings.TextFont, true) or DEFAULT_FONT_PATH
+    frame.text:SetFont(fontPath, fontSize, settings.TextFontFlags or "OUTLINE")
+    frame.text:SetJustifyH(settings.TextAlign or "CENTER")
+    frame.text:SetTextColor(unpack(settings.TextColor))
+    UpdateRatings(frame, preview)
+    if not preview then frame:Show() end
 end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:SetScript("OnEvent", function()
-    NSI:UpdatePlayerStatsDisplay()
+    if NSI.IsPlayerStatsPreview then return end
+    local frame = NSI.NSRTFrame.PlayerStatsDisplay
+    local settings = NSRT.PlayerStatsDisplay
+    if not frame or not settings or not settings.enabled or frame.statSettings ~= settings
+        or frame.statAnchor ~= ResolvePlayerStatsAnchorFrame(NSI, settings) then
+        NSI:RefreshPlayerStatsDisplayLive()
+        return
+    end
+    if #frame.stats > 0 then UpdateRatings(frame) end
 end)
 
 function NSI:InitPlayerStatsDisplay()
+    self.PlayerStatsDisplayInitialized = true
     if NSRT.PlayerStatsDisplay and NSRT.PlayerStatsDisplay.enabled then
         eventFrame:RegisterEvent("COMBAT_RATING_UPDATE")
     else
         eventFrame:UnregisterAllEvents()
     end
-
-    self:UpdatePlayerStatsDisplay()
+    self:RefreshPlayerStatsDisplayLive()
 end
 
--- Toggles the draggable preview shown from the Aura Tracking options panel.
--- Mirrors NSI:ToggleQoLTextPreview.
 function NSI:SetPlayerStatsPreview(active)
-    active = active and true or false
+    active = not not active
     if self.IsPlayerStatsPreview == active then return end
     self.IsPlayerStatsPreview = active
-    local F = self:CreatePlayerStatsDisplay()
-    if active then
-        local settings = self:EnsurePlayerStatsDisplaySettings()
-        self:ApplyPlayerStatsDisplayPosition()
-        self:ApplyPlayerStatsDisplayFont()
-        F.text:SetText(BuildPlayerStatsPreviewText(settings))
-        self:MakeDraggable(F, NSRT.PlayerStatsDisplay, true)
-    else
-        self:MakeDraggable(F, NSRT.PlayerStatsDisplay, false)
-        self:UpdatePlayerStatsDisplay()
-    end
+    local frame = self:CreatePlayerStatsDisplay()
+    if not active then self:MakeDraggable(frame, NSRT.PlayerStatsDisplay, false) end
+    self:RefreshPlayerStatsDisplayLive()
+    if active then self:MakeDraggable(frame, NSRT.PlayerStatsDisplay, true) end
 end
 
 function NSI:TogglePlayerStatsPreview()
     self:SetPlayerStatsPreview(not self.IsPlayerStatsPreview)
-end
-
--- While previewing, options-panel edits (Anchor/Offsets/Font/...) should move
--- the live preview frame immediately instead of waiting for preview to end.
-function NSI:RefreshPlayerStatsDisplayLive()
-    if self.IsPlayerStatsPreview then
-        local settings = self:EnsurePlayerStatsDisplaySettings()
-        self:ApplyPlayerStatsDisplayPosition()
-        self:ApplyPlayerStatsDisplayFont()
-        local F = self.NSRTFrame.PlayerStatsDisplay
-        F.text:SetText(BuildPlayerStatsPreviewText(settings))
-    else
-        self:UpdatePlayerStatsDisplay()
-    end
 end
 
 function NSI:ResetPlayerStatsDisplayPosition()

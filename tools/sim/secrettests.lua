@@ -12,6 +12,84 @@ local function preview(sim, key)
 end
 
 return function(test, new)
+    test("Player ratings use secret formatting, preserve preview and only resize after layout changes", function()
+        local s = new{encounter=3540, defaults=false}
+        local n, env = s.nsi, s.env
+        env.CR_CRIT_MELEE, env.CR_HASTE_MELEE, env.CR_MASTERY = 1, 2, 3
+        local rating, reads = 500, 0
+        function env.GetCombatRating(index)
+            reads = reads + 1
+            if index == 1 then return env.secretwrapwithcaps(env.Enum.SecretCapability.Format, rating) end
+            if index == 3 then return 300 end
+        end
+        env.NSRT.PlayerStatsDisplay = {enabled=true, FontSize=14, TextFont="Expressway"}
+        assert(loadfile("NorthernSkyRaidTools/PlayerStatsDisplay.lua", "t", env))("NorthernSkyRaidTools", n)
+        n:InitPlayerStatsDisplay()
+        local frame = n.NSRTFrame.PlayerStatsDisplay
+        assert(s:matchesSecret(frame.text.text, "C: 500\nH: 0\nM: 300") and frame:GetHeight() == 42)
+        local layouts = 0
+        function frame:SetPoint() layouts = layouts + 1 end
+        rating = 611
+        s:emit("COMBAT_RATING_UPDATE")
+        assert(s:matchesSecret(frame.text.text, "C: 611\nH: 0\nM: 300") and layouts == 0)
+        n:SetPlayerStatsPreview(true)
+        s:emit("COMBAT_RATING_UPDATE")
+        assert(frame.text.text == "C: 1234\nH: 987\nM: 2500" and reads == 6)
+        env.NSRT.PlayerStatsDisplay.Stats.Haste = false
+        n:SetPlayerStatsPreview(false)
+        assert(s:matchesSecret(frame.text.text, "C: 611\nM: 300") and frame:GetHeight() == 28)
+        env.NSRT.PlayerStatsDisplay.enabled = false
+        n:InitPlayerStatsDisplay()
+        s:emit("COMBAT_RATING_UPDATE")
+        assert(not frame:IsShown() and reads == 8)
+    end)
+
+    test("Player Stats follows profile switches, copies, creation and deletion without a reload", function()
+        local s = new{encounter=3540, defaults=false}
+        local n, env = s.nsi, s.env
+        env.CR_CRIT_MELEE, env.CR_HASTE_MELEE, env.CR_MASTERY = 1, 2, 3
+        local rating = 500
+        function env.GetCombatRating() return env.secretwrapwithcaps(env.Enum.SecretCapability.Format, rating) end
+        assert(loadfile("NorthernSkyRaidTools/Profiles.lua", "t", env))("NorthernSkyRaidTools", n)
+        assert(loadfile("NorthernSkyRaidTools/PlayerStatsDisplay.lua", "t", env))("NorthernSkyRaidTools", n)
+        local function ignore() end
+        n.GetDefaultAuraTrackingSettings, n.RunProfileMigrations = ignore, ignore
+        n.ApplyDefaultPaceComparisonData, n.UpdateGameSoundMute = ignore, ignore
+        n.RestorePersonalReminder, n.Print = ignore, ignore
+        function n:GetProfileKey() return "Test-Realm" end
+        local bound
+        function n:RefreshAuraTrackingUI() bound = env.NSRT.PlayerStatsDisplay end
+        local function listening()
+            for _, frame in ipairs(s.frames) do
+                if frame:IsEventRegistered("COMBAT_RATING_UPDATE") then return true end
+            end
+            return false
+        end
+        n:LoadMyProfile()
+        assert(not bound and not listening())
+        n:InitPlayerStatsDisplay()
+        env.NSRT.Profiles.Crit = {PlayerStatsDisplay={enabled=true, Stats={Haste=false, Mastery=false}}}
+        env.NSRT.Profiles.Haste = {PlayerStatsDisplay={enabled=true, Stats={Crit=false, Mastery=false}}}
+        n:LoadProfile("Crit")
+        local frame = n.NSRTFrame.PlayerStatsDisplay
+        assert(frame:IsShown() and listening() and s:matchesSecret(frame.text.text, "C: 500"))
+        n:LoadProfile("Haste")
+        assert(bound == env.NSRT.PlayerStatsDisplay and s:matchesSecret(frame.text.text, "H: 500"))
+        rating = 620
+        s:emit("COMBAT_RATING_UPDATE")
+        assert(s:matchesSecret(frame.text.text, "H: 620"))
+        n:SetPlayerStatsPreview(true)
+        n:LoadProfile("default")
+        assert(not n.IsPlayerStatsPreview and not frame:IsShown() and not listening())
+        n:LoadProfile("Crit")
+        n:CreateProfile("Fresh")
+        assert(not frame:IsShown() and not listening())
+        n:CopyFromProfile("Haste")
+        assert(frame:IsShown() and listening() and s:matchesSecret(frame.text.text, "H: 620"))
+        n:DeleteProfile("Fresh")
+        assert(env.NSRT.CurrentProfile == "default" and not frame:IsShown() and not listening())
+    end)
+
     test("12.2 secret capabilities restrict arguments, preserve existing secrets and qualify curve colors", function()
         local sim = new{encounter=3546}
         local env = sim.env

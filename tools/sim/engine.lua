@@ -61,6 +61,7 @@ return function(options)
     end
     env.C_ActionBar={HasExtraActionBar=function() return sim.extraAction==true end}
     addon(n:IsForever() and "BossDataForever.lua" or "BossData.lua")
+    addon("ReminderParser.lua")
     addon("Reminders.lua")
     addon("EventHandler.lua")
     addon("EncounterAlerts/Alerts.lua")

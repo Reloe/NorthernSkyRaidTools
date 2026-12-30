@@ -253,6 +253,7 @@ Session.state = nil     -- the live state (also char.session)
 Session.log = nil       -- ordered events, kept for answering SYNC_REQ (char.sessionLog)
 local mySeq = 0
 local takeoverTimer
+local awardRosterRevision, awardLanguage
 
 local function Char() return LC.DB.Char() end
 
@@ -260,6 +261,7 @@ function Session.Get() return Session.state end
 function Session.IsOpen() return Session.state ~= nil and Session.state.guid ~= nil and not Session.state.closed end
 
 local function Install(state, log)
+    awardRosterRevision = nil
     Session.state, Session.log = state, log
     local c = Char()
     c.session, c.sessionLog = state, log
@@ -269,6 +271,7 @@ end
 function Session.Restore()
     local c = Char()
     if type(c.session) == "table" and c.session.guid then
+        awardRosterRevision = nil
         Session.state = c.session
         Session.log = type(c.sessionLog) == "table" and c.sessionLog or {}
         return true
@@ -283,9 +286,25 @@ function Session.Clear()
     LC.Fire("NSRT_LC_SESSION_CLOSED")
 end
 
+local function InvalidateAwards() awardRosterRevision = nil end
+LC.On("NSRT_LC_RULESET_CHANGED", InvalidateAwards)
+LC.On("NSRT_LC_HISTORY_CHANGED", InvalidateAwards)
+LC.On("NSRT_LC_TRADES_CHANGED", InvalidateAwards)
+LC.On("NSRT_LC_ITEM_READY", InvalidateAwards)
+
 local function FireUpdated(changed)
     LC.History.Record()
-    LC.Trade.Refresh()
+    local settled = LC.Trade.Refresh()
+    awardRosterRevision = settled and LC.Roster.revision
+    awardLanguage = NSI:GetSelectedLanguage()
+    LC.Fire("NSRT_LC_SESSION_UPDATED", changed)
+end
+
+local function FireCandidatesUpdated(changed)
+    -- Awards freeze responses and votes, but winner class and translated reason can arrive or change later.
+    if awardRosterRevision ~= LC.Roster.revision or awardLanguage ~= NSI:GetSelectedLanguage() then
+        return FireUpdated(changed)
+    end
     LC.Fire("NSRT_LC_SESSION_UPDATED", changed)
 end
 
@@ -399,7 +418,7 @@ function Session.ReceiveDetail(msg, sender)
     for voter, v in pairs(d.v or {}) do
         Session.ApplyFree(state, { t = "vote", id = d.id, voter = voter, candidate = v.c, candidates = v.list, seq = v.seq, reason = v.reason, round = v.round })
     end
-    FireUpdated({ d.id })
+    FireCandidatesUpdated({ d.id })
 end
 
 -- A response from a raider (or entered by the council on their behalf).
@@ -408,7 +427,7 @@ function Session.AddResponse(ev, sender)
     if not state or state.closed then return end
     ev.t = "response"
     if sender ~= ev.from and not LC.Ruleset.IsCouncil(sender) then return end   -- only council may answer for others
-    if Session.ApplyFree(state, ev) then FireUpdated({ ev.id }) end
+    if Session.ApplyFree(state, ev) then FireCandidatesUpdated({ ev.id }) end
 end
 
 -- The council corrects somebody's answer. Everything else they sent (note, gear, sim) is kept.
@@ -451,7 +470,7 @@ function Session.AddSnapshot(msg, sender)
             changed[#changed + 1] = id
         end
     end
-    if #changed > 0 then FireUpdated(changed) end
+    if #changed > 0 then FireCandidatesUpdated(changed) end
 end
 
 -- Build my own snapshot of the open session: spec, tier slots, and what I have equipped for each drop.
@@ -496,7 +515,7 @@ function Session.AddVote(ev, sender)
     local rs = LC.Ruleset.Get()
     if not rs.multiVote then ev.candidates = nil end
     ev.t = "vote"
-    if Session.ApplyFree(state, ev) then FireUpdated({ ev.id }) end
+    if Session.ApplyFree(state, ev) then FireCandidatesUpdated({ ev.id }) end
 end
 
 function Session.NextSeq()

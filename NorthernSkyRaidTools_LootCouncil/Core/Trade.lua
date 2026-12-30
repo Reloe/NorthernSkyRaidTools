@@ -123,7 +123,7 @@ function Trade.Refresh()
     local me = LC.Roster.MyKey()
     -- Queue entries of this session follow their award: a reassignment redirects the trade to the new winner; an
     -- undo, or an award to me, removes it. Entries already in the trade window or done are left alone.
-    local changed = false
+    local changed, placed = false, false
     local rs = LC.Ruleset.Get()
     local ml = state.ml
     local viaML = rs ~= nil and rs.directTrade == false and ml ~= nil and ml ~= me
@@ -132,7 +132,9 @@ function Trade.Refresh()
     end
     for i = #Trade.queue, 1, -1 do
         local q = Trade.queue[i]
-        if q.dropID and state.drops[q.dropID] and q.state ~= "done" and q.state ~= "placed" then
+        if q.state == "placed" then
+            placed = true
+        elseif q.dropID and state.drops[q.dropID] and q.state ~= "done" then
             local a, d = state.awards[q.dropID], state.drops[q.dropID]
             if not a or a.winner == me or (d.moved and d.holder ~= me) then
                 table.remove(Trade.queue, i)
@@ -175,6 +177,8 @@ function Trade.Refresh()
     end
     -- A looter is asked straight away. The loot master has the council window while the session runs.
     if added and (ml ~= me or state.closed) then PopUp() end
+    -- A cancelled placement can return to waiting before the delayed trade-close notification.
+    return me ~= nil and not placed
 end
 
 -- ---- opening a trade from the Trades window ---------------------------------------------------------

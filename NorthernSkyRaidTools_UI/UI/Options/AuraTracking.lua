@@ -2319,7 +2319,9 @@ local function BuildAuraTrackingUI(screen)
     -- ========================================================================
     NSI._RefreshAuraTrackingUI = function()
         RebuildList()
-        if selectedKey and NSI:GetAuraTrackingSettings(selectedKey) then
+        if isStatsSelected then
+            RebuildStatsWidgets()
+        elseif selectedKey and NSI:GetAuraTrackingSettings(selectedKey) then
             if anchorEntry then anchorEntry:SetValue(NSI:GetAuraTrackingSettings(selectedKey).CustomAnchorFrame or "UIParent") end
             if attachEntry then attachEntry:SetValue(NSI:GetAuraTrackingSettings(selectedKey).AttachTo or "") end
             RebuildCurrentTab()

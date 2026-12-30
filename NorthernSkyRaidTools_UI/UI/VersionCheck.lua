@@ -321,11 +321,12 @@ local function BuildVersionCheckUI(parent)
     --  Results data + rows
     -- ------------------------------------------------------------------
     local data, nameMap, lines = {}, {}, {}
+    local dirty, firstRemoved
 
-    local function WhisperMissing(row)
+    local function WhisperMissing(name)
         local info = NSI.VersionCheckData
+        local row = data[nameMap[name]]
         if not info or not row then return end
-        local name = row.name
         local now = GetTime()
         if (info.lastclick[name] and now < info.lastclick[name] + 5)
             or (row.version == info.version and (not row.ignoreCheck)) or row.version == "No Response" then return end
@@ -376,15 +377,29 @@ local function BuildVersionCheckUI(parent)
         end
         line.name, line.version, line.ignorelist = line.fields[1], line.fields[2], line.fields[3]
         line:SetScript("OnSizeChanged", function(_, width) LayoutColumns(width, line.fields, 8) end)
-        line:SetScript("OnClick", function(self) WhisperMissing(self.row) end)
+        line:SetScript("OnClick", function(self) WhisperMissing(self.playerName) end)
         return line
     end
 
     local function RefreshList()
+        dirty = false
+        if firstRemoved then
+            local nextIndex = firstRemoved
+            for i = firstRemoved + 1, #data do
+                local row = data[i]
+                if row then
+                    data[nextIndex] = row
+                    if row.name then nameMap[row.name] = nextIndex end
+                    nextIndex = nextIndex + 1
+                end
+            end
+            for i = nextIndex, #data do data[i] = nil end
+            firstRemoved = nil
+        end
         for i, row in ipairs(data) do
             local line = lines[i]
             if not line then line = CreateLine(i); lines[i] = line end
-            line.row = row
+            line.playerName = row.name
             line:Show()
             line.name:SetText(NSAPI:Shorten(row.name))
             line.version:SetText(row.version and T(row.version) or "")
@@ -403,7 +418,7 @@ local function BuildVersionCheckUI(parent)
             line.ignorelist:SetTextColor(unpack(row.ignoreCheck and STYLE.text_danger or STYLE.success))
         end
         for i = #data + 1, #lines do
-            lines[i].row = nil
+            lines[i].playerName = nil
             lines[i]:Hide()
         end
         emptyHint:SetShown(#data == 0)
@@ -411,12 +426,10 @@ local function BuildVersionCheckUI(parent)
         scroll:UpdateScrollBar()
     end
 
-    local function RebuildNameMap()
-        wipe(nameMap)
-        for index, row in ipairs(data) do
-            if row.name then nameMap[row.name] = index end
-        end
+    local function FlushList()
+        if dirty and parent:IsVisible() then RefreshList() end
     end
+    parent:HookScript("OnShow", FlushList)
 
     -- The object NSUI.version_scrollbox points at; the core calls AddData / the
     -- Encounter Alerts list calls CheckEncounterAlert.
@@ -428,19 +441,26 @@ local function BuildVersionCheckUI(parent)
         if NSRT.Settings["VersionCheckRemoveResponse"] and matches and row.name ~= UnitName("player")
             and row.version ~= "Addon Missing" and row.version ~= "Note Missing" and row.version ~= "Reminder Missing"
             and row.version ~= "Alert Missing" and not row.ignoreCheck then
-            if index then table.remove(data, index) end
+            if not index then return end
+            -- Keep indices stable until the whole batch can be compacted in order.
+            data[index] = false
+            nameMap[row.name] = nil
+            if not firstRemoved or index < firstRemoved then firstRemoved = index end
         elseif index then
             data[index] = row
         else
             tinsert(data, row)
+            if row.name then nameMap[row.name] = #data end
         end
-        RebuildNameMap()
-        RefreshList()
+        if dirty then return end
+        dirty = true
+        if parent:IsVisible() then C_Timer.After(0, FlushList) end
     end
 
     function box:WipeData()
         wipe(data)
         wipe(nameMap)
+        firstRemoved = nil
         RefreshList()
     end
 

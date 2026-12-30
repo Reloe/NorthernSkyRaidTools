@@ -178,6 +178,104 @@ return function(test)
         end
     end)
 
+    test("Gateway only refreshes when usability changes and unrelated casts skip instance checks", function()
+        local s, db, n = raid()
+        local env = s.env
+        env.NSRT.QoL.GatewayUseableDisplay = true
+        n:QoLOnZoneSwap()
+        local updates, queries, checks = 0, 0, 0
+        local getInstanceInfo = env.GetInstanceInfo
+        function env.GetInstanceInfo()
+            checks = checks + 1
+            return getInstanceInfo()
+        end
+        env.C_Item = {IsUsableItem=function(item)
+            assert(item == 188152)
+            queries = queries + 1
+            return queries > 5 and queries <= 15, false
+        end}
+        function n:UpdateQoLTextDisplay() updates = updates + 1 end
+        for i = 1, 20 do
+            s:emit("ACTIONBAR_UPDATE_USABLE")
+            s:emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1234567)
+            assert((n.QoLTextDisplays.Gateway ~= nil) == (i > 5 and i <= 15))
+        end
+        assert(updates == 2 and queries == 20 and checks == 0 and #s.broadcasts == 0)
+    end)
+
+    test("Live and preview use the same Gateway text and clear expired notifications after UI setup", function()
+        local s, db, n = raid()
+        local env = s.env
+        env.NSRT.QoL = {GatewayUseableDisplay=true, TextDisplay={Anchor="CENTER", relativeTo="CENTER", xOffset=0, yOffset=0, FontSize=14}}
+        env.C_Item = {IsUsableItem=function() return true end}
+        assert(loadfile("NorthernSkyRaidTools/QoLDisplay.lua","t",env))("NorthernSkyRaidTools", n)
+        n:UpdateQoLTextDisplay()
+        assert(not n.NSRTFrame.QoLText)
+        local frame = env.CreateFrame("Frame")
+        n.NSRTFrame.QoLText = frame
+        frame.text = frame:CreateFontString()
+        function frame.text:GetStringWidth() return 100 end
+        n:QoLEvents("ACTIONBAR_UPDATE_USABLE")
+        assert(frame:IsShown() and frame.text.text:find("Gateway Useable"))
+        local text = frame.text.text
+        n.IsQoLTextPreview = true
+        n:ToggleQoLTextPreview()
+        assert(frame.text.text:find(text,1,true))
+        n.IsQoLTextPreview = false
+        n:ToggleQoLTextPreview()
+        assert(frame.text.text == text)
+        n.IsBuilding = true
+        n.QoLTextDisplays.Gateway = nil
+        n:UpdateQoLTextDisplay()
+        assert(n.PendingQoLTextUpdate and frame:IsShown())
+        n.IsBuilding = false
+        n:UpdateQoLTextDisplay()
+        assert(not frame:IsShown())
+    end)
+
+    test("Restriction bursts toggle only player events once and restore the boss reset display", function()
+        local s, db, n = raid()
+        local queries = 0
+        s.env.NSRT.QoL.ResetBossDisplay = true
+        s.env.C_ChatInfo = {InChatMessagingLockdown=function()
+            queries = queries + 1
+            return s.combat
+        end}
+        function n:UnitAura(unit, spellID) return spellID == 57724 end
+        n:QoLOnZoneSwap()
+        for index = 1, 2 do
+            s.combat = index == 1
+            for event = 1, 5 do n:QoLEvents("ADDON_RESTRICTION_STATE_CHANGED") end
+            s:advance(index)
+            assert(queries == index and (n.QoLTextDisplays.ResetBoss ~= nil) == (not s.combat))
+            s:emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1259657)
+            s:emit("UNIT_SPELLCAST_SUCCEEDED", "raid2", "cast", 1259657)
+            assert(#s.broadcasts == index - 1)
+        end
+    end)
+
+    test("An older notification cannot hide a replacement feast or a new loot reminder", function()
+        local s, db, n = raid()
+        s.env.NSRT.QoL = {FeastDropped=true, LootBossReminder=true}
+        s.env.UnitIsVisible = function() return true end
+        s.env.UnitIsUnit = function(a,b) return a == b end
+        function s.env.NSAPI:Shorten(unit) return unit end
+        function n:UnitAura() end
+        function n:UpdateQoLTextDisplay() end
+        n:HandleQoLComm("raid2", "FEAST")
+        n:QoLEvents("ENCOUNTER_END", 3540, "Boss", 16, 20, 1)
+        s:advance(3)
+        n:HandleQoLComm("raid3", "HEARTY_FEAST")
+        n:QoLEvents("LOOT_OPENED")
+        n:QoLEvents("ENCOUNTER_END", 3541, "Boss", 16, 20, 1)
+        s:advance(6)
+        assert(n.QoLTextDisplays.FeastDropped.text:find("raid3") and n.QoLTextDisplays.FeastDropped.text:find("Hearty"))
+        s:advance(41)
+        assert(not n.QoLTextDisplays.FeastDropped and n.QoLTextDisplays.LootBoss)
+        s:advance(44)
+        assert(not n.QoLTextDisplays.LootBoss)
+    end)
+
     test("Boss reset handles hidden spell IDs and mixed aura additions and removals", function()
         local s, stats, n = raid()
         s.env.NSRT.QoL.ResetBossDisplay = true

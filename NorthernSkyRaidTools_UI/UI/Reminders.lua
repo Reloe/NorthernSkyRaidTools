@@ -96,7 +96,7 @@ function NSI:SpawnPreviewReminders()
     local hidden = self.LayoutEditorActive and NSRT.NSUI and NSRT.NSUI.editMode and NSRT.NSUI.editMode.hidden
     for _, info in ipairs({ info1, info2, info3, info4, info5, info6, info7 }) do
         if not (hidden and hidden["reminder_" .. info.DisplayType:lower()]) then
-            self:DisplayReminder(self:CreateReminder(info, true))
+            self:DisplayReminder(self:CreateReminder(info))
         end
     end
     local loopInterval = 8

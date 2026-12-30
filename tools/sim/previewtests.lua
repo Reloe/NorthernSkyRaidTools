@@ -580,16 +580,17 @@ return function(test, new, bosses)
         end
     end)
 
-    test("Archaedas preview uses the Bait end times and warns for Eclipsed Lattice on Mythic only", function()
+    test("Archaedas 8x preview checks Bait, Mythic-only Eclipsed Lattice and P2 Soak-Spawn timings", function()
         for difficulty = 15, 16 do
             local s, n = PreviewWorld(new, {encounter = 3546, difficulty = difficulty})
             local alerts = n:GetEncounterAlertsForDifficulty(3546, difficulty)
             assert(not alerts.DirectiveWhirlwindEnd)
             if difficulty == 16 then assert(alerts.TransitionPuzzle.name == "Eclipsed Lattice") end
             assert(StartPreview(n, 3546, difficulty, 8))
-            s:advance(212 / 8)
+            local phaseTwo = n.EncounterPreviewTimings[3546](difficulty).phases[2]
+            s:advance((phaseTwo + 180) / 8)
             local impacts = difficulty == 15 and {49.3, 97.6, 144.8, 193.2} or {49.3, 97.3, 144.8, 192.8}
-            local count = 0
+            local count, soaks = 0, 0
             local puzzle = false
             for row, alert in ipairs(s.alerts) do
                 if alert.id == "DirectiveWhirlwindStart" then
@@ -599,9 +600,15 @@ return function(test, new, bosses)
                     assert(not puzzle and alert.spell == 1336589 and alert.text == "Transition Puzzle" and not alert.tts)
                     assert(alert.time * 8 == 205 and alert.hide * 8 == 211)
                     puzzle = true
+                elseif alert.id == "CorruptedMass" then
+                    local impact = phaseTwo + (difficulty == 15 and 25.5 or 22) + soaks * 30
+                    assert(alert.text == "Soak-Spawn" and alert.spell == 1323561)
+                    assert(math.abs(alert.time * 8 + 8 - impact) < 0.001)
+                    assert(math.abs(alert.hide * 8 - impact) < 0.001)
+                    soaks = soaks + 1
                 end
             end
-            assert(count == 4 and puzzle == (difficulty == 16))
+            assert(count == 4 and puzzle == (difficulty == 16) and soaks == 6)
             n:StopPractice()
         end
     end)

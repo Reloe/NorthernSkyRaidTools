@@ -231,16 +231,13 @@ NSI.EncounterAlertStart[encID] = function(self)
                 self:HideReminder(display.info, display.frame)
             end
 
-            local reminder = CopyTable(alert)
-            reminder.text = text
-            reminder.TTS = not speakAfter and alert.DirectionTTS ~= false
-            reminder.TTSTimer = remaining
-            reminder.phase = self.Phase
-            reminder.spellID = self.Phase == 2 and 1309589 or alert.spellID
-            reminder.dur = remaining
-            reminder.time = remaining
-            if speakAfter then reminder.countdown = false end
-            local info = self:CreateReminder(reminder)
+            local overrides = {
+                text = text, phase = self.Phase, dur = remaining, time = remaining,
+                TTS = not speakAfter and alert.DirectionTTS ~= false, TTSTimer = remaining,
+                spellID = self.Phase == 2 and 1309589 or alert.spellID,
+            }
+            if speakAfter then overrides.countdown = false end
+            local info = self:CreateReminder(alert, overrides)
             display = {impact = impact, info = info, frame = self:DisplayReminder(info)}
             displays[impact] = display
             for slamFrame, slamInfo in pairs(slamFrames) do

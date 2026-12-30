@@ -609,6 +609,10 @@ function NSUI:Init()
     SelectTab(self.PendingTabName or "General")
     self.PendingTabName = nil
     NSI.IsBuilding = false
+    if NSI.PendingQoLTextUpdate then
+        NSI.PendingQoLTextUpdate = nil
+        NSI:UpdateQoLTextDisplay()
+    end
     self.Initialized = true
     C_Timer.After(0, function()
         if not self.Initialized then return end

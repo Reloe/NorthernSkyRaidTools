@@ -9,7 +9,7 @@
 --  lookup. Never stores "Unknown" names (12.0.5): retries on the next roster update.
 -- ============================================================
 local ADDON, LC = ...
-local Roster = {}
+local Roster = { revision = 0 }
 LC.Roster = Roster
 
 local members = {}          -- key -> { key, name, unit, class, rank, online, index, subgroup, zone }
@@ -48,6 +48,7 @@ end
 
 -- Rebuild the cache. Coalesced by the caller (State) to once per frame.
 function Roster.Refresh()
+    Roster.revision = Roster.revision + 1
     wipe(members)
     wipe(byName)
     leaderKey = nil

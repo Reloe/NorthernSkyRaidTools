@@ -232,10 +232,10 @@ local function BuildQoLOptions()
             get = function() return NSRT.QoL.ResetBossDisplay end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.ResetBossDisplay = value
-                local diff = NSI:DifficultyCheck({14, 15, 16})
+                local diff = NSI:GetRaidDifficulty()
                 if diff or not value then NSI:UpdateQoLTextDisplay() end
                 local turnon = value and diff and not NSI:Restricted()
-                NSI:ToggleQoLEvent("UNIT_AURA", turnon)
+                NSI:ToggleQoLEvent("UNIT_AURA", turnon, "player")
                 NSI:ToggleQoLEvent("PLAYER_REGEN_ENABLED", value)
                 NSI:ToggleQoLEvent("PLAYER_REGEN_DISABLED", value)
             end,
@@ -252,7 +252,7 @@ local function BuildQoLOptions()
             set = function(self, fixedparam, value)
                 NSRT.QoL.LootBossReminder = value
                 NSI:UpdateQoLTextDisplay()
-                local turnon = value and NSI:DifficultyCheck({14, 15, 16})
+                local turnon = value and NSI:GetRaidDifficulty()
                 NSI:ToggleQoLEvent("ENCOUNTER_END", turnon)
                 NSI:ToggleQoLEvent("LOOT_OPENED", turnon)
                 NSI:ToggleQoLEvent("CHAT_MSG_MONEY", turnon)
@@ -275,6 +275,7 @@ local function BuildQoLOptions()
             get = function() return NSRT.QoL.SoulwellDropped end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.SoulwellDropped = value
+                NSI:UpdateQoLTextDisplay()
             end,
             icontexture = 538745,
             iconsize = {16, 16},
@@ -287,6 +288,7 @@ local function BuildQoLOptions()
             get = function() return NSRT.QoL.FeastDropped end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.FeastDropped = value
+                NSI:UpdateQoLTextDisplay()
             end,
             icontexture = 5793729,
             iconsize = {16, 16},
@@ -299,6 +301,7 @@ local function BuildQoLOptions()
             get = function() return NSRT.QoL.CauldronDropped end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.CauldronDropped = value
+                NSI:UpdateQoLTextDisplay()
             end,
             icontexture = 1385153,
             iconsize = {16, 16},
@@ -311,6 +314,7 @@ local function BuildQoLOptions()
             get = function() return NSRT.QoL.RepairDropped end,
             set = function(self, fixedparam, value)
                 NSRT.QoL.RepairDropped = value
+                NSI:UpdateQoLTextDisplay()
             end,
             icontexture = 1405803,
             iconsize = {16, 16},

@@ -65,13 +65,7 @@ local AuraTrackingButtonRefreshFrame
 local AuraTrackingBuildFrame
 local AuraTrackingVehicleStateTimer
 local GetAuraTrackingPreviewOffset
-local AuraTrackingUnitRefreshStates = {
-    target = {},
-    focus = {},
-    mouseover = {},
-    boss = {},
-    roster = {},
-}
+local AuraTrackingUnitRefreshStates
 
 local function GetAuraTrackingDisplayLimit(settings)
     if settings.DisplayType == "Circle" or settings.DisplayType == "Text" then return 1 end
@@ -499,12 +493,17 @@ local function IsAuraTrackingIndexedGroupOrBossUnit(unit)
         or unit:match("^boss%d+$")
 end
 
-local function IsAuraTrackingUnitAvailable(state)
+local function IsAuraTrackingUnitAvailable(state, refresh)
     local unit = state.unit
     if IsAuraTrackingIndexedGroupOrBossUnit(unit) and not UnitExists(unit) then return false end
     if state.definition and state.definition.excludePlayerFromRaid then
-        local playerRaidIndex = UnitInRaid("player")
-        return not issecretvalue(playerRaidIndex) and playerRaidIndex ~= nil and unit ~= "raid" .. playerRaidIndex
+        local playerUnit = refresh and refresh.playerUnit
+        if playerUnit == nil then
+            local index = UnitInRaid("player")
+            playerUnit = not issecretvalue(index) and index ~= nil and "raid" .. index
+            if refresh then refresh.playerUnit = playerUnit end
+        end
+        return playerUnit and unit ~= playerUnit
     end
     return true
 end
@@ -514,7 +513,6 @@ local function ResolveAuraTrackingUnits(self, settings)
     if input == "" then input = "player" end
 
     local units, seen = {}, {}
-    local needsRosterUpdate = false
     local hasRaidGroupUnit = false
     for token in input:gmatch("[^,]+") do
         if string.lower(strtrim(token)) == "raid" then
@@ -541,17 +539,15 @@ local function ResolveAuraTrackingUnits(self, settings)
         elseif lower == "raid" then
             for index = 1, 40 do AddUnit("raid" .. index) end
         elseif lower == "cotank" then
-            needsRosterUpdate = true
             for _, unit in ipairs(self:GetCoTankUnits()) do AddUnit(unit) end
         elseif IsAuraTrackingStaticUnit(lower) then
             AddUnit(lower)
         else
-            needsRosterUpdate = true
             AddUnit(self:ResolveGroupMemberUnit(token))
         end
     end
 
-    return units, needsRosterUpdate
+    return units
 end
 
 function NSI:IsAuraTrackingGroupUnitInput(input)
@@ -1289,7 +1285,7 @@ local function BuildAuraTrackingCandidateFilters(settings)
     if type(configured) == "table" then
         local spellIDs = ParseAuraTrackingSpellIDs(configured.ExcludeSpellIDs)
         if #spellIDs > 0 then
-            candidateFilters.excludeSpellIDs = {}
+            candidateFilters.excludeSpellIDs = CopyTable(AuraTrackingExcludedSpellIDs)
             for _, spellID in ipairs(spellIDs) do
                 candidateFilters.excludeSpellIDs[spellID] = true
             end
@@ -3357,8 +3353,13 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
     local isExternal = key == "External"
     local customUsesFilters = isCustom and settings.TrackingMode == "Filters"
     local isSpellFiltered = isExternal or (isCustom and not customUsesFilters)
-    local spellIDMap
-    if isExternal then
+    local unitSet = unitSetKey and self.AuraTrackingUnitSets[unitSetKey]
+    local spellIDMap, customFilterString
+    if customUsesFilters then
+        customFilterString = unitSet and unitSet.filterString or BuildAuraTrackingCustomFilterString(settings)
+        if not customFilterString then return end
+        if unitSet then unitSet.filterString = customFilterString end
+    elseif isExternal then
         spellIDMap = GetAuraTrackingSpellIDMap(settings, "External")
     elseif isCustom then
         local customIndex = tostring(key):match("^Custom(%d+)")
@@ -3367,8 +3368,6 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
         end
     end
     if isSpellFiltered and not spellIDMap then return end
-    local customFilterString = customUsesFilters and BuildAuraTrackingCustomFilterString(settings) or nil
-    if customUsesFilters and not customFilterString then return end
 
     -- Existing containers cannot be reconfigured under restrictions; newly created ones can.
     if self:Restricted() and state and state.container then
@@ -3612,7 +3611,8 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
             candidateFilters = {}
             if matrixRow.candidate then candidateFilters[matrixRow.candidate] = true end
         elseif isCustom and customUsesFilters then
-            candidateFilters = BuildAuraTrackingCandidateFilters(settings)
+            candidateFilters = unitSet and unitSet.candidateFilters or BuildAuraTrackingCandidateFilters(settings)
+            if unitSet then unitSet.candidateFilters = candidateFilters end
         elseif isCustom then
             candidateFilters = { includeSpellIDs = group.spellIDMap }
             if self.AuraTrackingBossBuiltins[settings.builtin] then
@@ -3629,13 +3629,7 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
             end
         end
         candidateFilters = candidateFilters or {}
-        if candidateFilters.excludeSpellIDs then
-            for spellID in pairs(AuraTrackingExcludedSpellIDs) do
-                candidateFilters.excludeSpellIDs[spellID] = true
-            end
-        else
-            candidateFilters.excludeSpellIDs = AuraTrackingExcludedSpellIDs
-        end
+        candidateFilters.excludeSpellIDs = candidateFilters.excludeSpellIDs or AuraTrackingExcludedSpellIDs
         local maxFrameCount = group.maxFrameCount
         if maxFrameCount == nil then
             maxFrameCount = GetAuraTrackingDisplayLimit(settings)
@@ -3763,55 +3757,71 @@ local function InitAuraTrackingContainer(self, unit, settings, key, reconfigureB
     return state
 end
 
-function NSI:LayoutAuraTrackingUnitSet(unitSetKey, allowRestrictedLayout)
-    local restricted = self:Restricted()
-    if restricted and not allowRestrictedLayout then return end
-    local unitSet = self.AuraTrackingUnitSets and self.AuraTrackingUnitSets[unitSetKey]
-    if not unitSet or #unitSet.states < 2 then return end
-    if self.AuraTrackingAttachmentGroupsBySettings[unitSet.settings] then return end
+local function GetAuraTrackingLayoutSet(self, unitSetKey)
+    local unitSet = unitSetKey and self.AuraTrackingUnitSets and self.AuraTrackingUnitSets[unitSetKey]
+    if unitSet and #unitSet.states > 1 and not self.AuraTrackingAttachmentGroupsBySettings[unitSet.settings] then
+        return unitSet
+    end
+end
 
-    local settings = unitSet.settings
+local function SetAuraTrackingFrameShown(frame, shown)
+    local current = frame:IsShown()
+    if issecretvalue(current) or current ~= shown then frame:SetShown(shown) end
+end
+
+local function SetAuraTrackingStateShown(self, state, shown)
+    if state.container:IsEnabled() ~= shown then state.container:SetEnabled(shown) end
+    SetAuraTrackingFrameShown(state.container, shown)
+    if not state.unitSetKey or not state.active or not GetAuraTrackingLayoutSet(self, state.unitSetKey) then
+        SetAuraTrackingFrameShown(state.anchorFrame, shown)
+    end
+end
+
+local function IsAuraTrackingStateVisible(state)
+    if not state.active or not state.container:IsEnabled() then return false end
+    local shown = state.container:IsShown()
+    return not issecretvalue(shown) and shown
+end
+
+local function PositionAuraTrackingContainer(container, anchor, point, previous, direction)
+    container:ClearAllPoints()
+    if not previous then
+        container:SetPoint(point, anchor, point)
+    elseif direction == "LEFT" then
+        container:SetPoint("TOPRIGHT", previous, "TOPLEFT", 1, 0)
+    elseif direction == "UP" then
+        container:SetPoint("BOTTOMLEFT", previous, "TOPLEFT", 0, -1)
+    elseif direction == "DOWN" then
+        container:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 1)
+    else
+        container:SetPoint("TOPLEFT", previous, "TOPRIGHT", -1, 0)
+    end
+end
+
+function NSI:LayoutAuraTrackingUnitSet(unitSetKey, allowRestrictedLayout)
+    local unitSet = GetAuraTrackingLayoutSet(self, unitSetKey)
+    if not unitSet then return end
     local anchorState = unitSet.states[1]
     local anchorFrame = anchorState and anchorState.anchorFrame
     if not anchorFrame then return end
     local sharedUnitAnchor = anchorState.definition and anchorState.definition.sharedUnitAnchor
+    local restricted = self:Restricted()
+    local layout = not restricted or allowRestrictedLayout
+    local point = layout and GetAuraTrackingContainerAnchorPoint(unitSet.settings)
+    local previous, anyShown = nil, false
 
-    local activeStates = {}
-    for _, state in ipairs(unitSet.states) do
-        if state.active and state.container:IsShown() and state.container:IsEnabled() then
-            activeStates[#activeStates + 1] = state
-        end
-    end
-
-    anchorFrame:SetShown(#activeStates > 0)
+    -- The first anchor belongs to the whole set, even while repositioning is deferred.
     for index, state in ipairs(unitSet.states) do
-        if index > 1 and state.anchorFrame then
-            state.anchorFrame:Hide()
-        end
-    end
-
-    local anchorPoint = GetAuraTrackingContainerAnchorPoint(settings)
-    local growDirection = settings.GrowDirection or "RIGHT"
-    local spacing = -1
-    local previous
-    for _, state in ipairs(activeStates) do
-        local container = state.container
-        if not restricted or not state.configurationDeferred then
-            container:ClearAllPoints()
-            if not previous or sharedUnitAnchor then
-                container:SetPoint(anchorPoint, anchorFrame, anchorPoint)
-            elseif growDirection == "LEFT" then
-                container:SetPoint("TOPRIGHT", previous.container, "TOPLEFT", -spacing, 0)
-            elseif growDirection == "UP" then
-                container:SetPoint("BOTTOMLEFT", previous.container, "TOPLEFT", 0, spacing)
-            elseif growDirection == "DOWN" then
-                container:SetPoint("TOPLEFT", previous.container, "BOTTOMLEFT", 0, -spacing)
-            else
-                container:SetPoint("TOPLEFT", previous.container, "TOPRIGHT", spacing, 0)
+        if index > 1 then SetAuraTrackingFrameShown(state.anchorFrame, false) end
+        if (layout or not anyShown) and IsAuraTrackingStateVisible(state) then
+            anyShown = true
+            if layout and (not restricted or not state.configurationDeferred) then
+                PositionAuraTrackingContainer(state.container, anchorFrame, point, previous, unitSet.settings.GrowDirection)
             end
+            if not sharedUnitAnchor then previous = state.container end
         end
-        previous = state
     end
+    SetAuraTrackingFrameShown(anchorFrame, anyShown)
 end
 
 function NSI:LayoutAuraTrackingAttachments(allowRestrictedLayout)
@@ -3819,33 +3829,22 @@ function NSI:LayoutAuraTrackingAttachments(allowRestrictedLayout)
     if restricted and not allowRestrictedLayout then return end
     for index, group in ipairs(self.AuraTrackingAttachmentGroups or {}) do
         local previous, previousSettings, sharedPrevious
-        local growDirection = group.settings.GrowDirection or "RIGHT"
+        local point = GetAuraTrackingContainerAnchorPoint(group.settings)
+        local direction = group.settings.GrowDirection
+        if direction == "CENTER_VERTICAL" then direction = "DOWN" end
         for stateIndex, state in ipairs(group.states) do
             local sharedUnitAnchor = state.definition and state.definition.sharedUnitAnchor
-            local visible = state.active and state.container:IsShown() and state.container:IsEnabled()
+            local visible = IsAuraTrackingStateVisible(state)
             if visible or (state.active and sharedUnitAnchor) then
-                local container = state.container
                 local previousContainer = previous
                 if sharedUnitAnchor then
                     if previousSettings ~= state.sourceSettings then sharedPrevious = previous end
                     previousContainer = sharedPrevious
                 end
                 if not restricted or not state.configurationDeferred then
-                    container:ClearAllPoints()
-                    if not previousContainer then
-                        local point = GetAuraTrackingContainerAnchorPoint(group.settings)
-                        container:SetPoint(point, group.anchorFrame, point)
-                    elseif growDirection == "LEFT" then
-                        container:SetPoint("TOPRIGHT", previousContainer, "TOPLEFT", 1, 0)
-                    elseif growDirection == "UP" then
-                        container:SetPoint("BOTTOMLEFT", previousContainer, "TOPLEFT", 0, -1)
-                    elseif growDirection == "DOWN" or growDirection == "CENTER_VERTICAL" then
-                        container:SetPoint("TOPLEFT", previousContainer, "BOTTOMLEFT", 0, 1)
-                    else
-                        container:SetPoint("TOPLEFT", previousContainer, "TOPRIGHT", -1, 0)
-                    end
+                    PositionAuraTrackingContainer(state.container, group.anchorFrame, point, previousContainer, direction)
                 end
-                if visible then previous = container end
+                if visible then previous = state.container end
                 previousSettings = state.sourceSettings
             end
         end
@@ -3854,23 +3853,20 @@ end
 
 function NSI:UpdateAuraTrackingEncounterVisibility(allowRestrictedLayout)
     local playerVehicleDisabled = self.AuraTrackingPlayerVehicleDisabled or UnitHasVehicleUI("player")
+    local refresh = {}
     for _, state in pairs(self.AuraTrackingState or {}) do
         if state.container and not AuraMatrixRowsByKey[state.key] then
             local settings = state.sourceSettings
-            local shouldShow = state.active and settings.enabled and self:EvaluateAuraTrackingLoad(settings)
-            if state.unit == "player" and playerVehicleDisabled then
-                shouldShow = false
-            end
-            if shouldShow and not IsAuraTrackingUnitAvailable(state) then
-                shouldShow = false
+            local shouldShow = state.active and settings.enabled and not (state.unit == "player" and playerVehicleDisabled)
+            if shouldShow then
+                if refresh[settings] == nil then refresh[settings] = self:EvaluateAuraTrackingLoad(settings) end
+                shouldShow = refresh[settings] and IsAuraTrackingUnitAvailable(state, refresh)
             end
             if state.requiresAssist ~= nil then
                 state.unitCanAssist = GetAuraTrackingUnitCanAssist(state.unit, state.requiresAssist)
                 shouldShow = shouldShow and state.unitCanAssist == state.requiresAssist
             end
-            state.container:SetEnabled(shouldShow)
-            state.container:SetShown(shouldShow)
-            state.anchorFrame:SetShown(shouldShow)
+            SetAuraTrackingStateShown(self, state, shouldShow)
         end
     end
     for unitSetKey in pairs(self.AuraTrackingUnitSets or {}) do
@@ -3924,9 +3920,7 @@ local function SetAuraTrackingPlayerVehicleState(self, disabled)
                 state.unitCanAssist = GetAuraTrackingUnitCanAssist(state.unit, state.requiresAssist)
                 shouldShow = shouldShow and state.unitCanAssist == state.requiresAssist
             end
-            state.container:SetEnabled(shouldShow)
-            state.container:SetShown(shouldShow)
-            state.anchorFrame:SetShown(shouldShow)
+            SetAuraTrackingStateShown(self, state, shouldShow)
         end
     end
     for unitSetKey in pairs(self.AuraTrackingUnitSets or {}) do
@@ -3963,25 +3957,17 @@ local function BuildAuraTracking(self, reconfigureButtons)
         end
     end
 
-    local rosterRefreshStates = {}
     local tracksPlayer = false
     for index, settings in ipairs(NSRT.AuraTrackingSettings.Custom or {}) do
         -- Prepare phase-gated trackers at pull so a phase change can just toggle visibility.
         if settings.enabled and self:EvaluateAuraTrackingLoad(settings, false, true) then
             coroutine.yield()
             local key = "Custom" .. index
-            local units, needsRosterUpdate = ResolveAuraTrackingUnits(self, settings)
             local isCustomCotank = type(settings.Unit) == "string" and string.lower(strtrim(settings.Unit)) == "cotank"
-            if needsRosterUpdate then
-                rosterRefreshStates[#rosterRefreshStates + 1] = {
-                    key = key,
-                    settings = settings,
-                    multiTank = isCustomCotank,
-                }
-            end
             if isCustomCotank then
                 InitAuraTrackingTankSet(self, settings, key, reconfigureButtons)
             else
+                local units = ResolveAuraTrackingUnits(self, settings)
                 local unitSetKey = key .. "Units"
                 local unitSet = { settings = settings, states = {} }
                 self.AuraTrackingUnitSets[unitSetKey] = unitSet
@@ -4067,7 +4053,6 @@ local function BuildAuraTracking(self, reconfigureButtons)
         focus = {},
         mouseover = {},
         boss = {},
-        roster = rosterRefreshStates,
         playerControl = false,
         raidExcludesPlayer = false,
     }
@@ -4093,7 +4078,9 @@ local function BuildAuraTracking(self, reconfigureButtons)
         end
     end
 
-    if #AuraTrackingUnitRefreshStates.target > 0 or #AuraTrackingUnitRefreshStates.focus > 0 or #AuraTrackingUnitRefreshStates.mouseover > 0 or #AuraTrackingUnitRefreshStates.boss > 0 or #AuraTrackingUnitRefreshStates.roster > 0 or AuraTrackingUnitRefreshStates.playerControl or AuraTrackingUnitRefreshStates.raidExcludesPlayer then
+    if #AuraTrackingUnitRefreshStates.target > 0 or #AuraTrackingUnitRefreshStates.focus > 0
+        or #AuraTrackingUnitRefreshStates.mouseover > 0 or #AuraTrackingUnitRefreshStates.boss > 0
+        or AuraTrackingUnitRefreshStates.playerControl or AuraTrackingUnitRefreshStates.raidExcludesPlayer then
         if not AuraTrackingUnitRefreshFrame then
             AuraTrackingUnitRefreshFrame = CreateFrame("Frame")
             AuraTrackingUnitRefreshFrame:SetScript("OnEvent", function(_, event, unit)
@@ -4154,21 +4141,17 @@ local function BuildAuraTracking(self, reconfigureButtons)
                             state.unitCanAssist = GetAuraTrackingUnitCanAssist(state.unit, state.requiresAssist)
                             shouldShow = shouldShow and state.unitCanAssist == state.requiresAssist
                         end
-                        state.container:SetEnabled(shouldShow)
-                        state.container:SetShown(shouldShow)
-                        state.anchorFrame:SetShown(shouldShow)
+                        SetAuraTrackingStateShown(NSI, state, shouldShow)
                     elseif state.container and state.active and state.requiresAssist ~= nil then
                         local unitCanAssist = GetAuraTrackingUnitCanAssist(state.unit, state.requiresAssist)
                         if state.unitCanAssist ~= unitCanAssist then
                             state.unitCanAssist = unitCanAssist
                             local shouldShow = state.settings.enabled and NSI:EvaluateAuraTrackingLoad(state.settings)
                             shouldShow = shouldShow and unitCanAssist == state.requiresAssist
-                            state.container:SetEnabled(shouldShow)
-                            state.container:SetShown(shouldShow)
-                            state.anchorFrame:SetShown(shouldShow)
+                            SetAuraTrackingStateShown(NSI, state, shouldShow)
                         end
                     end
-                    if state.container and state.active and state.container:IsShown() and state.container:IsEnabled() then
+                    if state.container and IsAuraTrackingStateVisible(state) then
                         if state.customAuraGroupKey then
                             SetAuraTrackingGroupMaxFrameCount(state, state.customAuraGroupKey, GetAuraTrackingCustomFrameLimit(state.settings, state.unit))
                         end

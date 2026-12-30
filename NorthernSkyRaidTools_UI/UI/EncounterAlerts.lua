@@ -156,14 +156,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         function(_, v)
             local wasEnabled = NSRT.Alerts.ReloeReminders == true
             NSRT.Alerts.ReloeReminders = v
-            if v and not wasEnabled then
-                NSI:PromptReloeReminderImport(function()
-                    RebuildList()
-                    if selectedEncID and selectedKey then
-                        SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
-                    end
-                end)
-            end
+            if v and not wasEnabled then NSI:PromptReloeReminderImport() end
             RebuildList()
         end,
         listW, 22, "NSUIEncAlertReloeImportCB")
@@ -904,7 +897,6 @@ local function BuildEncounterAlertsUI(parentFrame)
                                     local diffTable = NSRT.EncounterAlerts and NSRT.EncounterAlerts[eid] and NSRT.EncounterAlerts[eid][did]
                                     if diffTable then diffTable[akey] = nil end
                                     NSI:ImportReloeReminders(eid)
-                                    RebuildList()
                                     local stillExists = NSRT.EncounterAlerts and NSRT.EncounterAlerts[eid]
                                                     and NSRT.EncounterAlerts[eid][did]
                                                     and NSRT.EncounterAlerts[eid][did][akey]
@@ -913,6 +905,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                                     else
                                         selectedKey = nil; selectedEncID = nil
                                         if rightPanel then rightPanel:Hide() end
+                                        RebuildList()
                                     end
                                 end })
                             end
@@ -1034,15 +1027,17 @@ local function BuildEncounterAlertsUI(parentFrame)
     screen.RebuildList = RebuildList
     screen.RefreshSelected = function()
         if selectedEncID and selectedKey then
-            SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
+            SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID, true)
         end
     end
 
+    local function RefreshAlerts()
+        RebuildList()
+        screen.RefreshSelected()
+    end
+
     NSI.RefreshEncounterAlertsUIHandler = function()
-        if screen:IsShown() then
-            RebuildList()
-            screen.RefreshSelected()
-        end
+        if screen:IsVisible() then RefreshAlerts() end
     end
 
     -- Create Alert button
@@ -1076,7 +1071,6 @@ local function BuildEncounterAlertsUI(parentFrame)
             sticky        = 0,
             loadConditions = { Classes = {}, SpecIDs = {}, Names = {}, Roles = {}, },
         }
-        RebuildList()
         SelectAlert(newKey, filterDiffID, createEncID)
         NSI:FireCallback("NSRT_ALERT_CHANGED", createEncID, filterDiffID, newKey)
     end, listW, 18)
@@ -1117,10 +1111,7 @@ local function BuildEncounterAlertsUI(parentFrame)
             return
         end
         NSI:ImportReloeReminders(filterEncID, true)
-        RebuildList()
-        if selectedEncID and selectedKey then
-            SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
-        end
+        RefreshAlerts()
     end, ADDOPT_INNER_W, 22)
     importSelectedBossBtn:SetPoint("TOPLEFT", addOptFrame, "TOPLEFT", ADDOPT_PAD, -30)
 
@@ -1137,10 +1128,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                 end
             end
             NSI:ImportReloeReminders()
-            RebuildList()
-            if selectedEncID and selectedKey then
-                SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
-            end
+            RefreshAlerts()
         end
         local dialog = NSI.UI.Components.CreateDialog(
             "NSRTEncAlertFullReset",
@@ -1218,10 +1206,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                 table.insert(opts, { label = info.text, font = info.font, value = loc, onclick = function()
                     NSRT.Alerts.Language = loc
                     NSI:TranslateAllEncounterAlerts(loc)
-                    RebuildList()
-                    if selectedEncID and selectedKey then
-                        SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
-                    end
+                    RefreshAlerts()
                 end })
             end
             return opts
@@ -1567,10 +1552,7 @@ local function BuildEncounterAlertsUI(parentFrame)
         if curEncID ~= oldEncID or curDiffID ~= oldDiffID or curKey ~= oldKey then
             NSI:FireCallback("NSRT_ALERT_CHANGED", curEncID, curDiffID, curKey)
         end
-        RebuildList()
-        if selectedEncID and selectedKey then
-            SelectAlert(selectedKey, selectedDiffID, selectedEncID)
-        end
+        RefreshAlerts()
     end
 
     local function ApplyCopiedSection()
@@ -3791,7 +3773,7 @@ local function BuildEncounterAlertsUI(parentFrame)
             end
             return
         end
-        local info = NSI:CreateReminder(dispF._alert, true)
+        local info = NSI:CreateReminder(dispF._alert)
         NSI:HideAllReminders()
         NSI:DisplayReminder(info, true)
     end
@@ -3800,7 +3782,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     -- ================================================================
     -- SelectAlert ── load any alert (Reloe or user-created) into the right panel
     -- ================================================================
-    SelectAlert = function(key, diffID, encID)
+    SelectAlert = function(key, diffID, encID, listReady)
         SetTriggerEntriesEnabled(false)
         selectedKey    = key
         selectedEncID  = encID or selectedEncID
@@ -3811,7 +3793,7 @@ local function BuildEncounterAlertsUI(parentFrame)
                   and NSRT.EncounterAlerts[selectedEncID][selectedDiffID][key]
         if not entry then
             rightPanel:Hide()
-            RebuildList()
+            if not listReady then RebuildList() end
             return
         end
 
@@ -3913,7 +3895,7 @@ local function BuildEncounterAlertsUI(parentFrame)
             if activeInnerTab == "Options" then activeInnerTab = "Display" end
         end
 
-        RebuildList()
+        if not listReady then RebuildList() end
         SelectInnerTab(activeInnerTab)
         RefreshSectionCopyButtons()
     end
@@ -3943,7 +3925,6 @@ local function BuildEncounterAlertsUI(parentFrame)
         end
         filterDD:Refresh()
         if diffDD then diffDD:Refresh() end
-        RebuildList()
         SelectAlert(alertKey, diffID, encID)
         return true
     end
@@ -3951,12 +3932,7 @@ local function BuildEncounterAlertsUI(parentFrame)
     SelectInnerTab("Display")
     RefreshSectionCopyButtons()
 
-    screen:SetScript("OnShow", function()
-        RebuildList()
-        if selectedEncID and selectedKey then
-            SelectAlert(selectedKey, selectedDiffID or filterDiffID, selectedEncID)
-        end
-    end)
+    screen:SetScript("OnShow", RefreshAlerts)
 
     -- Addon-wide search (Search.lua): index the selected alert's boss-specific options.
     -- Display/Trigger/Sound/Load are hand-placed widgets and stay with the scoped search below.

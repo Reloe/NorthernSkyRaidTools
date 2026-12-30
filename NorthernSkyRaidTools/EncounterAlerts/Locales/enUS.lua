@@ -102,7 +102,7 @@ L[3546] = {
     ["CorruptedCustodian"] = {text = "Adds", name = "Corrupted Custodian", group = "Echo of Archaedas (P1)"},
     ["DarkLightning"] = {text = "Debuffs", name = "Dark Lightning", group = "Echo of Archaedas (P1)"},
     ["EclipsedVerdict"] = {text = "Tank-Hit", name = "Eclipsed Verdict", group = "Echo of Archaedas (P2)"},
-    ["CorruptedMass"] = {text = "Soaks", name = "Corrupted Mass", group = "Echo of Archaedas (P2)"},
+    ["CorruptedMass"] = {text = "Soak-Spawn", name = "Corrupted Mass", group = "Echo of Archaedas (P2)"},
     ["DarkenedCosmos"] = {text = "Debuffs", name = "Darkened Cosmos", group = "Echo of Archaedas (P2)"},
     ["DirectiveEradicate"] = {text = "Beams", name = "Directive: Eradicate", group = "Echo of Archaedas (P2)"},
     ["WarderEnergy"] = {text = "Warder Energy", name = "Warder Energy", group = "Echo of Archaedas (P1)"},
