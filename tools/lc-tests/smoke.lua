@@ -19,7 +19,23 @@ tinsert, tremove = table.insert, table.remove
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 date = os.date
 _G.UIParent = D; _G.GameTooltip = D; _G.UISpecialFrames = {}
-CreateFrame = function() return D end
+local eventFrames = {}
+CreateFrame = function(kind, ...)
+    if kind ~= "Frame" or select("#", ...) > 0 then return D end
+    local frame = setmetatable({ events = {} }, { __index = D })
+    function frame:SetScript(name, fn) self[name] = fn end
+    function frame:RegisterEvent(event) self.events[event] = true end
+    function frame:UnregisterEvent(event) self.events[event] = nil end
+    function frame:UnregisterAllEvents() wipe(self.events) end
+    eventFrames[#eventFrames + 1] = frame
+    return frame
+end
+local function fire(event, ...)
+    for i = 1, #eventFrames do
+        local frame = eventFrames[i]
+        if frame.events[event] then frame:OnEvent(event, ...) end
+    end
+end
 C_Timer = { After = function(_, f) end, NewTimer = function() return { Cancel = function() end } end, NewTicker = function() return { Cancel = function() end } end }
 GetServerTime = function() return os.time() end
 GetTime = function() return os.clock() end
@@ -43,6 +59,7 @@ UnitExists = function() return false end
 UnitIsConnected = function() return true end
 UnitIsInMyGuild = function() return false end
 InCombatLockdown = function() return false end
+C_InstanceEncounter = { IsEncounterInProgress = function() return false end }
 geterrorhandler = function()
     return function(e)
         failures = failures + 1
@@ -72,7 +89,22 @@ Enum.ItemClass = { Weapon = 2, Armor = 4 }
 Enum.ItemArmorSubclass = { Cosmetic = 5 }
 C_EncodingUtil = { SerializeCBOR = function(t) return t end, CompressString = function(s) return s end, EncodeBase64 = function(s) return s end,
     DecodeBase64 = function(s) return s end, DecompressString = function(s) return s end, DeserializeCBOR = function(s) return s end }
-LibStub = function() return nil end
+local notices = {}
+local sync
+local aceComm = {}
+function aceComm:Embed(target)
+    target.RegisterComm, target.UnregisterComm = stub, stub
+    function target:SendCommMessage(prefix, text, channel, recipient, priority, callback)
+        if prefix == "NSLC_USE" then
+            assert(channel == "RAID" and not recipient and (text == "1" or text == "0"), "invalid participation signal")
+            notices[#notices + 1] = text
+        elseif prefix == "NSLC" and text.t == "SYNC" then
+            sync = text
+        end
+        callback(nil, #text, #text, Enum.SendAddonMessageResult.Success)
+    end
+end
+LibStub = function(name) if name == "AceComm-3.0" then return aceComm end end
 
 local loaded = {}
 local color = { 1, 1, 1, 1 }
@@ -132,8 +164,10 @@ local function try(name, f)
         print("FAIL  " .. name .. " (see errors above)")
     end
 end
-try("DB.Init", LC.DB.Init)
-try("State.Start", LC.State.Start)
+try("ADDON_LOADED initializes DB and starts state", function()
+    fire("ADDON_LOADED", "NorthernSkyRaidTools_LootCouncil")
+    assert(LC.DB.sv and LC.started and LC.Events.HasGroup("base"), "module failed to start")
+end)
 try("Sim.Run #1", function()
     assert(not LC.UI.Loaded, "council UI loaded before simulation")
     LC.Sim.Run()
@@ -189,7 +223,65 @@ try("redo an item", function()
     assert(LC.Session.Round(LC.Session.state, id) == 1 and next(LC.Session.state.votes[id] or {}) == nil, "not reset")
     LC.UI.VotingFrame.Refresh(); LC.Frames.LootFrame.Refresh()
 end)
-try("pause and resume", function() LC.Shutdown(); LC.Restart() end)
+try("pause and resume", function()
+    LC.Shutdown()
+    assert(LC.dead and not LC.Events.HasGroup("base"))
+    LC.Restart()
+    assert(not LC.dead and LC.Events.HasGroup("base"))
+end)
+try("leader participation signals after resume", function()
+    local raid = { "Tester-Realm", "Raider-Realm" }
+    local grouped = true
+    IsInRaid = function() return grouped end
+    IsInGroup = IsInRaid
+    UnitIsGroupLeader = function(unit) return unit == "player" end
+    GetNumGroupMembers = function() return #raid end
+    GetInstanceInfo = function() return "Test", "raid", 16 end
+    GetRaidRosterInfo = function(i)
+        return raid[i], i == 1 and 2 or 0, 1, 80, "Mage", "MAGE", "Test", true
+    end
+    LC.Restrict.simChat = true
+    assert(LC.State.SetForThisRaid(true) and LC.State.IsArmed())
+    assert(#notices == 0 and LC.Comms.QueueLength() > 0, "lockdown did not hold messages")
+    local fighting = true
+    InCombatLockdown = function() return fighting end
+    C_InstanceEncounter.IsEncounterInProgress = InCombatLockdown
+    LC.Restrict.simChat = false
+    fire("ADDON_RESTRICTION_STATE_CHANGED")
+    assert(LC.Comms.QueueLength() > 0 and table.concat(notices) == "1", "only the invite should pass during an encounter")
+    LC.Ruleset.Reapply()
+    LC.State.Refresh()
+    assert(#notices == 1, "unchanged roster prompted twice")
+    raid[3] = "Newcomer-OtherRealm"
+    LC.State.Refresh()
+    LC.State.Refresh()
+    assert(table.concat(notices) == "11", "new member should prompt once")
+    fighting = false
+    fire("ENCOUNTER_END")
+    assert(LC.Comms.QueueLength() == 0 and #notices == 2, "ending combat repeated an invitation or lost session traffic")
+    local oldState, oldLog = LC.Session.state, LC.Session.log
+    LC.Session.state, LC.Session.log = {guid="current", order={}}, {{t="open", rev=1}}
+    LC.Comms.Deliver({v=LC.PROTOCOL, t="HELLO", d={}}, raid[3])
+    assert(sync and sync.to == raid[3] and sync.d.g == "current" and sync.d.ev[1].t == "open")
+    LC.Session.state, LC.Session.log = oldState, oldLog
+    assert(LC.State.SetForThisRaid(false) and not LC.State.IsArmed())
+    LC.State.Refresh()
+    assert(table.concat(notices) == "110", "expected one stop signal")
+    LC.Restrict.simChat = true
+    LC.State.SetForThisRaid(true)
+    grouped = false
+    LC.State.Refresh()
+    grouped = true
+    LC.DB.Settings().onLead = "never"
+    LC.State.Refresh()
+    LC.Restrict.simChat = false
+    fire("ADDON_RESTRICTION_STATE_CHANGED")
+    assert(table.concat(notices) == "110", "invitation survived leaving the previous raid")
+    fighting = true
+    LC.State.SetForThisRaid(true)
+    LC.Shutdown()
+    assert(table.concat(notices) == "11010", "leader pause did not withdraw the invitation")
+end)
 
 print(string.format("%d smoke failures", failures))
 os.exit(failures == 0 and 0 or 1)

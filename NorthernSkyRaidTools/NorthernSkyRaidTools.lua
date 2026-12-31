@@ -2,6 +2,7 @@ local _, NSI = ... -- Internal namespace
 _G.NorthernSkyRaidTools = NSI
 _G["NSAPI"] = {}
 NSI.UIAddonName = "NorthernSkyRaidTools_UI"
+NSI.KitAddonName = "NorthernSkyRaidTools_Kit"
 NSI.specs = {}
 NSI.LCG = LibStub("LibCustomGlow-1.0")
 NSI.LGF = LibStub("LibGetFrame-1.0")
@@ -76,6 +77,13 @@ function NSI:GetUIFontFlags()
     return NSRT.Settings.GlobalFontFlags or ""
 end
 
+function NSI:GetSavedAccent()
+    local color = NSRT and NSRT.Settings and NSRT.Settings.AccentColor
+    if type(color) == "table" and tonumber(color[1]) and tonumber(color[2]) and tonumber(color[3]) then
+        return color
+    end
+end
+
 function NSI:GetGlobalFontPath()
     return self:GetUIFontPath()
 end
@@ -106,13 +114,14 @@ function NSI:LoadUI(showOptions, pendingTabName)
 
     if not self.NSUI then
         self.UILoading = true
-        local loaded = C_AddOns.LoadAddOn(self.UIAddonName)
+        local loaded, reason = C_AddOns.LoadAddOn(self.UIAddonName)
         self.UILoading = nil
         if not self.NSUI and self.UIBootstrap then
             self.NSUI = self.UIBootstrap.NSUI
         end
         if not loaded and not self.NSUI then
-            return false
+            if showOptions then self:ShowUIDisabledMessage(reason) end
+            return false, reason
         end
     end
 
@@ -135,19 +144,194 @@ function NSI:LoadUI(showOptions, pendingTabName)
 end
 
 function NSI:RunWhenUIReady(action)
-    if self:LoadUI() then
+    local ready, reason = self:LoadUI()
+    if ready then
         action()
     elseif self.NSUI and self.NSUI.Initializing then
         self.NSUI.PendingActions = self.NSUI.PendingActions or {}
         table.insert(self.NSUI.PendingActions, action)
-    else
-        self:ShowUIDisabledMessage()
+    elseif not self.UILoading and not self.NSUI then
+        self:ShowUIDisabledMessage(reason)
     end
 end
 
-function NSI:ShowUIDisabledMessage()
-    if C_AddOns.GetAddOnEnableState(self.UIAddonName, UnitGUID("player")) ~= 0 then return end
-    self:Print(self:Loc("|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."), "warn")
+local addonPrompts = {}
+
+local function CreateRecoveryDialog(name, confirm, withCancel)
+    local frameName = "NSRTDialog_" .. name
+    local f = CreateFrame("Frame", frameName, UIParent, "BackdropTemplate")
+    f:Hide()
+    f:SetSize(380, 190)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    f:SetScript("OnShow", function(self)
+        local height = select(2, GetPhysicalScreenSize())
+        local scale = NSRT.NSUI and tonumber(NSRT.NSUI.scale) or 1
+        if height > 0 then self:SetScale(768 / height / UIParent:GetEffectiveScale() * scale) end
+    end)
+    local accent = NSI:GetSavedAccent() or {0, 1, 1}
+    local r, g, b = unpack(accent)
+    local solid = [[Interface\Buttons\WHITE8x8]]
+    f:SetBackdrop({bgFile=solid, edgeFile=solid, edgeSize=1})
+    f:SetBackdropColor(0.05, 0.05, 0.08, 0.97)
+    f:SetBackdropBorderColor(r, g, b, 0.7)
+    local separator = f:CreateTexture(nil, "ARTWORK")
+    separator:SetColorTexture(r, g, b, 0.2)
+    separator:SetHeight(1)
+    separator:SetPoint("TOPLEFT", 1, -31)
+    separator:SetPoint("TOPRIGHT", -1, -31)
+
+    local font = NSI:GetUIFontPath()
+    f.titleFS = f:CreateFontString(nil, "OVERLAY")
+    f.titleFS:SetFont(font, 14, "")
+    f.titleFS:SetPoint("TOPLEFT", 12, -9)
+    f.bodyFS = f:CreateFontString(nil, "OVERLAY")
+    f.bodyFS:SetFont(font, 13, "")
+    f.bodyFS:SetJustifyH("LEFT")
+    f.bodyFS:SetJustifyV("TOP")
+    f.bodyFS:SetWordWrap(true)
+    f.bodyFS:SetPoint("TOPLEFT", 12, -42)
+    f.bodyFS:SetPoint("BOTTOMRIGHT", -12, 50)
+
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(14, 14)
+    close:SetPoint("TOPRIGHT", -8, -8)
+    close:SetNormalTexture([[Interface\AddOns\NorthernSkyRaidTools\Media\Icons\x.png]])
+    close:GetNormalTexture():SetVertexColor(0.6, 0.6, 0.6)
+    close:SetScript("OnEnter", function() close:GetNormalTexture():SetVertexColor(r, g, b) end)
+    close:SetScript("OnLeave", function() close:GetNormalTexture():SetVertexColor(0.6, 0.6, 0.6) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local function Button(callback)
+        local button = CreateFrame("Button", nil, f, "BackdropTemplate")
+        button:SetBackdrop({bgFile=solid})
+        button:SetBackdropColor(0.3, 0.3, 0.3, 0.8)
+        local label = button:CreateFontString(nil, "OVERLAY")
+        label:SetFont(font, 14, "")
+        label:SetPoint("CENTER")
+        button:SetFontString(label)
+        button:SetHighlightTexture(solid)
+        button:GetHighlightTexture():SetColorTexture(r, g, b, 0.13)
+        button:SetScript("OnClick", function()
+            if callback then callback() end
+            f:Hide()
+        end)
+        return button
+    end
+    f.button1 = Button(confirm)
+    if withCancel then
+        f.button1:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 12)
+        f.button2 = Button()
+        f.button2:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 12)
+    else
+        f.button1:SetPoint("BOTTOM", 0, 12)
+    end
+    tinsert(UISpecialFrames, frameName)
+    return f
+end
+
+function NSI:ShowAddonPrompt(name, title, message, action, accept)
+    local dialog = addonPrompts[name]
+    if dialog and dialog:IsShown() then return end
+    title = "NSRT - " .. self:Loc(title)
+    local primary = self:Loc(action or "OK")
+    local cancel = accept and self:Loc("Cancel")
+    if not dialog then
+        -- Kit caches the original click handler, but each offer belongs to the current leader.
+        local function Confirm()
+            if dialog.onAccept then dialog.onAccept() end
+        end
+        local kit = self.KitAddonName
+        if C_AddOns.DoesAddOnExist(kit) and C_AddOns.GetAddOnEnableState(kit, UnitGUID("player")) ~= 0 and self:LoadKit() then
+            dialog = self.UI.Components.CreateDialog(name, title, message, primary, Confirm, cancel)
+        else
+            -- Kit itself may be the addon the player needs to enable.
+            dialog = CreateRecoveryDialog(name, Confirm, cancel)
+        end
+        dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+        dialog:SetToplevel(true)
+        dialog.button1:SetSize(cancel and 166 or 110, 26)
+        if cancel then dialog.button2:SetSize(166, 26) end
+        dialog:HookScript("OnHide", function(self)
+            -- Alt+Z hides UIParent without dismissing this dialog.
+            if not self:IsShown() then self.onAccept = nil end
+        end)
+        addonPrompts[name] = dialog
+    end
+
+    dialog.onAccept = accept
+    dialog.titleFS:SetText(title)
+    dialog.bodyFS:SetText(message)
+    dialog.button1:SetText(primary)
+    if cancel then dialog.button2:SetText(cancel) end
+    local offset = 0
+    for _, other in pairs(addonPrompts) do
+        if other ~= dialog and other:IsShown() then
+            other:ClearAllPoints()
+            other:SetPoint("CENTER", UIParent, "CENTER", 0, 100)
+            offset = -100
+        end
+    end
+    dialog:ClearAllPoints()
+    dialog:SetPoint("CENTER", UIParent, "CENTER", 0, offset)
+    dialog:Show()
+    dialog:Raise()
+    return dialog
+end
+
+function NSI:CheckAddOnsInstalled(addons)
+    for _, name in ipairs(addons) do
+        if not C_AddOns.DoesAddOnExist(name) then
+            self:Print(format(self:Loc("%s is missing. Reinstall Northern Sky Raid Tools to restore it."), name), "warn")
+            return false
+        end
+    end
+    return true
+end
+
+function NSI:EnableAddOnsForCharacter(addons, failedAddon)
+    if not self:CheckAddOnsInstalled(addons) then return false end
+    local guid = UnitGUID("player")
+    for _, name in ipairs(addons) do
+        if name == failedAddon or C_AddOns.GetAddOnEnableState(name, guid) == 0 then
+            C_AddOns.EnableAddOn(name, guid)
+        end
+    end
+    C_AddOns.SaveAddOns()
+    return true
+end
+
+function NSI:ShowUIDisabledMessage(reason)
+    local disabled, missing = addonPrompts.NSRT_UI_DISABLED, addonPrompts.NSRT_UI_MISSING
+    if (disabled and disabled:IsShown()) or (missing and missing:IsShown()) then return end
+    local message
+    if reason == "MISSING" or reason == "DEP_MISSING" or not C_AddOns.DoesAddOnExist(self.UIAddonName) or not C_AddOns.DoesAddOnExist(self.KitAddonName) then
+        message = self:Loc("NSRT options could not load. Check that Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are installed and enabled, then reload the interface.")
+        self:Print(message, "warn")
+        self:ShowAddonPrompt("NSRT_UI_MISSING", "Options", message)
+        return
+    end
+    local guid = UnitGUID("player")
+    local uiDisabled = reason == "DISABLED" or C_AddOns.GetAddOnEnableState(self.UIAddonName, guid) == 0
+    local kitDisabled = reason == "DEP_DISABLED" or C_AddOns.GetAddOnEnableState(self.KitAddonName, guid) == 0
+    if uiDisabled and kitDisabled then
+        message = self:Loc("Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are disabled. Enable both for this character and reload the interface now?")
+    elseif uiDisabled then
+        message = self:Loc("|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface.")
+    elseif kitDisabled then
+        message = self:Loc("Northern Sky Raid Tools - Kit is disabled. Enable it for this character and reload the interface now?")
+    else
+        return
+    end
+    self:Print(message, "warn")
+    self:ShowAddonPrompt("NSRT_UI_DISABLED", "Options", message, "Enable and Reload", function()
+        local failed = reason == "DISABLED" and self.UIAddonName or reason == "DEP_DISABLED" and self.KitAddonName
+        if self:EnableAddOnsForCharacter({self.UIAddonName, self.KitAddonName}, failed) then ReloadUI() end
+    end)
 end
 
 function NSI:InitLDB()
@@ -158,12 +342,8 @@ function NSI:InitLDB()
             icon = [[Interface\AddOns\NorthernSkyRaidTools\Media\NSLogo]],
             showInCompartment = true,
             OnClick = function(self, button)
-                if button == "LeftButton" then
-                    if NSI:LoadUI(true) then
-                        NSI.NSUI:ToggleOptions()
-                    else
-                        NSI:ShowUIDisabledMessage()
-                    end
+                if button == "LeftButton" and NSI:LoadUI(true) then
+                    NSI.NSUI:ToggleOptions()
                 end
             end,
             OnTooltipShow = function(tooltip)
@@ -207,10 +387,7 @@ function NSI:RegisterSettingsStub()
     button:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -16)
     button:SetText(self:Loc("Open Options"))
     button:SetScript("OnClick", function()
-        if not NSI:LoadUI(true) then
-            NSI:ShowUIDisabledMessage()
-            return
-        end
+        if not NSI:LoadUI(true) then return end
         if SettingsPanel and not InCombatLockdown() then HideUIPanel(SettingsPanel) end
         if not NSI.NSUI:IsShown() then NSI.NSUI:ToggleOptions() end
     end)

@@ -76,6 +76,7 @@ Comms.Codec = {
 local handlers = {}          -- type -> fn(payload, senderKey, envelope)
 local queue = {}             -- messages waiting for the lock to end (in order)
 local nextId = 0
+local lastNoticeID
 local enabled = false
 local versionNoted = {}
 local AceComm = LibStub and LibStub("AceComm-3.0", true)
@@ -111,6 +112,12 @@ end
 
 local function Dispatch(msg)
     local prefix = BULK[msg.t] and Comms.PREFIX_BULK or Comms.PREFIX
+    if msg.t == "PARTICIPATION" then
+        -- Discard a delayed invite if the leader changed their answer or left the raid.
+        if msg.id ~= lastNoticeID or not IsInRaid() or not UnitIsGroupLeader("player") then return end
+        if msg.text == "1" and not LC.Ruleset.IAmML() then return end
+        prefix = "NSLC_USE"
+    end
     local prio = (msg.prio == "bulk" or BULK[msg.t]) and "BULK" or "NORMAL"
     if LC.Sim and LC.Sim.loopback then
         LC.Sim.Deliver(msg)
@@ -148,13 +155,15 @@ function Comms.Send(msgType, payload, channel, target, prio, extra)
     if LC.dead or LC.Preview then return false end
     local env = { to = target }
     if extra then for k, v in pairs(extra) do env[k] = v end end
-    local text = Comms.Pack(msgType, payload, env)
+    -- The core addon can receive this one-byte notice without loading Loot Council.
+    local text = msgType == "PARTICIPATION" and payload or Comms.Pack(msgType, payload, env)
     if not text then return false end
     Comms.sizes[msgType] = #text
     nextId = nextId + 1
+    if msgType == "PARTICIPATION" then lastNoticeID = nextId end
     local msg = { t = msgType, text = text, channel = channel or (IsInRaid() and "RAID" or "PARTY"),
         prio = prio, attempts = 0, id = nextId }
-    if not LC.Restrict.CanSend() then
+    if not LC.Restrict.CanSend(msgType) then
         queue[#queue + 1] = msg
         LC.Restrict.Hold("comms")
         return true
@@ -170,16 +179,24 @@ function Comms.SendLogEvent(ev)
     return Comms.Send(msgType, ev, "RAID")
 end
 
--- Everything queued goes out, in order, once nothing blocks it.
 function Comms.Flush()
     if #queue == 0 then
         LC.Restrict.Release("comms")
         return
     end
-    if not LC.Restrict.CanSend() then return end
-    local list = queue
-    queue = {}
-    for i = 1, #list do Dispatch(list[i]) end
+    if LC.Restrict.CanSend() then
+        local list = queue
+        queue = {}
+        for i = 1, #list do Dispatch(list[i]) end
+    elseif lastNoticeID and LC.Restrict.CanSend("PARTICIPATION") then
+        -- Chat unlocked mid-encounter. Keep the session traffic queued in its original order.
+        for i = #queue, 1, -1 do
+            if queue[i].id == lastNoticeID then
+                Dispatch(table.remove(queue, i))
+                break
+            end
+        end
+    end
     if #queue == 0 then LC.Restrict.Release("comms") end
 end
 LC.Restrict.OnUnlock(Comms.Flush)
@@ -245,6 +262,7 @@ function Comms.Enable()
 end
 
 function Comms.Disable()
+    lastNoticeID = nil
     if not enabled then return end
     enabled = false
     embedded:UnregisterComm(Comms.PREFIX)
@@ -265,7 +283,10 @@ function Comms.Wire()
     handlers.RULESET = function(d, s) LC.Ruleset.Receive(d, s) end
     handlers.HELLO = function(d, s)
         LC.Comms.Send("HELLO_ACK", { c = LC.Ruleset.IAmCouncil() }, "RAID", s)
-        if LC.Roster.IsLeader(LC.Roster.MyKey()) and LC.Ruleset.IsActive() then LC.Ruleset.Broadcast(s) end
+        if LC.Roster.IsLeader(LC.Roster.MyKey()) and LC.Ruleset.IAmML() then
+            LC.Ruleset.Broadcast(s)
+            if LC.Session.IsOpen() then LC.Session.ReceiveSyncRequest({ r = 0 }, s) end
+        end
     end
     handlers.HELLO_ACK = function(d, s) LC.State.NoteParticipant(s, d) end
     for msgType in pairs(LOG_FROM_TYPE) do
