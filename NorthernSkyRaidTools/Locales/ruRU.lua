@@ -78,7 +78,10 @@ L["Exports your profile together with Encounter Alerts, Aura Sounds, Aura Tracki
 L["Includes Encounter Alerts, Aura Sounds, Aura Tracking and Aura Glows. Nicknames are never included."] = "Содержит оповещения боёв, звуки, отслеживание и подсветки аур. Никнеймы не включаются."
 L["Accept"] = "Принять"
 L["|cFFCFCFCFLeft click|r: Show/Hide Options Window"] = "|cFFCFCFCFЛКМ|r: показать/скрыть настройки"
-L["|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."] = "|cFF00FFFFNSRT|r Интерфейс NSRT отключён. Включите аддон Northern Sky Raid Tools - UI в списке аддонов и перезагрузите интерфейс."
+L["|cFF00FFFFNSRT|r Northern Sky Raid Tools UI is disabled. Enable the Northern Sky Raid Tools - UI addon in the AddOns list and reload the interface."] = "Интерфейс NSRT отключён. Включить аддон для этого персонажа и перезагрузить интерфейс?"
+L["NSRT options could not load. Check that Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are installed and enabled, then reload the interface."] = "Не удалось загрузить настройки NSRT. Проверьте, что аддоны Northern Sky Raid Tools - UI и Kit установлены и включены, затем перезагрузите интерфейс."
+L["Northern Sky Raid Tools - UI and Northern Sky Raid Tools - Kit are disabled. Enable both for this character and reload the interface now?"] = "Northern Sky Raid Tools - UI и Kit отключены. Включить оба для этого персонажа и перезагрузить интерфейс?"
+L["Northern Sky Raid Tools - Kit is disabled. Enable it for this character and reload the interface now?"] = "Northern Sky Raid Tools - Kit отключён. Включить его для этого персонажа и перезагрузить интерфейс?"
 
 -- ============================================================================
 -- SlashCommands.lua
@@ -471,6 +474,11 @@ L["Enable Reloe-Alerts"] = "Включить оповещения Reloe"
 L["Do you want to enable Reloe-Alerts now? If you made manual changes to an alert already this won't overwrite that."] = "Включить оповещения Reloe? Ваши ручные изменения не будут перезаписаны."
 L["Not Now"] = "Не сейчас"
 L["Enable"] = "Включить"
+L["Enable and Reload"] = "Включить и перезагрузить"
+L["|cFF00FFFFNSRT|r Loot Council is on."] = "|cFF00FFFFNSRT|r «Ответственный за добычу» включён."
+L["%s is missing. Reinstall Northern Sky Raid Tools to restore it."] = "%s отсутствует. Переустановите Northern Sky Raid Tools."
+L["Your raid leader is using Loot Council. Enable it now? No reload is needed."] = "Ваш рейд-лидер использует «Ответственный за добычу». Включить? Перезагрузка не нужна."
+L["Your raid leader is using Loot Council. Enable the required addons for this character and reload the interface now?"] = "Ваш рейд-лидер использует «Ответственный за добычу». Включить нужные аддоны для этого персонажа и перезагрузить интерфейс?"
 L["You are displaying notes and/or alerts through Timelinereminders so this preview makes little senses for you as it won't change what you're seeing. Either change your settings in Timelinereminders instead or disable the settings in there."] = "Заметки и оповещения выводятся через 'TimelineReminders', поэтому этот предпросмотр ничего не изменит. Меняйте настройки в 'TimelineReminders' или отключите их там."
 
 -- UI/Options/Reminders.lua — Reminder Note Options
@@ -856,7 +864,7 @@ L["Glows on Magic debuffs with a maximum total duration of 11 seconds."] = "Ма
 L["Glows on Magic debuffs without the crowd control flag."] = "Магические дебаффы без флага контроля."
 L["Glows on crowd control debuffs with a maximum total duration of 2 seconds."] = "Дебаффы контроля, общая длительность до 2 сек."
 L["Glows on crowd control debuffs with a maximum total duration of 10 seconds. Only active in Phases 1 and 2."] = "Дебаффы контроля до 10 сек. Только 1-я и 2-я фазы."
-L["Glows on boss debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."] = "Дебаффы босса до 20 сек. Только 1-я фаза."
+L["Glows on boss debuffs with a maximum total duration of 20 seconds. Active in Phase 1 and during Devour Soul in Phase 2."] = "Дебаффы босса до 20 сек. Активно в 1-й фазе и во 2-й фазе во время 'Поглощения души'"
 L["Glows on Bleed debuffs with a maximum total duration of 10 seconds."] = "Дебаффы кровотечения, общая длительность до 10 сек."
 L["Glows on boss debuffs with a maximum total duration of 6 seconds. Only active in Phase 2."] = "Дебаффы босса до 6 сек. Только 2-я фаза."
 L["Glows on Magic debuffs with a maximum total duration of 20 seconds. Only active in Phase 1."] = "Магические дебаффы до 20 сек. Только 1-я фаза."
